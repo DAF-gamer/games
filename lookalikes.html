@@ -48,42 +48,60 @@
   button:disabled { opacity:.4; cursor:not-allowed; } button:disabled:hover { background:#1d2742; }
   button.big { background:var(--gold); color:#111; border:none; font-weight:800; font-size:18px; padding:12px 30px; letter-spacing:1px; }
   button.big:hover { filter:brightness(1.08); }
-  #reg { position:fixed; right:16px; top:50%; transform:translateY(-50%); width:min(560px,94vw); max-height:96vh; overflow:auto; background:#101828; border:1px solid var(--line); border-radius:14px; padding:16px 18px; box-shadow:0 20px 60px rgba(0,0,0,.6); }
-  #reg .head { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
-  #reg .head b { letter-spacing:3px; color:var(--gold); }
   /* ordering computer: an early-2000s PC (beige CRT, teal desktop, grey bevelled window) */
-  #ord { position:fixed; right:16px; top:50%; transform:translateY(-50%); width:min(620px,94vw); max-height:96vh; overflow:auto; background:linear-gradient(#e2dccb,#cfc8b3); border-radius:18px; padding:18px 18px 30px; box-shadow:inset 0 2px 0 #f3efe4, inset 0 -3px 0 #b3ab94, 0 20px 60px rgba(0,0,0,.6); color:#000; }
-  #ord .crt { position:relative; background:#2b6f71; padding:12px 12px 6px; border-radius:8px; box-shadow:inset 0 0 22px rgba(0,0,0,.65), 0 0 0 3px #3a3a36; overflow:hidden; }
-  #ord .crt::after { content:''; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(rgba(0,0,0,.07) 0 1px, transparent 1px 3px); }
-  #ord .bezel { position:absolute; left:0; right:0; bottom:8px; display:flex; justify-content:space-between; align-items:center; padding:0 26px; font:700 11px Verdana,sans-serif; color:#8b846e; letter-spacing:2px; }
-  #ord .led { width:8px; height:8px; border-radius:50%; background:#5dff6a; box-shadow:0 0 6px #5dff6a; display:inline-block; margin-left:8px; vertical-align:middle; }
-  #ord .win { background:#d4d0c8; border:1px solid; border-color:#fff #404040 #404040 #fff; box-shadow:inset -1px -1px #808080, inset 1px 1px #dfdfdf; padding:2px; font:11px Tahoma,Verdana,"Segoe UI",sans-serif; color:#000; }
-  #ord .ttl { display:flex; align-items:center; gap:5px; background:linear-gradient(90deg,#0a246a,#3a6ec4 55%,#a6caf0); color:#fff; font:bold 12px Tahoma,Verdana,sans-serif; padding:3px 3px 3px 5px; }
-  #ord .ttl .ico { width:14px; height:14px; background:linear-gradient(135deg,#ffe27a,#d18a1c); border:1px solid #6a4a10; }
-  #ord .ttl span.t { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #ord .wb { width:18px; height:16px; padding:0; border-radius:0; font:bold 11px/12px Tahoma,sans-serif; margin-left:2px; }
-  #ord .menu { padding:3px 4px; display:flex; gap:12px; border-bottom:1px solid #808080; box-shadow:0 1px #fff; }
-  #ord .menu span::first-letter { text-decoration:underline; }
-  #ord .grp { border:1px solid #808080; box-shadow:1px 1px #fff, inset 1px 1px #fff; margin:10px 6px 6px; padding:10px 8px 8px; position:relative; }
-  #ord .grp > b { position:absolute; top:-8px; left:8px; background:#d4d0c8; padding:0 4px; font-weight:normal; }
-  #ord .field { display:inline-block; background:#fff; border:1px solid; border-color:#808080 #fff #fff #808080; box-shadow:inset 1px 1px #404040; padding:2px 6px; min-width:110px; font:bold 13px "Courier New",monospace; }
-  #ord .note { color:#333; margin-top:6px; }
-  #ord .list { background:#fff; border:1px solid; border-color:#808080 #fff #fff #808080; box-shadow:inset 1px 1px #404040; margin:0 6px; max-height:300px; overflow:auto; }
-  #ord .otab { width:100%; border-collapse:collapse; margin:0; font:11px Tahoma,Verdana,sans-serif; }
-  #ord .otab th { background:#d4d0c8; color:#000; border:1px solid; border-color:#fff #808080 #808080 #fff; padding:2px 5px; font-weight:normal; text-align:left; position:sticky; top:0; }
-  #ord .otab td { padding:2px 5px; border-bottom:1px dotted #c8c8c8; }
-  #ord .otab tr:hover td { background:#0a246a; color:#fff; }
-  #ord .otab td.out { color:#c00000; font-weight:bold; } #ord .otab td.low { color:#b05a00; }
-  #ord .sw { display:inline-block; width:9px; height:9px; border:1px solid #000; margin-right:4px; vertical-align:-1px; }
-  #ord button { background:#d4d0c8; color:#000; border-radius:0; border:1px solid; border-color:#fff #404040 #404040 #fff; box-shadow:inset -1px -1px #808080, inset 1px 1px #dfdfdf; padding:2px 8px; font:11px Tahoma,Verdana,sans-serif; }
-  #ord button:active:not(:disabled) { border-color:#404040 #fff #fff #404040; box-shadow:inset 1px 1px #808080; }
-  #ord button:disabled { color:#808080; text-shadow:1px 1px #fff; cursor:default; }
-  #ord .msg { margin:8px 6px 4px; padding:4px 6px; }
-  #ord .status { display:flex; gap:2px; margin-top:6px; } #ord .status span { flex:1; border:1px solid; border-color:#808080 #fff #fff #808080; padding:1px 5px; } #ord .status span:last-child { flex:0 0 90px; text-align:right; }
-  #ord .task { display:flex; align-items:center; gap:6px; margin-top:8px; background:#d4d0c8; border-top:1px solid #fff; padding:2px 3px; font:11px Tahoma,sans-serif; }
-  #ord .task .tb { border:1px solid; border-color:#404040 #fff #fff #404040; padding:1px 8px; background:#e8e6e0; flex:0 1 220px; white-space:nowrap; overflow:hidden; }
-  #ord .task .clk { margin-left:auto; border:1px solid; border-color:#808080 #fff #fff #808080; padding:1px 8px; }
-  #ord .task .go2k { font-weight:bold; padding:1px 8px; }
+  #ord, #reg { position:fixed; right:16px; top:50%; transform:translateY(-50%); width:min(620px,94vw); max-height:96vh; overflow:auto; background:linear-gradient(#e2dccb,#cfc8b3); border-radius:18px; padding:18px 18px 30px; box-shadow:inset 0 2px 0 #f3efe4, inset 0 -3px 0 #b3ab94, 0 20px 60px rgba(0,0,0,.6); color:#000; }
+  .pc .crt { position:relative; background:#2b6f71; padding:12px 12px 6px; border-radius:8px; box-shadow:inset 0 0 22px rgba(0,0,0,.65), 0 0 0 3px #3a3a36; overflow:hidden; }
+  .pc .crt::after { content:''; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(rgba(0,0,0,.07) 0 1px, transparent 1px 3px); }
+  .pc .bezel { position:absolute; left:0; right:0; bottom:8px; display:flex; justify-content:space-between; align-items:center; padding:0 26px; font:700 11px Verdana,sans-serif; color:#8b846e; letter-spacing:2px; }
+  .pc .led { width:8px; height:8px; border-radius:50%; background:#5dff6a; box-shadow:0 0 6px #5dff6a; display:inline-block; margin-left:8px; vertical-align:middle; }
+  .pc .win { background:#d4d0c8; border:1px solid; border-color:#fff #404040 #404040 #fff; box-shadow:inset -1px -1px #808080, inset 1px 1px #dfdfdf; padding:2px; font:11px Tahoma,Verdana,"Segoe UI",sans-serif; color:#000; }
+  .pc .ttl { display:flex; align-items:center; gap:5px; background:linear-gradient(90deg,#0a246a,#3a6ec4 55%,#a6caf0); color:#fff; font:bold 12px Tahoma,Verdana,sans-serif; padding:3px 3px 3px 5px; }
+  .pc .ttl .ico { width:14px; height:14px; background:linear-gradient(135deg,#ffe27a,#d18a1c); border:1px solid #6a4a10; }
+  .pc .ttl span.t { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pc .wb { width:18px; height:16px; padding:0; border-radius:0; font:bold 11px/12px Tahoma,sans-serif; margin-left:2px; }
+  .pc .menu { padding:3px 4px; display:flex; gap:12px; border-bottom:1px solid #808080; box-shadow:0 1px #fff; }
+  .pc .menu span::first-letter { text-decoration:underline; }
+  .pc .grp { border:1px solid #808080; box-shadow:1px 1px #fff, inset 1px 1px #fff; margin:10px 6px 6px; padding:10px 8px 8px; position:relative; }
+  .pc .grp > b { position:absolute; top:-8px; left:8px; background:#d4d0c8; padding:0 4px; font-weight:normal; }
+  .pc .field { display:inline-block; background:#fff; border:1px solid; border-color:#808080 #fff #fff #808080; box-shadow:inset 1px 1px #404040; padding:2px 6px; min-width:110px; font:bold 13px "Courier New",monospace; }
+  .pc .note { color:#333; margin-top:6px; }
+  .pc .list { background:#fff; border:1px solid; border-color:#808080 #fff #fff #808080; box-shadow:inset 1px 1px #404040; margin:0 6px; max-height:300px; overflow:auto; }
+  .pc .otab { width:100%; border-collapse:collapse; margin:0; font:11px Tahoma,Verdana,sans-serif; }
+  .pc .otab th { background:#d4d0c8; color:#000; border:1px solid; border-color:#fff #808080 #808080 #fff; padding:2px 5px; font-weight:normal; text-align:left; position:sticky; top:0; }
+  .pc .otab td { padding:2px 5px; border-bottom:1px dotted #c8c8c8; }
+  .pc .otab tr:hover td { background:#0a246a; color:#fff; }
+  .pc .otab td.out { color:#c00000; font-weight:bold; } .pc .otab td.low { color:#b05a00; }
+  .pc .sw { display:inline-block; width:9px; height:9px; border:1px solid #000; margin-right:4px; vertical-align:-1px; }
+  .pc button { background:#d4d0c8; color:#000; border-radius:0; border:1px solid; border-color:#fff #404040 #404040 #fff; box-shadow:inset -1px -1px #808080, inset 1px 1px #dfdfdf; padding:2px 8px; font:11px Tahoma,Verdana,sans-serif; }
+  .pc button:active:not(:disabled) { border-color:#404040 #fff #fff #404040; box-shadow:inset 1px 1px #808080; }
+  .pc button:disabled { color:#808080; text-shadow:1px 1px #fff; cursor:default; }
+  .pc .msg { margin:8px 6px 4px; padding:4px 6px; }
+  .pc .status { display:flex; gap:2px; margin-top:6px; } .pc .status span { flex:1; border:1px solid; border-color:#808080 #fff #fff #808080; padding:1px 5px; } .pc .status span:last-child { flex:0 0 90px; text-align:right; }
+  .pc .task { display:flex; align-items:center; gap:6px; margin-top:8px; background:#d4d0c8; border-top:1px solid #fff; padding:2px 3px; font:11px Tahoma,sans-serif; }
+  .pc .task .tb { border:1px solid; border-color:#404040 #fff #fff #404040; padding:1px 8px; background:#e8e6e0; flex:0 1 220px; white-space:nowrap; overflow:hidden; }
+  .pc .task .clk { margin-left:auto; border:1px solid; border-color:#808080 #fff #fff #808080; padding:1px 8px; }
+  .pc .task .go2k { font-weight:bold; padding:1px 8px; }
+  /* register / ID check on the same 2000s PC */
+  .pc { --ink:#000; --green:#006b2e; --red:#c00000; --gold:#8a5a00; --dim:#555; --line:#808080; }
+  .pc #regBody { padding-bottom:4px; } .pc #regBody > div:not([class]) { margin:6px; }
+  .pc #idc { width:calc(100% - 12px); margin:8px 6px 4px; border:2px solid; border-color:#808080 #fff #fff #808080; border-radius:0; box-shadow:none; }
+  .pc .says { margin:6px; padding:6px 8px; background:#ffffe1; border:1px solid #000; font:12px Tahoma,Verdana,sans-serif; }
+  .pc .rules { margin:12px 6px 6px; padding:10px 8px 6px; border:1px solid #808080; box-shadow:1px 1px #fff, inset 1px 1px #fff; position:relative; color:#000; font:11px Tahoma,Verdana,sans-serif; }
+  .pc .rules > b { position:absolute; top:-8px; left:8px; background:#d4d0c8; padding:0 4px; font-weight:normal; }
+  .pc .rules ol { margin:0; padding-left:20px; }
+  .pc .rec { margin:8px 6px; padding:6px 8px; background:#fff; color:#000; border:1px solid; border-color:#808080 #fff #fff #808080; box-shadow:inset 1px 1px #404040; border-radius:0; font:12px/1.45 "Courier New",monospace; }
+  .pc .rec.bad, .pc .redtxt { color:#c00000; } .pc .greentxt { color:#006b2e; } .pc #recp { border:1px solid #808080; }
+  .pc .rec.lotto { background:#fffbe6; font:11px Tahoma,Verdana,sans-serif; }
+  .pc .aura { color:#00507a; } .pc .aura.bad { color:#c00000; } .pc .aura.good { color:#006b2e; }
+  .pc .aura .meter { background:#fff; border:1px solid; border-color:#808080 #fff #fff #808080; border-radius:0; height:12px; }
+  .pc .aura .meter i { background:repeating-linear-gradient(90deg,#0a246a 0 8px,transparent 8px 10px); }
+  .pc .row { margin:8px 6px 4px; }
+  .pc button.go, .pc button.no { background:#d4d0c8; font-weight:bold; } .pc button.go { color:#006b2e; } .pc button.no { color:#a00000; }
+  .pc button:hover:not(:disabled) { background:#e2dfd8; }
+  .pc .screenTxt { margin:8px 6px; padding:6px 10px; background:#0b1a14; color:#5effc8; border:2px solid; border-color:#808080 #fff #fff #808080; border-radius:0; font:bold 15px/1.45 "Courier New",monospace; letter-spacing:1px; }
+  .pc .items { margin:8px 6px; }
+  .pc .item.done { border-color:#404040 #fff #fff #404040; box-shadow:inset 1px 1px #808080; background:#c9d9c9; color:#004d1a; }
+  .pc .denoms { margin:8px 6px; } .pc button.bill { background:#cfe3c8; } .pc button.coin { background:#e3e1da; border-radius:12px; }
   .screenTxt { background:#07210f; color:#8dffb0; font:600 16px/1.5 ui-monospace,Menlo,monospace; border-radius:8px; padding:10px 12px; margin:8px 0; }
   .items { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:6px; }
   .item { text-align:left; display:flex; justify-content:space-between; gap:8px; }
@@ -135,7 +153,7 @@
   <div id="toasts"></div>
 </div>
 
-<div id="ord" class="hide">
+<div id="ord" class="hide pc">
   <div class="crt">
     <div class="win">
       <div class="ttl"><i class="ico"></i><span class="t">NV Wholesale Order Entry 2.3 - [Late Nite Mart #114]</span><button class="wb" tabindex="-1">_</button><button class="wb" tabindex="-1">□</button><button id="ordX" class="wb" title="Close (Esc)">×</button></div>
@@ -146,9 +164,17 @@
   </div>
   <div class="bezel"><span>NVX 1700 COLOR</span><span>POWER<i class="led"></i></span></div>
 </div>
-<div id="reg" class="hide">
-  <div class="head"><b>REGISTER</b><span id="regWho"></span><button id="regX">Close (Esc)</button></div>
-  <div id="regBody"></div>
+<div id="reg" class="hide pc">
+  <div class="crt">
+    <div class="win">
+      <div class="ttl"><i class="ico"></i><span class="t">NV Point-of-Sale 4.1 - [Register 1]</span><button class="wb" tabindex="-1">_</button><button class="wb" tabindex="-1">□</button><button id="regX" class="wb" title="Close (Esc)">×</button></div>
+      <div class="menu"><span>File</span><span>Edit</span><span>Customer</span><span>Tools</span><span>Help</span></div>
+      <div id="regBody"></div>
+      <div class="status"><span id="regWho"></span><span>Drawer closed</span><span id="regTime"></span></div>
+    </div>
+    <div class="task"><button class="go2k" tabindex="-1">▶ Menu</button><span class="tb">NV Point-of-Sale 4.1</span><span class="clk" id="regClk"></span></div>
+  </div>
+  <div class="bezel"><span>NVX 1700 COLOR</span><span>POWER<i class="led"></i></span></div>
 </div>
 
 <div id="start" class="screen">
@@ -2764,6 +2790,7 @@ function choosePay(total) {
 const givenSum = () => REG.given.reduce((a, b) => a + b, 0);
 function renderReg() {
   const b = $('regBody'), c = REG.c;
+  { const t = clockStr(G.time); $('regClk').textContent = $('regTime').textContent = `${t.hm} ${t.ap}`; }
   if (REG.stage === 'id') {
     b.innerHTML = `<canvas id="idc" width="560" height="350"></canvas>
       <div class="says">🗨 “Hi! I'm ${c.id.says}.”${c.lotto ? `<br>🎟 “${c.lotto.text}” <span style="color:var(--gold);font-size:14px">Lottery is 18+: born on or before ${fmt({ y: TONIGHT.y - 18, m: TONIGHT.m, d: TONIGHT.d })}</span>` : ''}</div>
@@ -2841,12 +2868,12 @@ function lottoTotal() { const L = REG.lotto; return !L || L.refused ? 0 : L.torn
 function lottoHTML() {
   const L = REG.lotto, what = L.kind === 'qp' ? 'VALE MILLIONS QUICK PICK' : `${TICKETS[L.slot][0]} · #${String(L.slot + 1).padStart(2, '0')}`;
   const price = L.kind === 'qp' ? QP_PRICE : ticketPrice(L.slot);
-  let h = `<div class="rec" style="flex-direction:column;align-items:stretch;background:#1a1206;color:#ffd9a0;border:1px solid #6a4a1a">`;
+  let h = `<div class="rec lotto" style="flex-direction:column;align-items:stretch">`;
   h += `<div>🎟 They want <b>${L.qty} × ${what}</b> (${money(price)} each). <b>18+ only</b>: born on or before ${fmt({ y: TONIGHT.y - 18, m: TONIGHT.m, d: TONIGHT.d })}.</div>`;
-  if (L.refused) h += `<div style="color:#ff9a8a">✋ Lottery refused.</div>`;
-  else if (L.torn >= L.qty) h += `<div style="color:#7dffc0">✓ ${L.torn} ticket${L.torn > 1 ? 's' : ''} handed over (${money(lottoTotal())})</div>`;
+  if (L.refused) h += `<div class="redtxt">✋ Lottery refused.</div>`;
+  else if (L.torn >= L.qty) h += `<div class="greentxt">✓ ${L.torn} ticket${L.torn > 1 ? 's' : ''} handed over (${money(lottoTotal())})</div>`;
   else if (REG.stage === 'scan') {
-    h += `<div>Handed over: ${L.torn} of ${L.qty}${L.wrong ? ` · <span style="color:#ff9a8a">${L.wrong} wrong ticket${L.wrong > 1 ? 's' : ''} voided</span>` : ''}</div>`;
+    h += `<div>Handed over: ${L.torn} of ${L.qty}${L.wrong ? ` · <span class="redtxt">${L.wrong} wrong ticket${L.wrong > 1 ? 's' : ''} voided</span>` : ''}</div>`;
     if (L.kind === 'qp') h += `<div class="row"><button data-act="qp">🖨 Print a quick pick (${money(QP_PRICE)})</button></div>`;
     else h += `<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:6px">` + TICKETS.map(([n, p, bg, fg], i) =>
       `<button data-tear="${i}" style="background:${bg};color:${fg};border:none;font-size:11px;padding:5px 2px;line-height:1.2"><b>#${String(i + 1).padStart(2, '0')}</b><br>${n}<br>${p}</button>`).join('') + `</div>`;
