@@ -1970,7 +1970,7 @@ function makeTablet() {
   return g;
 }
 const TAB = makeTablet(); TAB.position.set(0, -.2, -.42); TAB.rotation.x = -.3; TAB.visible = false; camera.add(TAB);
-const shelfTab = makeTablet(); shelfTab.position.set(4.2, 1.017, 2.4); shelfTab.rotation.set(-Math.PI / 2, 0, Math.PI / 2); scene.add(shelfTab);
+const shelfTab = makeTablet(); shelfTab.position.set(4.15, 1.017, 1.75); shelfTab.rotation.set(-Math.PI / 2, 0, Math.PI / 2); scene.add(shelfTab);
 function drawTablet() {
   const g = TAB_CV.getContext('2d'), W = TAB_CV.width, H = TAB_CV.height;
   g.fillStyle = '#070a18'; g.fillRect(0, 0, W, H);
@@ -2390,7 +2390,7 @@ INTER.push({
   act() { if (G.gun) putGun(false); else takeGun(); },
 });
 INTER.push({
-  at: () => v3.set(4.2, 1.03, 2.4), r: .25,
+  at: () => v3.set(4.15, 1.03, 1.75), r: .25,
   label() { return behindCounter() ? (G.tablet ? 'Put the tablet back' : 'Take the aura tablet') : null; },
   act() { setTablet(!G.tablet, true); },
 });
