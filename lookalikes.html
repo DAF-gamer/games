@@ -1484,6 +1484,96 @@ solid(5.4, -15.9, 7.6, -14.6);
 box(2.2, 1.3, 1.3, M.green, 6.5, .65, -15.25);
 const dumpLid = new THREE.Group(); dumpLid.position.set(6.5, 1.34, -15.95); scene.add(dumpLid);   // hinged at the back
 box(2.3, .08, 1.4, mat('#24502d'), 0, 0, .7, dumpLid);
+// ---------- stockroom details (the walkway from the store door to the back door stays clear)
+{
+  const steel = M.metal, card = M.cardboard, white = mat('#f2f2ee'), blue = mat('#1971c2'), yel = mat('#f2c230'), red = mat('#c92a2a'), dark = mat('#2a2d33');
+  // second steel shelf along the left wall, full of supplies
+  solid(2.0, -9.9, 2.65, -6.3);
+  for (const z of [-9.85, -6.35]) for (const x of [2.05, 2.6]) box(.05, 2.1, .05, steel, x, 1.05, z);
+  for (const y of [.15, .85, 1.55, 2.05]) box(.6, .04, 3.55, steel, 2.33, y, -8.1);
+  const sup = [[mat('#e8e2d0'), .45, .3], [mat('#d9e8f5'), .4, .25], [mat('#f5d9d9'), .35, .3], [card, .5, .35]];
+  [.17, .87, 1.57].forEach((y, r) => { let z = -9.75; let i = r; while (z < -6.6) { const [m, d, h] = sup[i++ % sup.length]; box(.5, h, d - .04, m, 2.33, y + h / 2 + .02, z + d / 2); z += d; } });
+  for (let i = 0; i < 6; i++) cyl(.045, .05, .26, [blue, yel, red][i % 3], 2.25 + (i % 2) * .14, 2.07 + .13, -9.5 + i * .3, null, 8);   // cleaning bottles on top
+  // pallet of shrink-wrapped cases
+  solid(2.8, -9.2, 3.8, -8.0);
+  for (const z of [-9.1, -8.6, -8.1]) box(1.0, .1, .1, mat('#9c7a4e'), 3.3, .05, z);
+  box(1.0, .03, 1.2, mat('#a8865a'), 3.3, .115, -8.6);
+  for (const [dx, dz, y] of [[-.25, -.3, .33], [.25, -.3, .33], [-.25, .3, .33], [.25, .3, .33], [0, 0, .75]]) box(.45, .42, .55, card, 3.3 + dx, y, -8.6 + dz);
+  box(1.02, .9, 1.2, new THREE.MeshLambertMaterial({ color: 0xd8e4ec, transparent: true, opacity: .22, depthWrite: false }), 3.3, .58, -8.6).renderOrder = 4;   // shrink wrap
+  // hand truck leaning by the exit
+  { const h = new THREE.Group(); h.position.set(6.4, 0, -10.82); h.rotation.x = -.18; scene.add(h);
+    for (const s of [-1, 1]) box(.03, 1.25, .03, red, s * .18, .62, 0, h); for (const y of [.35, .8, 1.2]) box(.36, .025, .025, red, 0, y, 0, h);
+    box(.4, .02, .25, steel, 0, .02, .13, h); for (const s of [-1, 1]) { const w = cyl(.1, .1, .05, dark, s * .22, .1, -.05, h, 14); w.rotation.z = Math.PI / 2; } }
+  solid(6.15, -11.0, 6.65, -10.6);
+  // notice board, breaker panel, extinguisher, first-aid kit
+  plane(1.0, .7, mat('#ffffff', { map: ctexText(320, 224, (g, w, h) => {
+    g.fillStyle = '#b5895a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#6b4a2a'; g.lineWidth = 10; g.strokeRect(0, 0, w, h);
+    const paper = (x, y, pw, ph, rot, lines, col) => { g.save(); g.translate(x, y); g.rotate(rot); g.fillStyle = col || '#fbfaf5'; g.fillRect(0, 0, pw, ph); g.fillStyle = '#333'; g.font = '700 11px system-ui'; lines.forEach((t, i) => g.fillText(t, 6, 16 + i * 14)); g.fillStyle = '#c92a2a'; g.beginPath(); g.arc(pw / 2, 4, 4, 0, 7); g.fill(); g.restore(); };
+    paper(16, 16, 120, 92, -.04, ['NIGHT SHIFT', 'MON  D.K.', 'TUE  you', 'WED  you', 'THU  R.M.']);
+    paper(150, 20, 150, 70, .03, ['CHECK EVERY ID.', 'NO EXCEPTIONS.', '- mgmt'], '#fff3bf');
+    paper(30, 120, 110, 80, .05, ['DELIVERY: TUE/FRI', 'sign + count', 'every box']);
+    paper(170, 104, 120, 96, -.03, ['MISSING', '(photo)', 'call 555-0142'], '#ffe3e3');
+  }) }), 3.0, 1.6, -6.21, Math.PI);
+  box(.45, .6, .08, mat('#8a9098'), 6.8, 1.5, -6.25); plane(.4, .55, mat('#ffffff', { map: ctexText(128, 176, (g, w, h) => { g.fillStyle = '#9aa0a8'; g.fillRect(0, 0, w, h); g.fillStyle = '#222'; for (let i = 0; i < 8; i++) { g.fillRect(18, 30 + i * 16, 36, 10); g.fillRect(74, 30 + i * 16, 36, 10); } g.fillStyle = '#c92a2a'; g.font = '700 12px system-ui'; g.textAlign = 'center'; g.fillText('DANGER 240V', w / 2, 18); }) }), 6.8, 1.5, -6.295, Math.PI);
+  cyl(.03, .03, 1.2, steel, 6.8, 2.4, -6.25, null, 8);                                                                        // conduit up to the ceiling
+  cyl(.08, .08, .45, red, 5.45, .7, -10.9, null, 12); box(.1, .06, .06, dark, 5.45, .97, -10.9); box(.04, .3, .02, dark, 5.45, .7, -10.97);   // extinguisher on its bracket
+  box(.3, .22, .1, white, 3.4, 1.55, -6.25); box(.06, .16, .005, red, 3.4, 1.55, -6.305); box(.16, .06, .005, red, 3.4, 1.55, -6.306);       // first-aid kit
+  // ceiling pipes, a proper light fixture, floor drain and walkway lines
+  for (const x of [2.4, 7.7]) { const p = cyl(.05, .05, 5, mat('#9aa3a6'), x, 2.85, -8.5, null, 10); p.rotation.x = Math.PI / 2; }
+  cyl(.025, .025, 5.6, steel, 5, 2.93, -8.2, null, 8).rotation.z = Math.PI / 2;                                         // conduit across the room
+  box(1.35, .08, .62, mat('#c9ccd1'), 5, 3.0, -8.5);
+  cyl(.12, .12, .01, dark, 5.3, .006, -8.4, null, 16);
+  for (const x of [3.85, 6.15]) box(.06, .004, 4.8, yel, x, .004, -8.5);
+}
+// ---------- back alley details (the path from the back door to the dumpster stays clear)
+{
+  const dark = mat('#2a2d33'), steel = M.metal, yel = mat('#f2c230');
+  // brick on the alley side of the stockroom wall (around the back door)
+  T.brickA = T.brick.clone(); T.brickA.repeat.set(2, 1.2); T.brickA.needsUpdate = true;
+  const brickA = mat('#ffffff', { map: T.brickA });
+  plane(2.1, 3, brickA, 2.9, 1.5, -11.203, Math.PI); plane(5.1, 3, brickA, 7.6, 1.5, -11.203, Math.PI); plane(1.2, .7, brickA, 4.5, 2.65, -11.203, Math.PI);
+  // caged lamp over the back door, delivery sign and doorbell
+  box(.22, .08, .14, dark, 4.5, 2.62, -11.12); const bulbM = mat('#fff3c4', { emissive: '#ffe9a8', emissiveIntensity: 1 }); box(.12, .14, .1, bulbM, 4.5, 2.52, -11.15); OUT_GLOW.push(bulbM);   // goes dark at lights-out
+  for (const s of [-1, 1]) box(.01, .16, .12, dark, 4.5 + s * .07, 2.52, -11.15);
+  plane(.9, .26, mat('#ffffff', { map: signTex('DELIVERIES · RING BELL', '#1d3557', '#fff', 512, 148, '800 46px system-ui') }), 4.5, 2.25, -11.21, Math.PI);
+  box(.06, .1, .03, dark, 5.3, 1.3, -11.21); cyl(.015, .015, .01, mat('#e0e0e0'), 5.3, 1.31, -11.235, null, 10).rotation.x = Math.PI / 2;
+  // wheelie bins: recycling + trash
+  const bin = (x, z, m, ry) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+    box(.6, .95, .7, m, 0, .5, 0, g); box(.64, .05, .74, m, 0, 1.0, 0, g); box(.6, .06, .06, dark, 0, .98, -.38, g);
+    for (const s of [-1, 1]) { const w = cyl(.1, .1, .05, dark, s * .27, .1, -.3, g, 12); w.rotation.z = Math.PI / 2; } };
+  bin(2.55, -15.4, mat('#1864ab'), 0); solid(2.2, -15.8, 2.9, -15.0);
+  bin(9.35, -11.65, mat('#2b2d31'), Math.PI / 2); solid(9.0, -12.0, 9.75, -11.3);
+  plane(.3, .3, mat('#ffffff', { map: ctexText(96, 96, (g, w) => { g.fillStyle = '#1864ab'; g.fillRect(0, 0, w, w); g.strokeStyle = '#fff'; g.lineWidth = 7; for (let i = 0; i < 3; i++) { g.save(); g.translate(48, 50); g.rotate(i * 2.09); g.beginPath(); g.moveTo(-6, -22); g.lineTo(14, -22); g.lineTo(20, -10); g.stroke(); g.restore(); } }) }), 2.55, .7, -15.04, 0);
+  // stacked pallets and flattened cardboard
+  for (let i = 0; i < 4; i++) { const y = .07 + i * .14; for (const z of [-15.75, -15.3, -14.85]) box(1.0, .1, .1, mat('#8f6e45'), 9.35, y, z); box(1.0, .03, 1.0, mat('#a5845a'), 9.35, y + .065, -15.3); }
+  solid(8.8, -15.9, 9.9, -14.7);
+  for (let i = 0; i < 3; i++) { const c = box(1.0, .9, .02, M.cardboard, 7.9 + i * .05, .45, -15.93 + i * .03); c.rotation.x = .12 + i * .04; }
+  // AC condenser with its pipes running up the wall
+  box(.55, .7, .8, mat('#c9ccd1'), 9.7, .37, -13.3); solid(9.4, -13.75, 10, -12.85);
+  cyl(.3, .3, .01, mat('#3a3d42'), 9.42, .45, -13.3, null, 20).rotation.z = Math.PI / 2;
+  for (let i = 0; i < 6; i++) box(.005, .52, .01, dark, 9.415, .45, -13.55 + i * .1);
+  for (const dz of [-.1, .05]) cyl(.025, .025, 2.3, mat('#b87333'), 9.95, 1.85, -13.3 + dz, null, 8);
+  // electric meter, gutter downspout, NO PARKING
+  box(.25, .35, .12, mat('#9aa0a8'), 2.06, 1.6, -13.0); cyl(.08, .08, .05, mat('#e8f0f5', { transparent: true, opacity: .7 }), 2.13, 1.62, -13.0, null, 14).rotation.z = Math.PI / 2;
+  cyl(.06, .06, 3.4, mat('#7d8288'), 9.9, 1.7, -15.9, null, 10); box(.25, .06, .15, mat('#7d8288'), 9.85, .04, -15.8);
+  plane(.45, .3, mat('#ffffff', { map: signTex('NO PARKING', '#ffffff', '#c92a2a', 384, 256, '900 64px system-ui') }), 2.03, 2.1, -14.3, Math.PI / 2);
+  // the staff smoke spot: an upside-down milk crate and a butt can
+  box(.4, .3, .4, mat('#2f6fb5'), 2.45, .15, -12.0); solid(2.2, -12.25, 2.7, -11.75);
+  for (const s of [-1, 1]) box(.38, .2, .005, dark, 2.45, .15, -12.0 + s * .202);
+  cyl(.12, .12, .5, mat('#6b7076'), 2.9, .25, -11.45, null, 12); cyl(.13, .13, .03, dark, 2.9, .51, -11.45, null, 12);
+  for (let i = 0; i < 7; i++) { const b = cyl(.006, .006, .035, mat('#e9dcc0'), 2.7 + Math.sin(i * 3.1) * .35, .006, -11.7 + Math.cos(i * 2.3) * .3, null, 5); b.rotation.z = Math.PI / 2; b.rotation.y = i; }
+  // storm drain, oil stain, puddles
+  box(.6, .01, .4, dark, 5.0, .006, -13.0); for (let i = 0; i < 6; i++) box(.03, .012, .36, mat('#111111'), 4.78 + i * .09, .008, -13.0);
+  const stain = (x, z, r, sx, op) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 18), new THREE.MeshLambertMaterial({ color: 0x1a1c1f, transparent: true, opacity: op, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.scale.set(sx, 1, 1); m.position.set(x, .005, z); scene.add(m); };
+  stain(7.2, -13.2, .45, 1.6, .35); stain(3.6, -14.6, .3, 1.3, .25); stain(8.6, -12.4, .35, 1.1, .2);
+  // faded graffiti (an original tag) on the back wall
+  plane(2.2, .9, mat('#ffffff', { transparent: true, map: ctexText(440, 180, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(70,110,190,.55)'; g.lineWidth = 18; g.font = 'italic 900 120px system-ui'; g.strokeText('NV', 60, 135);
+    g.fillStyle = 'rgba(230,80,140,.45)'; g.fillText('NV', 60, 135);
+    g.strokeStyle = 'rgba(240,240,240,.5)'; g.lineWidth = 5; g.beginPath(); g.moveTo(250, 120); g.quadraticCurveTo(300, 40, 360, 110); g.quadraticCurveTo(380, 150, 420, 90); g.stroke();
+  }) }), 4.2, 1.6, -15.98, 0);
+}
 // trash cans
 for (const [x, z] of [[-7.45, 5.35], [7.55, .7]]) {
   solid(x - .32, z - .32, x + .32, z + .32);
