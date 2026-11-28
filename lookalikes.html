@@ -387,7 +387,8 @@ wall(1.8, -16.2, 10.2, -16, 3.5, M.brick);
 // ---------- the gas station outside: forecourt, fuel canopy, price sign, woods
 // siding on the outside of the store
 const siding = mat('#d9d3c5');
-box(.25, 3.6, 12.3, siding, -8.33, 1.8, -.15); box(.25, 3.6, 17.2, siding, 8.33, 1.8, -2.6); box(10.25, 3.6, .25, siding, -3.2, 1.8, -6.33);
+box(.25, 3.6, 2.4, siding, -8.33, 1.8, -5.1); box(.25, 3.6, 8.9, siding, -8.33, 1.8, 1.55); box(.25, 1.35, 1.0, siding, -8.33, 2.925, -3.4);   // gap for the restroom door
+box(.25, 3.6, 17.2, siding, 8.33, 1.8, -2.6); box(10.25, 3.6, .25, siding, -3.2, 1.8, -6.33);
 // parking spaces + a car somebody left here
 for (const x of [9.6, 12.4, 15.2, 18]) plane(.12, 4, mat('#d8d8d0'), x, .015, 8.4, 0, -Math.PI / 2);
 { const car = makeCar('#5a6470'); car.position.set(13.8, 0, 8.6); car.rotation.y = -Math.PI / 2; solid(12.9, 6.4, 14.7, 10.8); }
@@ -752,8 +753,9 @@ const RR = { x0: -11.6, x1: -8.2, z0: -5.8, z1: -1.0, h: 2.95 };
   wall(-11.8, -6.0, -11.6, -0.8, RR.h, tileW);                       // back wall
   wall(-11.8, -6.0, -8.2, -5.8, RR.h, tileW);                        // side walls
   wall(-11.8, -1.0, -8.2, -0.8, RR.h, tileW);
-  plane(1.9, RR.h, tileW, -8.21, RR.h / 2, -4.85, -Math.PI / 2);      // our side of the store wall, around the door
-  plane(1.9, RR.h, tileW, -8.21, RR.h / 2, -1.95, -Math.PI / 2);
+  plane(1.9, RR.h, tileW, -8.46, RR.h / 2, -4.85, -Math.PI / 2);      // our side of the store wall, around the door
+  plane(1.9, RR.h, tileW, -8.46, RR.h / 2, -1.95, -Math.PI / 2);
+  plane(1.0, RR.h - 2.25, tileW, -8.46, 2.25 + (RR.h - 2.25) / 2, -3.4, -Math.PI / 2);   // over the doorway
   // toilet against the back wall
   const por = mat('#eeeeea'), steel = mat('#9aa0a6');
   box(.22, .7, .5, por, -11.47, .85, -4.6);                                         // tank
