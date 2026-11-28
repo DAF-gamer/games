@@ -1210,17 +1210,97 @@ CATS.forEach((cat, i) => {
   STOCK_BOX[i] = box(.7, .5, .8, [M.cardboard, lab], 7.45, y, z); regroup(STOCK_BOX[i].geometry, 1);
   STOCK_BOX[i].visible = false;
 });
-// box of trash bags next to the mop bucket
+// box of trash bags next to the mop bucket: open carton, printed label, a roll inside with one bag pulled out
 solid(5.55, 5.35, 6.25, 6.0);
-box(.6, .32, .5, M.cardboard, 5.9, .16, 5.68);
-plane(.5, .14, mat('#ffffff', { map: signTex('TRASH BAGS', '#1d1d21', '#ffffff', 512, 140, '800 70px system-ui') }), 5.9, .2, 5.425, Math.PI);
-for (let i = 0; i < 3; i++) cyl(.07, .07, .14, M.black, 5.75 + i * .14, .36, 5.7, null, 10).rotation.z = Math.PI / 2;
-// mop & bucket, in the corner behind the counter near the register
+{
+  const BX = 5.9, BZ = 5.68, BH = .32, plastic = new THREE.MeshPhongMaterial({ color: 0x141416, specular: 0x3a3a40, shininess: 55 });
+  const card = mat('#b68a55'), cardIn = mat('#8f6a3f');
+  box(.6, .02, .5, cardIn, BX, .01, BZ);                                                       // bottom
+  box(.6, BH, .02, card, BX, BH / 2, BZ - .24); box(.6, BH, .02, card, BX, BH / 2, BZ + .24);  // walls (open top)
+  box(.02, BH, .5, card, BX - .29, BH / 2, BZ); box(.02, BH, .5, card, BX + .29, BH / 2, BZ);
+  box(.56, .01, .46, cardIn, BX, .03, BZ);
+  // flaps hinged on the top edges, standing open and leaning out (the front one was torn off)
+  const flap = (w, d, x, z, rx, rz) => { const h = new THREE.Group(); h.position.set(x, BH, z); h.rotation.set(rx, 0, rz); scene.add(h); box(w, d, .012, card, 0, d / 2, 0, h).rotation.y = rz ? Math.PI / 2 : 0; };
+  flap(.6, .22, BX, BZ + .245, .45, 0);
+  flap(.48, .2, BX - .295, BZ, 0, .55); flap(.48, .2, BX + .295, BZ, 0, -.6);
+  box(.6, .025, .012, card, BX, BH + .01, BZ - .245);                                       // torn stub of the front flap
+  // printed label on the front
+  const lbl = ctexText(512, 270, (g, W, H) => {
+    g.fillStyle = '#c99a62'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#16161a'; g.fillRect(0, 0, W, 78); g.fillStyle = '#ffd43b'; g.font = '900 46px system-ui'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('IRONGRIP', 22, 40);
+    g.fillStyle = '#fff'; g.font = '700 24px system-ui'; g.textAlign = 'right'; g.fillText('HEAVY DUTY', W - 20, 40);
+    g.textAlign = 'left'; g.fillStyle = '#16161a'; g.font = '900 54px system-ui'; g.fillText('TRASH BAGS', 22, 125);
+    g.font = '700 28px system-ui'; g.fillText('30 GAL · 40 COUNT', 22, 178); g.fillText('DRAWSTRING', 22, 220);
+    g.fillStyle = '#16161a'; g.beginPath(); g.moveTo(400, 120); g.quadraticCurveTo(470, 115, 462, 200); g.quadraticCurveTo(440, 250, 395, 248); g.quadraticCurveTo(345, 250, 335, 200); g.quadraticCurveTo(330, 115, 400, 120); g.fill();   // a full bag
+    g.fillRect(388, 100, 24, 24); g.strokeStyle = '#16161a'; g.lineWidth = 5; g.beginPath(); g.moveTo(400, 104); g.lineTo(380, 88); g.moveTo(400, 104); g.lineTo(420, 88); g.stroke();
+    grime(g, W, H, 6, .18);
+  });
+  plane(.56, .29, mat('#ffffff', { map: lbl }), BX, BH / 2 + .005, BZ - .252, Math.PI);
+  // roll of bags inside, lying along the box
+  const roll = cyl(.085, .085, .5, plastic, BX, .12, BZ + .05, null, 18); roll.rotation.z = Math.PI / 2;
+  cyl(.03, .03, .505, mat('#6f5534'), BX, .12, BZ + .05, null, 10).rotation.z = Math.PI / 2;    // cardboard core
+  // one bag pulled off the roll, draped over the front edge and hanging down the label
+  const N = 14, M2 = 6, pos = [], idx = [];
+  const path = t => { // (z, y) along the drape: over the roll, over the front edge, down the front
+    if (t < .35) { const a = t / .35; return [BZ + .05 - a * .2 - .08 * Math.sin(a * Math.PI) * 0, .2 + .03 * Math.sin(a * Math.PI) + a * .13]; }
+    if (t < .5) { const a = (t - .35) / .15; return [BZ - .15 - a * .11, .33 + .02 * Math.sin(a * Math.PI)]; }
+    const a = (t - .5) / .5; return [BZ - .265 - a * .02, .33 - a * .2];
+  };
+  for (let i = 0; i <= N; i++) { const t = i / N, [z, y] = path(t), w = .17 - .05 * t; for (let j = 0; j <= M2; j++) { const u = j / M2 - .5; pos.push(BX + .05 + u * w * 2, y + .012 * Math.sin(u * 9 + t * 7), z - .01 * Math.cos(u * 11 + t * 5)); } }
+  for (let i = 0; i < N; i++) for (let j = 0; j < M2; j++) { const a = i * (M2 + 1) + j, b = a + M2 + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); dg.setIndex(idx); dg.computeVertexNormals();
+  const drape = new THREE.Mesh(dg, new THREE.MeshPhongMaterial({ color: 0x151518, specular: 0x404048, shininess: 50, side: THREE.DoubleSide })); scene.add(drape);
+}
+// mop & bucket, in the corner behind the counter near the register: janitor's bucket on casters with a wringer
 solid(4.6, 5.2, 5.4, 6.0);
-cyl(.3, .25, .45, M.yellow, 5.0, .25, 5.6); cyl(.27, .27, .02, mat('#6a8aa0'), 5.0, .44, 5.6);
+{
+  const X = 5.0, Z = 5.6, yel = mat('#f2c230'), yelD = mat('#d9a514'), grey = mat('#5d6166'), blk = mat('#1b1b1d'), steel = mat('#a4a9ae');
+  const fr = (rt, rb, h, m, y, sz) => { const me = cyl(rt, rb, h, m, X, y, Z, null, 4); me.rotation.y = Math.PI / 4; me.scale.set(1, 1, sz); return me; };   // square, tapered
+  box(.56, .05, .44, grey, X, .1, Z);                                                       // base frame
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {                                      // casters
+    cyl(.012, .012, .05, steel, X + sx * .24, .07, Z + sz * .18, null, 6);
+    const w = cyl(.035, .035, .025, blk, X + sx * .24, .035, Z + sz * .18, null, 12); w.rotation.x = Math.PI / 2;
+  }
+  fr(.33, .27, .4, yel, .325, .78);                                                         // tub
+  fr(.35, .345, .04, yelD, .54, .78);                                                       // rolled rim
+  const water = box(.4, .01, .3, mat('#6e6a55'), X - .06, .49, Z); water.rotation.y = 0;   // dirty water
+  // wringer on the back half: housing, press plate, handle lever
+  box(.22, .18, .36, yelD, X + .15, .63, Z); box(.2, .02, .3, grey, X + .15, .725, Z);
+  box(.04, .14, .32, grey, X + .05, .62, Z);                                                // press plate
+  const lever = new THREE.Group(); lever.position.set(X + .24, .72, Z); lever.rotation.z = .5; scene.add(lever);
+  box(.03, .6, .03, steel, 0, .3, 0, lever); box(.05, .1, .05, blk, 0, .62, 0, lever);     // lever + grip
+  // caution sticker on the front of the tub
+  plane(.26, .12, mat('#ffffff', { map: ctexText(256, 118, (g, W, H) => {
+    g.fillStyle = '#16161a'; g.fillRect(0, 0, W, H); g.fillStyle = '#f2c230'; g.fillRect(6, 6, W - 12, H - 12);
+    g.fillStyle = '#16161a'; g.font = '900 34px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CAUTION', W / 2, 40); g.font = '700 22px system-ui'; g.fillText('WET FLOOR', W / 2, 82);
+  }) }), X, .33, Z - .23, Math.PI).rotation.x = -.07;
+  // folded wet-floor sign leaning on the wall beside the bucket
+  const wf = ctexText(160, 300, (g, W, H) => {
+    g.fillStyle = '#f2c230'; g.fillRect(0, 0, W, H); g.fillStyle = '#16161a'; g.font = '900 26px system-ui'; g.textAlign = 'center'; g.fillText('CAUTION', W / 2, 40); g.font = '800 20px system-ui'; g.fillText('WET FLOOR', W / 2, 270);
+    g.beginPath(); g.moveTo(W / 2, 64); g.lineTo(W - 18, 220); g.lineTo(18, 220); g.closePath(); g.lineWidth = 7; g.stroke();
+    g.beginPath(); g.arc(W / 2 + 6, 112, 9, 0, 7); g.fill(); g.lineWidth = 6; g.beginPath(); g.moveTo(W / 2 + 2, 124); g.lineTo(W / 2 - 8, 165); g.lineTo(W / 2 + 18, 196); g.moveTo(W / 2 - 8, 165); g.lineTo(W / 2 - 30, 182); g.moveTo(W / 2, 135); g.lineTo(W / 2 + 26, 142); g.moveTo(W / 2, 135); g.lineTo(W / 2 - 24, 128); g.stroke();
+    g.fillRect(24, 205, W - 48, 5);
+  });
+  const sign = box(.3, .62, .03, [yel, yel, yel, yel, mat('#ffffff', { map: wf }), yel], 4.38, .31, 5.86); sign.rotation.x = -.12; sign.rotation.y = Math.PI;
+  solid(4.2, 5.7, 4.56, 6.0);
+}
 const mopRest = new THREE.Group(); scene.add(mopRest);
-cyl(.025, .025, 1.5, M.wood, 5.05, 1.0, 5.6, mopRest).rotation.z = -.25;
-cyl(.12, .14, .2, M.white, 4.95, .3, 5.6, mopRest);
+{
+  // mop resting in the wringer: handle leaning on the window, cotton head hanging into the bucket
+  const hx = 4.92, hy = .64, hz = 5.58;
+  const handle = cyl(.022, .022, 1.42, M.wood, hx, hy + .69, hz + .17, mopRest, 10); handle.rotation.x = .24;
+  cyl(.03, .03, .08, mat('#c92a2a'), hx, hy + 1.38, hz + .34, mopRest, 10).rotation.x = .24;   // red grip cap
+  cyl(.035, .035, .07, steel2(), hx, hy + .02, hz, mopRest, 10);                                 // clamp
+  const yarn = mat('#d8d0bd'), yarnD = mat('#a9a08b'), up = new THREE.Vector3(0, 1, 0);
+  const seg = (a, b, m) => { const d = new THREE.Vector3().subVectors(b, a), s = cyl(.011, .011, d.length(), m, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, mopRest, 5); s.quaternion.setFromUnitVectors(up, d.normalize()); };
+  const head = new THREE.Vector3(hx, hy, hz);
+  // wet strands hanging into the water
+  for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2, r = .03 + (i % 3) * .015; seg(head, new THREE.Vector3(hx + Math.cos(a) * (r + .06), hy - .16 - (i % 4) * .025, hz + Math.sin(a) * (r + .05)), i % 4 ? yarn : yarnD); }
+  // and a few flopped over the front rim, hanging down the outside
+  for (let i = 0; i < 7; i++) { const x = hx - .12 + i * .035 + Math.sin(i * 2.3) * .01, rim = new THREE.Vector3(x, .57, 5.39 + Math.sin(i) * .01), end = new THREE.Vector3(x + Math.sin(i * 1.7) * .02, .4 - (i % 3) * .04, 5.355);
+    seg(head, rim, yarn); seg(rim, end, i % 3 ? yarn : yarnD); }
+}
+function steel2() { return mat('#a4a9ae'); }
 // boxes stacked for decoration
 for (const [x, z, y] of [[2.5, -10.4, .3], [3.3, -10.4, .3], [2.9, -10.4, .9]]) box(.7, .6, .6, M.cardboard, x, y, z);
 solid(2.1, -10.8, 3.7, -10.0);
