@@ -331,8 +331,40 @@ function makeCrowdTex(rep){
   for(let i=0;i<900;i++){x.fillStyle=pick(cols);x.globalAlpha=0.35+rnd()*0.5;x.fillRect(rnd()*256,rnd()*64,2.5,3.5);}
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,1);return t;
 }
+// night sky dome: gradient, stars, moon, thin clouds; city glow near the horizon
+function makeSkyTex(){
+  const W=2048,H=1024,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,H/2);g.addColorStop(0,'#050a1c');g.addColorStop(0.55,'#13224a');g.addColorStop(0.85,'#2e3a6b');g.addColorStop(0.95,'#6a5a7e');g.addColorStop(1,'#a8798a');
+  x.fillStyle=g;x.fillRect(0,0,W,H/2);x.fillStyle='#a8798a';x.fillRect(0,H/2,W,H/2);
+  for(let i=0;i<1400;i++){const y=rnd()*H*0.42,a=(1-y/(H*0.45))*(0.35+rnd()*0.65);x.globalAlpha=a;x.fillStyle=rnd()<0.15?'#cfe0ff':'#fff';const s=rnd()<0.04?2.2:1.1;x.fillRect(rnd()*W,y,s,s);}
+  x.globalAlpha=1;
+  const mx=W*0.3,my=H*0.16,mg=x.createRadialGradient(mx,my,0,mx,my,90);mg.addColorStop(0,'rgba(220,230,255,.5)');mg.addColorStop(1,'rgba(220,230,255,0)');x.fillStyle=mg;x.fillRect(mx-90,my-90,180,180);
+  x.fillStyle='#eef2ff';x.beginPath();x.arc(mx,my,16,0,7);x.fill();x.fillStyle='rgba(150,160,190,.35)';x.beginPath();x.arc(mx-5,my-3,4,0,7);x.arc(mx+6,my+5,3,0,7);x.fill();
+  for(let i=0;i<26;i++){const cx=rnd()*W,cy=H*(0.18+rnd()*0.24),w=120+rnd()*260;x.globalAlpha=0.06+rnd()*0.08;x.fillStyle=cy>H*0.33?'#c99aa8':'#8090c0';
+    for(let k=0;k<7;k++){x.beginPath();x.ellipse(cx+(rnd()-0.5)*w,cy+(rnd()-0.5)*14,w*(0.25+rnd()*0.3),6+rnd()*10,0,0,7);x.fill();}}
+  x.globalAlpha=1;const t=new THREE.CanvasTexture(c);return t;
+}
+// city skyline ring beyond the stadium: dark towers with lit windows
+function makeSkylineTex(){
+  const W=4096,H=512,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  x.clearRect(0,0,W,H);
+  const layer=(col,minH,maxH,win)=>{let px=0;while(px<W){const bw=40+rnd()*110,bh=minH+rnd()*(maxH-minH),top=H-bh;x.fillStyle=col;x.fillRect(px,top,bw,bh);
+      if(rnd()<0.25){x.fillRect(px+bw*0.4,top-25-rnd()*30,3,40);} // antenna
+      if(win)for(let wy=top+8;wy<H-6;wy+=11)for(let wx=px+5;wx<px+bw-6;wx+=9)if(rnd()<0.28){x.fillStyle=rnd()<0.8?'rgba(255,214,140,.85)':'rgba(190,220,255,.8)';x.fillRect(wx,wy,4,5);x.fillStyle=col;}
+      px+=bw+rnd()*14;}};
+  layer('#1c2140',120,330,false);layer('#0b0e1d',60,250,true);
+  const t=new THREE.CanvasTexture(c);t.wrapS=THREE.RepeatWrapping;t.repeat.set(3,1);return t;
+}
+function addBackdrop(){
+  const sky=new THREE.Mesh(new THREE.SphereGeometry(700,32,16),new THREE.MeshBasicMaterial({map:makeSkyTex(),side:THREE.BackSide,fog:false,depthWrite:false}));sky.position.set(0,0,50);sky.renderOrder=-2;scene.add(sky);
+  const city=new THREE.Mesh(new THREE.CylinderGeometry(480,480,120,64,1,true),new THREE.MeshBasicMaterial({map:makeSkylineTex(),side:THREE.BackSide,transparent:true,fog:false,depthWrite:false}));city.position.set(0,48,50);city.renderOrder=-1;scene.add(city);
+  // glow around the light-tower lamps
+  const gc=document.createElement('canvas');gc.width=gc.height=128;const g=gc.getContext('2d'),rg=g.createRadialGradient(64,64,0,64,64,64);rg.addColorStop(0,'rgba(255,250,225,.9)');rg.addColorStop(0.25,'rgba(255,240,200,.35)');rg.addColorStop(1,'rgba(255,240,200,0)');g.fillStyle=rg;g.fillRect(0,0,128,128);
+  const gm=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(gc),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,fog:false});
+  for(const sx of [-1,1])for(const sz of [-30,130]){const s=new THREE.Sprite(gm);s.scale.set(34,34,1);s.position.set(sx*72,51,sz);scene.add(s);}
+}
 function init3D(){
-  scene=new THREE.Scene();scene.background=new THREE.Color(0x0f1a33);scene.fog=new THREE.Fog(0x0f1a33,150,330);
+  scene=new THREE.Scene();scene.background=new THREE.Color(0x13224a);scene.fog=new THREE.Fog(0x2e3a6b,150,330);
   camera=new THREE.PerspectiveCamera(64,innerWidth/innerHeight,0.1,800);
   if(!NORENDER){renderer=new THREE.WebGLRenderer({canvas:$('#gl'),antialias:true});renderer.setPixelRatio(pixRatio);renderer.setSize(innerWidth,innerHeight);}
   scene.add(new THREE.HemisphereLight(0xdde8ff,0x2a4020,0.7));
@@ -348,6 +380,7 @@ function init3D(){
       const e=new THREE.Mesh(new THREE.BoxGeometry(84,1.7,3),endMat);e.position.set(0,1.7*k+0.85+1.2,s<0?-22-k*3:122+k*3);scene.add(e);}
   }
   for(const s of [-1,1]){const w=new THREE.Mesh(new THREE.BoxGeometry(1,1.2,160),wall);w.position.set(s*36.5,0.6,50);scene.add(w);const w2=new THREE.Mesh(new THREE.BoxGeometry(76,1.2,1),wall);w2.position.set(0,0.6,s<0?-20.5:120.5);scene.add(w2);}
+  addBackdrop();
   // light towers
   const pole=new THREE.MeshLambertMaterial({color:0x777f90}),lamp=new THREE.MeshBasicMaterial({color:0xfffbe8});
   for(const sx of [-1,1])for(const sz of [-30,130]){const p=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.8,50,8),pole);p.position.set(sx*72,25,sz);scene.add(p);const l=new THREE.Mesh(new THREE.BoxGeometry(10,5,1),lamp);l.position.set(sx*72,51,sz);l.lookAt(0,0,50);scene.add(l);}
