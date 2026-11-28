@@ -756,15 +756,27 @@ const RR = { x0: -11.6, x1: -8.2, z0: -5.8, z1: -1.0, h: 2.95 };
   plane(1.9, RR.h, tileW, -8.46, RR.h / 2, -4.85, -Math.PI / 2);      // our side of the store wall, around the door
   plane(1.9, RR.h, tileW, -8.46, RR.h / 2, -1.95, -Math.PI / 2);
   plane(1.0, RR.h - 2.25, tileW, -8.46, 2.25 + (RR.h - 2.25) / 2, -3.4, -Math.PI / 2);   // over the doorway
-  // toilet against the back wall
-  const por = mat('#eeeeea'), steel = mat('#9aa0a6');
-  box(.22, .7, .5, por, -11.47, .85, -4.6);                                         // tank
-  box(.24, .04, .52, por, -11.47, 1.21, -4.6);
-  cyl(.13, .1, .4, por, -11.15, .2, -4.6); cyl(.2, .16, .12, por, -11.12, .44, -4.6);  // base + bowl
-  const seat = new THREE.Mesh(new THREE.TorusGeometry(.17, .035, 8, 20), mat('#e2ddd0')); seat.rotation.x = Math.PI / 2; seat.position.set(-11.12, .52, -4.6); scene.add(seat);
-  box(.03, .02, .12, steel, -11.35, 1.12, -4.38);                                   // flush handle
-  solid(-11.6, -4.95, -10.9, -4.25);
   cyl(.06, .06, .12, mat('#f4f2ea'), -11.5, .9, -4.05);                              // toilet paper
+  // toilet against the back wall, facing into the room: pedestal, oval bowl, seat + lid up, tank on the back
+  const por = mat('#eeeeea'), steel = mat('#9aa0a6');
+  {
+    const T0 = new THREE.Group(); T0.position.set(-11.1, 0, -4.6); scene.add(T0);
+    const lathe = (pts, m, x, y, sx) => { const me = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), 28), m); me.position.set(x, y, 0); me.scale.set(sx, 1, 1); T0.add(me); return me; };
+    lathe([[.15, 0], [.13, .06], [.11, .2], [.13, .3], [.17, .36]], por, 0, 0, 1.35);                  // pedestal
+    const bowl = lathe([[.1, .3], [.15, .33], [.2, .38], [.215, .42], [.2, .425], [.16, .4], [.1, .34]], por, 0, 0, 1.3); bowl.material = por;
+    por.side = THREE.DoubleSide;
+    const water = new THREE.Mesh(new THREE.CircleGeometry(.13, 24), mat('#9fb8b8')); water.rotation.x = -Math.PI / 2; water.position.set(0, .35, 0); water.scale.set(1.25, 1, 1); T0.add(water);
+    const seat = new THREE.Mesh(new THREE.TorusGeometry(.18, .028, 8, 28), mat('#f4f2ea')); seat.rotation.x = Math.PI / 2; seat.scale.set(1.3, 1, 1.4); seat.position.set(.01, .44, 0); T0.add(seat);
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .025, 28), mat('#f4f2ea')); lid.scale.set(1.25, 1, 1);   // lid up, resting on the tank
+    lid.rotation.z = -1.35; lid.position.set(-.27, .66, 0); T0.add(lid);
+    box(.14, .16, .26, por, -.25, .38, 0, T0);                                                             // back of the bowl under the tank
+    box(.2, .38, .5, por, -.38, .64, 0, T0);                                                               // tank
+    box(.23, .04, .53, por, -.38, .85, 0, T0);                                                             // tank lid
+    box(.03, .025, .1, steel, -.27, .76, .18, T0); box(.02, .05, .02, steel, -.28, .76, .23, T0);         // flush lever
+    cyl(.012, .012, .3, steel, -.4, .2, -.17, T0, 8);                                                       // water line from the wall
+    box(.06, .05, .05, steel, -.47, .08, -.17, T0);
+  }
+  solid(-11.6, -4.95, -10.75, -4.25);
   // sink + mirror on the side wall
   box(.6, .14, .45, por, -10.0, .86, -1.25); cyl(.05, .05, .7, steel, -10.0, .45, -1.25); solid(-10.3, -1.5, -9.7, -1.0);
   box(.04, .2, .04, steel, -10.0, 1.02, -1.08); box(.04, .03, .15, steel, -10.0, 1.11, -1.15);   // faucet
