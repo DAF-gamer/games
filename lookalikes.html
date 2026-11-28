@@ -382,7 +382,7 @@ const M = {
   wallIn: mat('#ffffff', { map: T.wallIn }), wallBack: mat('#b9b3a4'), brick: mat('#ffffff', { map: T.brick }),
   ceiling: mat('#ffffff', { map: T.ceil }), peg: mat('#ffffff', { map: T.peg }), metal: mat('#8f969e'), dark: mat('#2a2d33'), wood: mat('#8a6140'), white: mat('#f2f2f2'),
   glass: new THREE.MeshLambertMaterial({ color: 0x9fc6d8, transparent: true, opacity: .18, depthWrite: false }),
-  shelf: mat('#c9ccd1'), shelfDark: mat('#4c5247'), cardboard: mat('#b68a55'), green: mat('#2e6b3b'), yellow: mat('#f2c230'),
+  shelf: mat('#c9ccd1'), shelfDark: mat('#4c5247'), cardboard: mat('#b68a55'), yellow: mat('#f2c230'),
   black: mat('#151515'), red: mat('#c8281e'), lamp: glow('#eef4d6'), counterFront: mat('#3d4b39'),
 };
 
@@ -1479,11 +1479,60 @@ function steel2() { return mat('#a4a9ae'); }
 // boxes stacked for decoration
 for (const [x, z, y] of [[2.5, -10.4, .3], [3.3, -10.4, .3], [2.9, -10.4, .9]]) box(.7, .6, .6, M.cardboard, x, y, z);
 solid(2.1, -10.8, 3.7, -10.0);
-// dumpster
-solid(5.4, -15.9, 7.6, -14.6);
-box(2.2, 1.3, 1.3, M.green, 6.5, .65, -15.25);
 const dumpLid = new THREE.Group(); dumpLid.position.set(6.5, 1.34, -15.95); scene.add(dumpLid);   // hinged at the back
-box(2.3, .08, 1.4, mat('#24502d'), 0, 0, .7, dumpLid);
+// dumpster: worn green steel bin on skids and casters, ribbed two-piece lid (hinged at the back)
+solid(5.4, -15.9, 7.6, -14.6);
+{
+  const X = 6.5, Z = -15.25, W = 2.2, D = 1.3, H = 1.3, FZ = Z + D / 2;
+  const paint = mat('#ffffff', { map: ctex(256, 256, (g, w, h) => {
+    g.fillStyle = '#2f6b3a'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '20,45,25' : '70,120,80'},${.08 + Math.random() * .12})`; g.fillRect(Math.random() * w, Math.random() * h, 4 + Math.random() * 40, 2 + Math.random() * 6); }   // scuffs
+    for (let i = 0; i < 14; i++) { const x = Math.random() * w, y = Math.random() * h * .6, len = 30 + Math.random() * 110;              // rust streaks running down
+      const gr = g.createLinearGradient(0, y, 0, y + len); gr.addColorStop(0, 'rgba(140,70,30,.75)'); gr.addColorStop(1, 'rgba(140,70,30,0)'); g.fillStyle = gr; g.fillRect(x, y, 3 + Math.random() * 6, len); }
+    grime(g, w, h, 10, .3);
+  }) });
+  const steel = mat('#3c4a3f'), dark = mat('#1f2421'), lidM = mat('#203f27'), wheel = mat('#141414'), bagM = new THREE.MeshPhongMaterial({ color: 0x151518, specular: 0x404048, shininess: 50 });
+  // open-topped body: four walls and a floor, so you can see in when the lid is up
+  const wy = .12 + (H - .12) / 2, wh = H - .12;
+  box(W, wh, .05, paint, X, wy, FZ - .025); box(W, wh, .05, paint, X, wy, Z - D / 2 + .025);
+  box(.05, wh, D - .1, paint, X - W / 2 + .025, wy, Z); box(.05, wh, D - .1, paint, X + W / 2 - .025, wy, Z);
+  box(W - .1, .04, D - .1, dark, X, .14, Z);                                                   // floor
+  for (const s of [-1, 1]) { box(W + .08, .07, .07, steel, X, H - .02, Z + s * (D / 2 + .005)); box(.07, .07, D + .08, steel, X + s * (W / 2 + .005), H - .02, Z); }   // rolled rim
+  for (const dx of [-.75, 0, .75]) box(.07, H - .25, .04, steel, X + dx, .65, FZ + .02);      // front ribs
+  for (const s of [-1, 1]) {
+    for (const dz of [-.35, .35]) box(.04, H - .25, .07, steel, X + s * (W / 2 + .02), .65, Z + dz);   // side ribs
+    box(.12, .18, 1.15, steel, X + s * (W / 2 + .07), .82, Z); box(.1, .12, 1.15, dark, X + s * (W / 2 + .08), .82, Z);   // fork pockets
+  }
+  for (const dz of [-.5, .5]) box(W + .04, .08, .12, steel, X, .08, Z + dz);                  // skids
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {                                          // casters
+    box(.08, .05, .08, steel, X + sx * .9, .05, Z + sz * .5);
+    const c = cyl(.05, .05, .04, wheel, X + sx * .9, .05, Z + sz * .5 + .04, null, 12); c.rotation.z = Math.PI / 2;
+  }
+  cyl(.04, .04, .03, dark, X + .9, .2, FZ + .01, null, 10).rotation.x = Math.PI / 2;           // drain plug
+  // stencilled hauler decal on the front (an invented company)
+  plane(1.9, .7, mat('#ffffff', { transparent: true, map: ctexText(570, 210, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.textAlign = 'center';
+    g.fillStyle = 'rgba(240,240,230,.85)'; g.font = '900 46px system-ui'; g.fillText('VALE WASTE CO.', w / 2, 52);
+    g.font = '700 26px system-ui'; g.fillText('555-0190 · ROLL-OFF & FRONT LOAD', w / 2, 90);
+    g.fillStyle = 'rgba(255,214,60,.85)'; g.fillRect(60, 112, w - 120, 36); g.fillStyle = '#1b1b1b'; g.font = '800 22px system-ui'; g.fillText('NO HAZARDOUS WASTE · NO PAINT · NO TIRES', w / 2, 137);
+    g.fillStyle = 'rgba(240,240,230,.8)'; g.font = '800 26px system-ui'; g.fillText('DO NOT BLOCK', w / 2, 188);
+  }) }), X, .75, FZ + .045, 0);
+  // trash: bags piled inside, and one dumped beside the bin
+  for (const [dx, dz, y, r] of [[-.6, -.2, .45, .32], [-.1, .15, .42, .3], [.45, -.25, .5, .33], [.7, .2, .4, .28], [-.35, -.3, .78, .27], [.2, 0, .82, .29]]) {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), bagM); b.scale.set(1.1, .75, .95); b.position.set(X + dx, y, Z + dz); b.rotation.y = dx * 3; scene.add(b);
+  }
+  box(.5, .35, .02, M.cardboard, X + .55, 1.0, Z + .35).rotation.x = -.3;                                // a flattened box sticking up
+  const b2 = new THREE.Mesh(new THREE.SphereGeometry(.28, 12, 9), bagM); b2.scale.set(1, .8, .9); b2.position.set(X + 1.45, .2, Z - .35); scene.add(b2);
+  box(.06, .1, .06, bagM, X + 1.45, .43, Z - .35);                                              // knot
+  solid(X + 1.2, Z - .6, X + 1.7, Z - .1);
+  // the lid: two ribbed plastic halves with handles, children of the hinge so they swing open together
+  for (const s of [-1, 1]) {
+    box(W / 2 - .02, .06, 1.4, lidM, s * (W / 4 + .005), 0, .7, dumpLid);
+    for (const z of [.3, .7, 1.1]) box(W / 2 - .1, .03, .06, lidM, s * (W / 4 + .005), .045, z, dumpLid);   // ribs
+    for (const dx of [-.25, .25]) box(.04, .05, .04, dark, s * (W / 4) + dx, .03, 1.38, dumpLid);           // handle posts
+    box(.56, .03, .03, dark, s * (W / 4), .065, 1.38, dumpLid);                                           // handle
+  }
+}
 // ---------- stockroom details (the walkway from the store door to the back door stays clear)
 {
   const steel = M.metal, card = M.cardboard, white = mat('#f2f2ee'), blue = mat('#1971c2'), yel = mat('#f2c230'), red = mat('#c92a2a'), dark = mat('#2a2d33');
