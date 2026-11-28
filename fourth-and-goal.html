@@ -829,6 +829,7 @@ if(AUTO&&(P.caught||P.isRun)&&P.live&&P.ball.holder&&Math.floor(P.t*2)!==P._ls){
     for(const p of P.pl){p.vx*=0.88;p.vz*=0.88;p.x+=p.vx*dt;p.z+=p.vz*dt;}
     keepInBounds();
     if(P.tackled)P.tackled.fall=Math.min(1,P.tackled.fall+dt*3);
+    if(P.tackler&&P.tackled)P.tackler.fall=Math.min(0.85,P.tackler.fall+dt*2.6);
     const b=P.ball;if(b.state==='fall'){b.y=Math.max(0.15,b.y-dt*4);}
   }
 }
@@ -1044,7 +1045,7 @@ function zoneAI(d){
 // ---------- passing ----------
 function startAir(from,target,tx,tz,T,pitch){
   const d=Math.hypot(tx-from.x,tz-from.z);
-  P.ball={state:'air',sx:from.x,sz:from.z,sy:pitch?1.1:2.1,tx,tz,ty:1.3,T,t:0,target,pitch,h:pitch?0.3:Math.min(9,0.5+d*0.13),t0:P.t};
+  P.ball={state:'air',sx:from.x,sz:from.z,sy:pitch?1.1:2.1,tx,tz,ty:1.3,T,t:0,target,pitch,h:pitch?0.3:Math.min(9,0.5+d*0.13),t0:P.t};if(!pitch)P.throwT=P.t;
 }
 function throwTo(r){
   const qb=P.qb;
@@ -1126,6 +1127,7 @@ function describe(h,z,sack){
   return gain>=0?`${label(h)} runs for ${gain} ${yd}.`:`${label(h)} loses ${g}.`;
 }
 function deadAt(h,oob,tackler){
+  if(tackler){tackler.dive=P.t;P.tackler=tackler;const ahead=(tackler.x-h.x)*Math.sin(h.face)+(tackler.z-h.z)*Math.cos(h.face);h.fallDir=ahead>0.3&&rnd()<0.5?-1:1;h.fallRoll=(rnd()-0.5)*0.9;tackler.fallRoll=h.fallRoll;} // animation only
   const dir=h.team==='O'?1:-1;
   let z=h.z+(oob?0:dir*0.9*clamp(h.vz*dir/4,0,1));
   if(oob)z=h.z;
@@ -1233,33 +1235,97 @@ function ballPos(){
   if(b.state==='fall')return{x:b.x,y:b.y,z:b.z};
   return null;
 }
-// Run cycle: thighs swing from the hip, knees fold most while the leg swings through,
-// arms swing opposite the legs with bent elbows; linemen crouch in a stance before the snap.
-function animatePlayer(p,u,dt,sp){
-  p.anim+=sp*dt*2.9;                                   // about one stride every 2.2 yards
+// Player animation. Each frame we work out a target pose from what the player is doing
+// (stance, run, backpedal, block, throw, catch, juke, dive, tackle, celebrate) and
+// blend every joint toward it, so moves flow into each other instead of snapping.
+const JOINTS=['hipL','kneeL','hipR','kneeR','shL','elL','shR','elR'];
+// Crouch with the feet planted: L = body lean, th = thigh angle forward of vertical, ph = shin angle
+// (top forward) for each leg. Returns how far to drop the body so the lower foot touches the turf.
+const LEG={hip:0.94,thigh:0.26,shin:0.67};
+function crouch(T,L,thL,phL,thR,phR){
+  T.hipL=-(thL+L);T.kneeL=thL-phL;T.hipR=-(thR+L);T.kneeR=thR-phR;
+  const fy=(th,ph)=>LEG.hip*Math.cos(L)-LEG.thigh*Math.cos(th)-LEG.shin*Math.cos(ph);
+  return{y:-Math.min(fy(thL,phL),fy(thR,phR)),lean:L};
+}
+function stancePose(p,T){ // pre-snap stances by position
+  const r=p.role;let s;
+  if(r==='OL'||r==='DL'){s=crouch(T,0.95,1.05,0.45,0.85,0.35);T.shR=-1.05;T.elR=0;T.shL=-1.25;T.elL=-0.6;return s;}            // three-point, one hand down
+  if(r==='QB'){if(P.underCenter){s=crouch(T,0.35,0.55,0.3,0.55,0.3);T.shL=T.shR=-1.25;T.elL=T.elR=-0.35;return s;}
+    s=crouch(T,0.12,0.25,0.15,0.25,0.15);T.shL=T.shR=-0.6;T.elL=T.elR=-1.4;return s;}                                         // shotgun, ready for the snap
+  if(r==='WR'||r==='TE'){s=crouch(T,0.35,0.5,0.25,-0.15,0.35);T.shL=0.1;T.shR=-0.75;T.elL=T.elR=-0.95;return s;}             // two-point, staggered
+  if(r==='CB'){s=crouch(T,0.28,0.45,0.25,0.45,0.25);T.shL=T.shR=-0.55;T.elL=T.elR=-1.0;return s;}
+  s=crouch(T,0.55,0.5,0.2,0.5,0.2);T.shL=T.shR=-0.85;T.elL=T.elR=-0.1;return s;                                                   // RB/FB/LB/S: hands on knees
+}
+function animatePlayer(p,u,dt,sp,back){
+  const T={},b=P.ball,t=P.t,holder=b&&(b.state==='held'||b.state==='down')&&b.holder===p;
+  let y=0,lean=0,roll=0,yaw=0,rate=16;
+  // run cycle (backpedal runs it in reverse with short, quick steps)
+  p.anim+=(back?-1.35:1)*sp*dt*2.9;
   const tgt=Math.min(1,sp/7);p.amp=(p.amp||0)+(tgt-(p.amp||0))*Math.min(1,dt*6);
-  const A=p.amp,ph=p.anim;
-  const stance=(!P.live&&!P.over&&(p.role==='OL'||p.role==='DL'))?1:0;
+  const A=back?Math.min(0.55,p.amp):p.amp,ph=p.anim;
   for(const [s,off] of [['L',0],['R',Math.PI]]){
     const f=ph+off,sn=Math.sin(f),cs=Math.cos(f);
-    u['hip'+s].rotation.x=-0.8*A*sn-stance*0.75;            // negative = thigh forward
-    u['knee'+s].rotation.x=0.1+A*(0.2+1.3*Math.max(0,cs))+stance*1.15;
-    u['sh'+s].rotation.x=0.65*A*sn-stance*0.35;              // arm swings opposite its leg
-    u['el'+s].rotation.x=-(0.2+1.1*A)-0.25*A*Math.max(0,sn)-stance*0.5;
+    T['hip'+s]=-0.8*A*sn-(back?0.35:0);T['knee'+s]=0.1+A*(0.2+1.3*Math.max(0,cs))+(back?0.45:0);
+    T['sh'+s]=0.65*A*sn;T['el'+s]=-(0.2+1.1*A)-0.25*A*Math.max(0,sn);
   }
-  const b=P.ball,holder=b&&(b.state==='held'||b.state==='down')&&b.holder===p;
-  if(holder&&p===P.qb&&!P.qbRan&&P.off.type==='pass'&&!P.thrown){for(const s of ['L','R']){u['sh'+s].rotation.x=-0.7;u['el'+s].rotation.x=-1.3;}} // ball up, ready to throw
-  else if(holder){u.shR.rotation.x=-0.25;u.elR.rotation.x=-1.75;}                                          // ball tucked
-  return{y:A*0.07*Math.abs(Math.sin(ph))-stance*0.22,lean:0.2*A+stance*0.45};
+  y=A*0.07*Math.abs(Math.sin(ph))-(back?0.08:0);lean=back?0.12:0.2*A+Math.min(0.25,Math.max(0,(sp-(p.lsp||0))/dt)*0.03);
+  p.lsp=sp;
+  // lean into turns
+  const yr=lerpAngle(0,(p.face-(p.pf??p.face)),1)/Math.max(dt,1e-3);p.pf=p.face;
+  roll=clamp(-yr*0.07*Math.min(1,sp/5),-0.32,0.32);
+  if(!P.live&&!P.over){const s=stancePose(p,T);y=s.y;lean=s.lean;roll=0;rate=10;}
+  else if(P.live){
+    // blocking: chest to chest, arms locked out, driving with the legs
+    const eng=blocked(p)?p.eng:(p.blk&&p.blk.eng===p&&blocked(p.blk)?p.blk:null);
+    if(eng){const sh=Math.sin(t*9+p.anim)*0.12;T.shL=T.shR=-1.35+sh;T.elL=T.elR=-0.2;const c=crouch(T,0.5,0.55+sh,0.3,-0.1-sh,0.5);lean=c.lean;y=c.y;}
+    // quarterback: ball up in the pocket, then a full throwing motion
+    if(p===P.qb&&P.throwT!=null&&t-P.throwT<0.55){const k=(t-P.throwT)/0.55;
+      if(k<0.3){T.shR=-2.5;T.elR=-1.9;T.shL=-1.3;T.elL=-0.4;yaw=0.45;lean=-0.05;}                 // cocked behind the ear, front arm pointing
+      else if(k<0.55){T.shR=-1.45;T.elR=-0.25;T.shL=-0.3;T.elL=-1.2;yaw=-0.25;lean=0.3;rate=40;}    // release over the top
+      else{T.shR=-0.35;T.elR=-0.4;T.shL=0.2;T.elL=-1.0;yaw=-0.35;lean=0.38;}                      // follow through
+      T.hipL=-0.45;T.kneeL=0.35;T.hipR=0.25;T.kneeR=0.25;}
+    else if(holder&&p===P.qb&&!P.qbRan&&P.off.type==='pass'&&!P.thrown){T.shL=T.shR=-0.75;T.elL=T.elR=-1.35;lean=Math.min(lean,0.12);}
+    else if(holder){T.shR=-0.25;T.elR=-1.75;                                                       // ball tucked
+      if(P.caught&&p===P.catcher&&t-P.catchT<0.25){T.shL=T.shR=-1.6;T.elL=T.elR=-0.9;}            // securing the catch
+      if(p.juke>t){roll=Math.sign(p.vx||1)*-0.4;T.kneeL+=0.4;T.kneeR+=0.4;y-=0.08;}               // plant and cut
+      else if(p.slow>t||p.stun>t){T.shL=-1.1;T.elL=-0.1;lean+=0.15;}}                              // stiff arm through contact
+    // reaching for a pass in the air
+    if(b.state==='air'&&!b.pitch){const left=b.T-b.t,r=b.target;
+      if(r===p&&left<0.55){const hi=b.h>4;T.shL=T.shR=hi?-2.75:-1.55;T.elL=T.elR=-0.25;lean=hi?-0.05:0.25;}
+      else if(p.team!==P.O&&left<0.45&&r&&dist(p,r)<1.8){T.shL=-2.1;T.shR=-1.4;T.elL=T.elR=-0.3;}}  // defender getting a hand in
+    if(p.jump!=null&&t-p.jump<0.55){const k=(t-p.jump)/0.55;y+=Math.sin(k*Math.PI)*0.75;T.shL=T.shR=-2.9;T.elL=T.elR=-0.15;T.kneeL=T.kneeR=0.9;}
+    // diving tackle / missed dive on the turf, getting back up
+    if(p.dive!=null&&t-p.dive<0.35){lean=1.25;y=-0.4;T.shL=T.shR=-2.4;T.elL=T.elR=-0.2;T.hipL=T.hipR=0.35;T.kneeL=T.kneeR=0.3;rate=30;}
+    else if(p.stun>t){const left=p.stun-t;if(left>0.35){lean=1.45;y=-0.62;T.shL=T.shR=-2.6;T.hipL=T.hipR=0.2;T.kneeL=T.kneeR=0.4;}
+      else{lean=0.6;y=-0.3;T.hipL=-1.2;T.kneeL=1.9;T.hipR=0.1;T.kneeR=1.6;T.shL=T.shR=-0.5;T.elL=T.elR=-0.3;}}
+  }else if(P.over){
+    P.ot=(P.ot||0);const r=P.result||{},ot=P.ot;
+    if(p===P.tackled){                                                                              // the ball carrier goes down the way he was hit
+      const f=p.fall;lean=0;T.kneeL=0.5+0.6*f;T.kneeR=0.2+0.8*f;T.hipL=-0.6*f;T.hipR=-0.2*f;T.shL=-1.4*f;T.shR=-0.25;T.elR=-1.75;T.elL=-0.3;roll=(p.fallRoll||0)*f;y=-0.15*f;rate=12;}
+    else if(p===P.tackler){const f=p.fall;T.shL=T.shR=-1.5;T.elL=T.elR=-0.8;T.hipL=T.hipR=0.2*f;T.kneeL=T.kneeR=0.4;roll=(p.fallRoll||0)*-0.6*f;y=-0.1*f;rate=12;}
+    else if(r.kind==='td'){const scorer=b.holder===p,mine=p.team===(r.by||'O');
+      if(scorer){const hop=Math.abs(Math.sin(ot*7));y+=hop*0.45;T.shL=T.shR=-2.95;T.elL=T.elR=-0.15;T.hipL=T.hipR=-0.3*hop;T.kneeL=T.kneeR=0.6*hop;lean=-0.1;}
+      else if(mine&&ot>0.3){const k=Math.sin(ot*5+p.anim);T.shL=-2.6+0.2*k;T.shR=-2.6-0.2*k;T.elL=T.elR=-0.3;}
+      else if(!mine&&ot>0.4){T.shL=T.shR=0.15;T.elL=T.elR=-0.05;lean=0.35;}}                       // heads down
+    else if(ot>0.7&&sp<1.2&&(p.role==='OL'||p.role==='DL'||(p.slot.charCodeAt(p.slot.length-1)&1))){const c=crouch(T,0.55,0.45,0.2,0.45,0.2);T.shL=T.shR=-0.85;T.elL=T.elR=-0.1;lean=c.lean;y=c.y;rate=6;} // hands on knees
+  }
+  // blend toward the target pose
+  const k=Math.min(1,dt*rate);
+  for(const j of JOINTS){const cur=u[j].rotation.x,tv=T[j]??0;u[j].rotation.x=cur+(tv-cur)*k;}
+  p.ry=(p.ry||0)+(yaw-(p.ry||0))*Math.min(1,dt*20);p.rr=(p.rr||0)+(roll-(p.rr||0))*Math.min(1,dt*8);p.rl=(p.rl??lean)+(lean-(p.rl??lean))*Math.min(1,dt*10);
+  return{y,lean:p.rl,roll:p.rr,yaw:p.ry};
 }
 function render(dt){
   if(!renderer)return;
+  if(P&&P.over)P.ot=(P.ot||0)+dt;
   if(P){
     for(const p of P.pl){
       const m=p.mesh,ud=m.userData,sp=Math.hypot(p.vx,p.vz);
-      if(sp>0.4)p.face=lerpAngle(p.face,Math.atan2(p.vx,p.vz),Math.min(1,dt*10));
-      const pose=animatePlayer(p,ud,dt,sp);
-      m.position.set(p.x,pose.y,p.z);ud.blob.position.y=0.03-pose.y;m.rotation.y=p.face;m.rotation.x=p.fall*1.35+pose.lean;
+      // defensive backs and linebackers backpedal (facing the QB) while the ball is still in his hands
+      const back=P.live&&p.team==='D'&&(p.role==='CB'||p.role==='S'||p.role==='LB')&&p.job!=='rush'&&P.ball.state==='held'&&P.ball.holder===P.qb&&!P.thrown&&p.vz>0.8&&Math.abs(p.vx)<p.vz*1.5;
+      if(back)p.face=lerpAngle(p.face,Math.PI,Math.min(1,dt*8));else if(sp>0.4)p.face=lerpAngle(p.face,Math.atan2(p.vx,p.vz),Math.min(1,dt*10));
+      const pose=animatePlayer(p,ud,dt,sp,back);
+      m.position.set(p.x,pose.y,p.z);ud.blob.position.y=0.03-pose.y;m.rotation.y=p.face+pose.yaw;m.rotation.x=p.fall*1.35*(p.fallDir||1)+pose.lean;m.rotation.z=pose.roll;
     }
   }
   const bp=ballPos();
@@ -1356,6 +1422,7 @@ function defAction(){
   const h=b.state==='held'?b.holder:null;
   if(!h||h.team!=='O'||P.t<d.cd)return;
   const dd=dist(d,h);if(dd>2.3){flash('Too far to dive');return;}
+  d.dive=P.t;
   const L=Math.min(1.2,dd-0.3),ux=(h.x-d.x)/dd,uz=(h.z-d.z)/dd;d.x+=ux*L;d.z+=uz*L;d.cd=P.t+0.6;
   let p=0.85+(P.defR-P.offR)*0.01;if(h.juke>P.t)p-=0.3;
   if(rnd()<p)return deadAt(h,false,d);
