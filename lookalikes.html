@@ -344,7 +344,8 @@ box(1.2, .05, .5, M.lamp, 5, 2.98, -8.5);
 
 // ---------- store walls (interior x -8..8, z -6..6, height 3.2)
 const H = 3.2;
-wall(-8.2, -6.2, -8, 6.2, H, M.wallIn);
+wall(-8.2, -6.2, -8, -3.9, H, M.wallIn); wall(-8.2, -2.9, -8, 6.2, H, M.wallIn);   // gap = restroom door
+box(.2, H - 2.25, 1.0, M.wallIn, -8.1, 2.25 + (H - 2.25) / 2, -3.4);
 wall(8, -6.2, 8.2, 6.2, H, M.wallIn);
 wall(-8.2, -6.2, 4.4, -6, H, M.wallIn);
 wall(5.6, -6.2, 8.2, -6, H, M.wallIn);
@@ -432,6 +433,7 @@ priceM.emissive = new THREE.Color('#ffffff'); priceM.emissiveMap = priceM.map; p
   add(-70, -10, -45, 4, 120); add(11, 70, -45, 4, 120); add(-10, 11, -50, -18, 30);
   add(-70, -42, 5, 22, 30); add(42, 70, 5, 22, 30); add(-95, 95, 34, 80, 240);
   for (let i = pts.length - 1; i >= 0; i--) { const [x, z] = pts[i]; if (x > -14 && x < 14 && z > 31 && z < 46) pts.splice(i, 1); }   // clearing for the rival store
+  for (let i = pts.length - 1; i >= 0; i--) { const [x, z] = pts[i]; if (x > -14 && x < -7 && z > -8 && z < 1) pts.splice(i, 1); }   // no trees through the restroom
   const parts = [[new THREE.CylinderGeometry(.18, .26, 2, 6), '#33261a', 1], [new THREE.ConeGeometry(1.7, 3.6, 7), '#0f2216', 3.2], [new THREE.ConeGeometry(1.2, 2.8, 7), '#13291a', 4.9]];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
   for (const [g, col, y] of parts) {
@@ -475,7 +477,7 @@ priceM.emissive = new THREE.Color('#ffffff'); priceM.emissiveMap = priceM.map; p
   const spill = ctex(128, 128, (g, W) => { const r = g.createRadialGradient(W / 2, W / 2, 0, W / 2, W / 2, W / 2); r.addColorStop(0, 'rgba(255,240,200,.45)'); r.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = r; g.fillRect(0, 0, W, W); });
   plane(16, 6, new THREE.MeshBasicMaterial({ map: spill, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), 0, .02, RZ - 2, 0, -Math.PI / 2);
 }
-solid(-40, -45, -8.2, 6); solid(8.2, -11, 40, 6); solid(10.2, -45, 40, -11);
+solid(-40, -45, -11.8, 6); solid(-11.8, -45, -8.2, -5.8); solid(-11.8, -1.0, -8.2, 6); solid(8.2, -11, 40, 6); solid(10.2, -45, 40, -11);
 solid(-90, 23.3, 90, 23.5); solid(-38.2, 6, -38, 23.5); solid(38, 6, 38.2, 23.5);
 
 // ---------- lights
@@ -718,12 +720,8 @@ FACES.forEach(f => f.refresh());
 // ===================================================================== run-down store details
 // restroom door on the left wall
 {
-  const doorM = mat('#a7a79c');
-  box(.06, 2.15, 1.0, doorM, -7.96, 1.075, -3.4);
   for (const z of [-3.95, -2.85]) box(.08, 2.25, .08, M.dark, -7.95, 1.12, z);
   box(.08, .08, 1.18, M.dark, -7.95, 2.26, -3.4);
-  box(.07, .25, .9, mat('#7e7e74'), -7.94, .14, -3.4);                              // kick plate
-  box(.1, .04, .14, M.metal, -7.88, 1.0, -3.05);                                   // handle
   plane(1.0, .28, mat('#ffffff', { map: signTex('RESTROOM', '#2f5a3a', '#e8f3e0', 512, 140, '800 70px system-ui') }), -7.92, 2.55, -3.4, Math.PI / 2);
   plane(.42, .42, mat('#ffffff', { map: ctexText(128, 128, (g, W) => {
     g.fillStyle = '#2f5a3a'; g.fillRect(0, 0, W, W); g.fillStyle = '#e8f3e0';
@@ -735,6 +733,84 @@ FACES.forEach(f => f.refresh());
     g.fillRect(63, 20, 2, 94);
   }) }), -7.92, 1.55, -2.35, Math.PI / 2);
 }
+// ---------- the restroom behind that door: x -11.8..-8.2, z -5.8..-1.0 (walk in; the door swings open as you come close)
+const RR = { x0: -11.6, x1: -8.2, z0: -5.8, z1: -1.0, h: 2.95 };
+{
+  const tileW = mat('#ffffff', { map: ctex(256, 256, (g, W) => {
+    g.fillStyle = '#d9ddd2'; g.fillRect(0, 0, W, W); g.strokeStyle = '#9aa196'; g.lineWidth = 3;
+    for (let i = 0; i <= W; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, W); g.moveTo(0, i); g.lineTo(W, i); g.stroke(); }
+    g.fillStyle = '#5f7d6a'; g.fillRect(0, 160, W, 32);                                   // green band
+    grime(g, W, W, 10, .25);
+  }, [3, 1]) });
+  const tileF = mat('#ffffff', { map: ctex(256, 256, (g, W) => {
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? '#c9c4b4' : '#4a5a52'; g.fillRect(x * 32, y * 32, 32, 32); }
+    grime(g, W, W, 12, .3);
+    g.fillStyle = 'rgba(90,100,60,.35)'; g.beginPath(); g.ellipse(80, 150, 46, 26, .3, 0, 7); g.fill();   // puddle
+  }, [2, 3]) });
+  floor(RR.x0, RR.z0, RR.x1, RR.z1, tileF, .005);
+  plane(RR.x1 - RR.x0, RR.z1 - RR.z0, mat('#bfc2b8'), (RR.x0 + RR.x1) / 2, RR.h, (RR.z0 + RR.z1) / 2, 0, Math.PI / 2);
+  wall(-11.8, -6.0, -11.6, -0.8, RR.h, tileW);                       // back wall
+  wall(-11.8, -6.0, -8.2, -5.8, RR.h, tileW);                        // side walls
+  wall(-11.8, -1.0, -8.2, -0.8, RR.h, tileW);
+  plane(1.9, RR.h, tileW, -8.21, RR.h / 2, -4.85, -Math.PI / 2);      // our side of the store wall, around the door
+  plane(1.9, RR.h, tileW, -8.21, RR.h / 2, -1.95, -Math.PI / 2);
+  // toilet against the back wall
+  const por = mat('#eeeeea'), steel = mat('#9aa0a6');
+  box(.22, .7, .5, por, -11.47, .85, -4.6);                                         // tank
+  box(.24, .04, .52, por, -11.47, 1.21, -4.6);
+  cyl(.13, .1, .4, por, -11.15, .2, -4.6); cyl(.2, .16, .12, por, -11.12, .44, -4.6);  // base + bowl
+  const seat = new THREE.Mesh(new THREE.TorusGeometry(.17, .035, 8, 20), mat('#e2ddd0')); seat.rotation.x = Math.PI / 2; seat.position.set(-11.12, .52, -4.6); scene.add(seat);
+  box(.03, .02, .12, steel, -11.35, 1.12, -4.38);                                   // flush handle
+  solid(-11.6, -4.95, -10.9, -4.25);
+  cyl(.06, .06, .12, mat('#f4f2ea'), -11.5, .9, -4.05);                              // toilet paper
+  // sink + mirror on the side wall
+  box(.6, .14, .45, por, -10.0, .86, -1.25); cyl(.05, .05, .7, steel, -10.0, .45, -1.25); solid(-10.3, -1.5, -9.7, -1.0);
+  box(.04, .2, .04, steel, -10.0, 1.02, -1.08); box(.04, .03, .15, steel, -10.0, 1.11, -1.15);   // faucet
+  const mirT = ctex(128, 160, (g, W, Hh) => {
+    const r = g.createLinearGradient(0, 0, W, Hh); r.addColorStop(0, '#5d6a70'); r.addColorStop(.5, '#9aa9ae'); r.addColorStop(1, '#4a565b'); g.fillStyle = r; g.fillRect(0, 0, W, Hh);
+    g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 2; g.beginPath(); g.moveTo(20, 150); g.lineTo(70, 10); g.moveTo(40, 155); g.lineTo(95, 30); g.stroke();
+    g.strokeStyle = 'rgba(30,30,30,.7)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(96, 20); g.lineTo(80, 60); g.lineTo(104, 92); g.lineTo(90, 140); g.stroke();   // crack
+  });
+  plane(.6, .78, mat('#ffffff', { map: mirT }), -10.0, 1.62, -1.03, Math.PI);
+  box(.66, .04, .06, steel, -10.0, 2.03, -1.04); box(.66, .04, .06, steel, -10.0, 1.21, -1.04);
+  box(.2, .3, .12, mat('#d0d2cc'), -9.1, 1.4, -1.07);                                   // paper towels
+  box(.1, .16, .08, mat('#5a8a6a'), -10.45, 1.15, -1.06);                               // soap
+  const can = cyl(.17, .15, .5, mat('#5b5f63'), -8.75, .25, -1.4); solid(-8.95, -1.6, -8.55, -1.2);
+  // hand dryer (out of order), notices, graffiti
+  box(.28, .3, .16, mat('#c8cbc6'), -9.0, 1.3, -5.71);
+  const note = (txt, w, h, bg, fg, x, y, z, ry) => { const ch = Math.round(512 * h / w), px = Math.round(Math.min(ch * .6, 512 * 1.42 / txt.length)); return plane(w, h, mat('#ffffff', { map: signTex(txt, bg, fg, 512, ch, `800 ${px}px system-ui`) }), x, y, z, ry); };
+  note('OUT OF ORDER', .32, .1, '#fffbe0', '#b00', -9.0, 1.6, -5.69, 0);
+  note('EMPLOYEES MUST WASH HANDS', .62, .16, '#ffffff', '#1d3557', -10.0, 2.2, -1.09, Math.PI);
+  plane(1.1, .5, mat('#ffffff', { transparent: true, map: ctexText(384, 176, (g, W, Hh) => {
+    g.clearRect(0, 0, W, Hh); g.font = 'italic 700 34px "Comic Sans MS",cursive'; g.fillStyle = 'rgba(30,30,30,.75)'; g.save(); g.rotate(-.06); g.fillText("DON'T TRUST THE", 18, 60); g.fillText('ONE WHO SMILES', 36, 104); g.restore();
+    g.fillStyle = 'rgba(160,20,20,.7)'; g.font = '700 26px system-ui'; g.fillText('they look like us', 120, 158);
+  }) }), -10.6, 1.65, -5.79, 0);
+  // the light: a buzzing tube that flickers now and then
+  RR.tube = box(1.0, .05, .22, mat('#ffffff', { emissive: '#e8f5d8', emissiveIntensity: 1 }), -9.9, RR.h - .03, -3.4);
+  RR.light = plight(0xdff0d0, .7, 6, -9.9, 2.6, -3.4);
+}
+// door on a hinge at its back edge; it swings into the restroom
+const RDOOR = { hinge: new THREE.Group(), open: 0, solid: [-8.2, -3.9, -8.0, -2.9] };
+{
+  const doorM = mat('#a7a79c'), h = RDOOR.hinge; h.position.set(-7.96, 0, -3.9); scene.add(h);
+  box(.06, 2.15, 1.0, doorM, 0, 1.075, .5, h);
+  box(.07, .25, .9, mat('#7e7e74'), .01, .14, .5, h);                               // kick plate
+  for (const s of [1, -1]) box(.1, .04, .14, M.metal, s * .08, 1.0, .85, h);       // handles
+  SOLID.push(RDOOR.solid);
+}
+function updateRestroom(dt) {
+  const near = Math.hypot(P.x + 8.1, P.z + 3.4) < 1.7;
+  RDOOR.open += ((near ? 1 : 0) - RDOOR.open) * Math.min(1, dt * 4);
+  RDOOR.hinge.rotation.y = -1.45 * RDOOR.open;
+  // open far enough to pass: the doorway is clear; otherwise the door blocks it
+  const s = RDOOR.solid; if (RDOOR.open > .55) { s[0] = s[2] = 9999; } else { s[0] = -8.2; s[2] = -8.0; }
+  // the tube flickers every so often
+  RR.fl = (RR.fl || 0) - dt;
+  if (RR.fl < 0) { RR.fl = Math.random() < .15 ? rnd(.04, .12) : rnd(1.5, 6); RR.on = !RR.on || RR.fl > 1; }
+  const on = G.dark ? false : RR.on !== false;
+  RR.light.intensity = on ? .7 : .05; RR.tube.material.emissiveIntensity = on ? 1 : .1;
+}
+
 // eating counter with stools along the front windows
 solid(-3.9, 5.4, 1.1, 6);
 box(5, .06, .5, mat('#d6d0bd'), -1.4, 1.05, 5.68);
@@ -2930,6 +3006,7 @@ function update(dt) {
   }
   for (const c of [...customers]) updateCustomer(c, dt);
   updateDale(dt);
+  updateRestroom(dt);
   if (coworker && coworker.sayT > 0 && (coworker.sayT -= dt) <= 0) coworker.bubble.visible = false;
   updateLights(dt);
   updateGun(dt);
