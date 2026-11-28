@@ -450,9 +450,51 @@ box(.25, 3.6, 17.2, siding, 8.33, 1.8, -2.6); box(10.25, 3.6, .25, siding, -3.2,
 // parking spaces + a car somebody left here
 for (const x of [9.6, 12.4, 15.2, 18]) plane(.12, 4, mat('#d8d8d0'), x, .015, 8.4, 0, -Math.PI / 2);
 { const car = makeCar('#5a6470'); car.position.set(13.8, 0, 8.6); car.rotation.y = -Math.PI / 2; solid(12.9, 6.4, 14.7, 10.8); }
-// ice chest and propane cage by the front windows
-solid(-3.2, 6.25, -1.6, 7.05); box(1.5, 1.0, .75, M.white, -2.4, .5, 6.65);
-plane(1.1, .4, mat('#ffffff', { map: signTex('ICE', '#2a7de1', '#fff', 256, 96) }), -2.4, .62, 7.03);
+// ice merchandiser by the front windows: insulated two-door freezer, locked; frosty front graphic
+solid(-3.2, 6.25, -1.6, 7.05);
+{
+  const X = -2.4, Z = 6.65, W = 1.5, D = .72, H = 1.05, FZ = Z + D / 2;   // front face at FZ, facing the forecourt (+z)
+  const body = mat('#f4f6f7'), trim = mat('#d9dee2'), dark = mat('#2a2d31'), chrome = mat('#c8ccd0'), brass = mat('#c9a227');
+  box(W - .06, .1, D - .06, dark, X, .05, Z);                                                  // kick plate
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl(.025, .03, .04, dark, X + sx * (W / 2 - .08), .02, Z + sz * (D / 2 - .08), null, 8);
+  box(W, H - .12, D, body, X, .1 + (H - .12) / 2, Z);                                         // cabinet
+  box(W + .03, .06, D + .03, trim, X, H + .01, Z);                                             // lid trim
+  box(W - .1, .025, D - .12, body, X, H + .05, Z);                                             // top
+  // the front: two doors with a frosty graphic, drawn once
+  const front = mat('#ffffff', { map: ctexText(768, 512, (g, w, h) => {
+    const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#e9f4fb'); bg.addColorStop(.55, '#bfe0f5'); bg.addColorStop(1, '#8cc4ea'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 26; i++) { const x = (i * 97) % w, y = (i * 53) % h, r = 10 + (i % 4) * 7;   // snowflakes
+      g.save(); g.translate(x, y); g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 3; for (let k = 0; k < 3; k++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(-r, 0); g.lineTo(r, 0); g.stroke(); } g.restore(); }
+    g.font = '900 210px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 16; g.strokeStyle = '#ffffff'; g.strokeText('ICE', w / 2, 200); g.fillStyle = '#1864ab'; g.fillText('ICE', w / 2, 200);
+    g.fillStyle = '#c92a2a'; g.fillRect(70, 330, w - 140, 62); g.fillStyle = '#fff'; g.font = '800 34px system-ui'; g.fillText('PACKAGED ICE · 10 LB $3.49', w / 2, 362);
+    g.fillStyle = '#1d3557'; g.font = '700 26px system-ui'; g.fillText('PAY INSIDE · KEEP DOORS CLOSED', w / 2, 425);
+    const fr = g.createLinearGradient(0, h - 70, 0, h); fr.addColorStop(0, 'rgba(255,255,255,0)'); fr.addColorStop(1, 'rgba(255,255,255,.85)'); g.fillStyle = fr; g.fillRect(0, h - 70, w, 70);   // frost
+    g.strokeStyle = '#6b7a86'; g.lineWidth = 5; g.strokeRect(10, 10, w / 2 - 14, h - 20); g.strokeRect(w / 2 + 4, 10, w / 2 - 14, h - 20);   // door gaskets
+    g.fillStyle = '#4a5560'; g.fillRect(w / 2 - 3, 0, 6, h);                                                                                 // centre seam
+    grime(g, w, h, 5, .12);
+  }) });
+  plane(W - .02, H - .14, front, X, .1 + (H - .12) / 2, FZ + .003);
+  for (const s of [-1, 1]) {                                                                   // pull handles by the centre seam
+    box(.03, .36, .03, chrome, X + s * .1, .62, FZ + .05);
+    for (const y of [.46, .78]) box(.03, .03, .05, chrome, X + s * .1, y, FZ + .025);
+  }
+  box(.12, .05, .02, chrome, X, .9, FZ + .01); box(.05, .07, .03, brass, X, .84, FZ + .04);   // hasp + padlock
+  const shackle = new THREE.Mesh(new THREE.TorusGeometry(.018, .005, 6, 12, Math.PI), chrome); shackle.position.set(X, .875, FZ + .04); scene.add(shackle);
+  for (let i = 0; i < 7; i++) box(W - .3, .012, .02, mat('#45494f'), X, .025 + i * .011, FZ - .02);   // compressor vent slats
+  // thermometer dial on the left door
+  cyl(.05, .05, .015, mat('#ffffff', { map: ctexText(64, 64, (g, w) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, w); g.strokeStyle = '#111'; g.lineWidth = 3; g.beginPath(); g.arc(32, 32, 28, 0, 7); g.stroke(); g.strokeStyle = '#c92a2a'; g.beginPath(); g.moveTo(32, 32); g.lineTo(18, 16); g.stroke(); g.fillStyle = '#1864ab'; g.font = '700 10px system-ui'; g.textAlign = 'center'; g.fillText('°F', 32, 50); }) }), X - .55, .9, FZ + .01, null, 16).rotation.x = Math.PI / 2;
+  plane(.42, .12, mat('#ffffff', { map: signTex('ASK CASHIER TO UNLOCK', '#fff3bf', '#1d1d21', 512, 140, '800 44px system-ui') }), X + .35, H + .14, Z + .1, 0);   // placard on top
+  box(.44, .14, .015, trim, X + .35, H + .14, Z + .09);
+  box(.02, .08, .14, trim, X + .35, H + .1, Z + .02);
+  // power cord to an outlet on the store wall, and a meltwater puddle
+  const cord = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(X - .6, .25, Z - D / 2), new THREE.Vector3(X - .7, .02, Z - D / 2 - .02), new THREE.Vector3(X - .85, .02, 6.3), new THREE.Vector3(X - .9, .35, 6.24)]), 16, .008, 5, false);
+  scene.add(new THREE.Mesh(cord, dark));
+  box(.08, .12, .02, mat('#e8e6e0'), X - .9, .38, 6.235);
+  const puddle = new THREE.Mesh(new THREE.CircleGeometry(.35, 20), new THREE.MeshLambertMaterial({ color: 0x5d6b78, transparent: true, opacity: .2, depthWrite: false }));
+  puddle.rotation.x = -Math.PI / 2; puddle.scale.set(1.4, .7, 1); puddle.position.set(X + .25, .008, FZ + .3); scene.add(puddle);
+}
+// propane cage by the front windows
 solid(1.2, 6.25, 2.8, 7.05); box(1.5, 1.4, .75, mat('#3d4248'), 2.0, .7, 6.65);
 for (let i = 0; i < 3; i++) cyl(.17, .17, .55, mat('#d7d7d7'), 1.55 + i * .45, .3, 6.65);
 // fuel canopy
