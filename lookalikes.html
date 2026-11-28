@@ -1628,34 +1628,56 @@ function unskinPerson(c) {
   c.g.traverse(o => { if (o.userData.hid) o.visible = true; });
 }
 // ---------- voices: people speak their lines out loud (the browser's built-in text-to-speech) instead of
-// showing a speech bubble. Everyone gets their own voice, pitch and pace; a revealed lookalike sounds wrong.
+// showing a speech bubble. We pick the most natural-sounding voices the computer has (Apple "Premium" /
+// "Enhanced" voices if installed, then Chrome's Google voices), keep pitch close to natural, vary each line a
+// little and tidy the text so it's read like speech. A revealed lookalike sounds wrong on purpose.
 const FEM_NAMES = new Set(['Maria', 'Aisha', 'Linda', 'Sofia', 'Grace', 'Hannah', 'Priya', 'Chloe', 'Megan', 'Rosa', 'Nina', 'Tanya']);
-const VOICE_FEM = /samantha|karen|moira|tessa|fiona|victoria|allison|ava|susan|zoe|serena|kate|veena|nicky|joelle|female|woman|zira|hazel|libby|sonia|jenny|aria/i;
-const VOICE_MALE = /alex|daniel|tom|aaron|arthur|gordon|oliver|rishi|evan|nathan|lee|male|man\b|david|mark|george|ryan|guy/i;
-const VOICE_ROBOT = { fem: /flo|sandy|shelley/i, male: /eddy|reed|rocko/i };   // stiffer-sounding voices: only if there are too few good ones
-const VOICE_JOKE = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph|kathy|grandpa|grandma|sandy|shelley|flo/i;
+const VOICE_FEM = /samantha|karen|moira|tessa|fiona|victoria|allison|ava|susan|zoe|serena|kate|veena|nicky|joelle|noelle|matilda|isha|female|woman|zira|hazel|libby|sonia|jenny|aria|google us english$/i;
+const VOICE_MALE = /alex|daniel|tom|aaron|arthur|gordon|oliver|rishi|evan|nathan|lee|jamie|\bmale|man\b|david|mark|george|ryan|guy/i;
+const VOICE_ROBOT = /eddy|reed|rocko|flo|sandy|shelley/i;   // stiffer-sounding voices: only if there are too few good ones
+const VOICE_JOKE = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph|kathy|grandpa|grandma/i;
 let VOICES = [];
 function loadVoices() { if (window.speechSynthesis) VOICES = speechSynthesis.getVoices().filter(v => /^en[-_]/i.test(v.lang) || v.lang === 'en'); }
 if (window.speechSynthesis) { loadVoices(); speechSynthesis.addEventListener('voiceschanged', loadVoices); }
+function voiceQuality(v) {   // higher = more human
+  let q = 0;
+  if (/premium/i.test(v.name)) q += 5; else if (/enhanced/i.test(v.name)) q += 4;
+  if (/neural|natural|online/i.test(v.name)) q += 4;
+  if (/^google/i.test(v.name)) q += 3;
+  if (/samantha|daniel|karen|moira|rishi|tessa|serena|arthur/i.test(v.name)) q += 1;
+  if (VOICE_ROBOT.test(v.name)) q -= 3;
+  return q;
+}
 function voiceOf(c) {
   if (c.voice) return c.voice;
   const fem = c === dale ? false : c.id ? FEM_NAMES.has(c.id.first) : Math.random() < .5;
-  const normal = VOICES.filter(v => !VOICE_JOKE.test(v.name));
-  let pool = normal.filter(v => (fem ? VOICE_FEM : VOICE_MALE).test(v.name));
-  if (pool.length < 2) pool = pool.concat(VOICES.filter(v => (fem ? VOICE_ROBOT.fem : VOICE_ROBOT.male).test(v.name)));
-  if (!pool.length) pool = normal.length ? normal : VOICES;
-  c.voice = { v: pool.length ? pick(pool) : null, pitch: fem ? rnd(1.0, 1.35) : rnd(.75, 1.05), rate: rnd(.93, 1.1) };
-  if (c === dale) { c.voice.pitch = .8; c.voice.rate = 1.12; }
+  const usable = VOICES.filter(v => !VOICE_JOKE.test(v.name));
+  let cand = usable.filter(v => (fem ? VOICE_FEM : VOICE_MALE).test(v.name) && !(fem && /\bmale/i.test(v.name)));
+  if (!cand.length) cand = usable.length ? usable : VOICES;
+  cand.sort((a, b) => voiceQuality(b) - voiceQuality(a));
+  // the best tier, but at least a couple of voices so not everyone sounds the same
+  const top = voiceQuality(cand[0] || {}), pool = cand.filter((v, i) => i < 2 || voiceQuality(v) >= top - 1).slice(0, 5);
+  c.voice = { v: pool.length ? pick(pool) : null, pitch: fem ? rnd(.97, 1.1) : rnd(.88, 1.0), rate: rnd(.95, 1.06) };
+  if (c === dale) { c.voice.pitch = .9; c.voice.rate = 1.08; }
   return c.voice;
+}
+function speechText(txt, c) {   // make a written line read like speech
+  let s = txt.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{FE0F}\u{200D}]/gu, '')
+    .replace(/^…\s*/, '').replace(/…\s*$/, '...').replace(/…/g, ', ').replace(/\?{2,}/g, '?').replace(/!{2,}/g, '!').replace(/\?!/g, '?')
+    .replace(/\b[A-Z]{2,}\b/g, w => w === 'ID' ? w : w.toLowerCase())                      // SHOUTING → normal words
+    .replace(/(^|[.!?]\s+)([a-z])/g, (m, a, b) => a + b.toUpperCase())                       // …with capitals back at sentence starts
+    .replace(/\bA+a*H+!/gi, 'Aaah!').replace(/\bID\b/g, 'I.D.').replace(/\s+,/g, ',').replace(/\s{2,}/g, ' ').trim();
+  if (!c.creepy && c !== dale && !/!/.test(s) && Math.random() < .14) s = pick(['Um, ', 'Uh, ', 'Oh, ']) + s[0].toLowerCase() + s.slice(1);   // the odd filler word
+  return s;
 }
 function speak(c, txt) {
   if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return false;
-  const line = txt.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{FE0F}\u{200D}]/gu, '').replace(/…/g, '...').trim();
-  if (!/[a-z]/i.test(line) || MUTE) return true;              // nothing to say out loud ("…"), or sound is off
-  const vo = voiceOf(c), u = new SpeechSynthesisUtterance(line);
+  if (!/[a-z]/i.test(txt) || MUTE) return true;               // nothing to say out loud ("…"), or sound is off
+  const vo = voiceOf(c), u = new SpeechSynthesisUtterance(speechText(txt, c));
   if (vo.v) u.voice = vo.v;
-  u.pitch = vo.pitch; u.rate = vo.rate;
-  if (c.creepy) { const w = VOICES.find(v => /whisper/i.test(v.name)); if (w) u.voice = w; u.pitch = .1; u.rate = .78; }
+  const loud = /!/.test(txt);                                 // excited / angry lines come out a bit faster and higher
+  u.pitch = vo.pitch * rnd(.98, 1.02) * (loud ? 1.04 : 1); u.rate = vo.rate * rnd(.97, 1.03) * (loud ? 1.05 : 1);
+  if (c.creepy) { const w = VOICES.find(v => /whisper/i.test(v.name)); if (w) { u.voice = w; u.pitch = .1; } else u.pitch = .5; u.rate = .78; }
   u.volume = clamp(1 - Math.hypot(c.x - P.x, c.z - P.z) / 22, .15, 1);   // quieter further away
   if (speechSynthesis.pending) speechSynthesis.cancel();      // don't let a backlog of lines pile up
   speechSynthesis.speak(u);
