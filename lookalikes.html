@@ -1627,7 +1627,42 @@ function unskinPerson(c) {
   c.skeleton.dispose(); c.skin = c.eyeSkin = null;
   c.g.traverse(o => { if (o.userData.hid) o.visible = true; });
 }
+// ---------- voices: people speak their lines out loud (the browser's built-in text-to-speech) instead of
+// showing a speech bubble. Everyone gets their own voice, pitch and pace; a revealed lookalike sounds wrong.
+const FEM_NAMES = new Set(['Maria', 'Aisha', 'Linda', 'Sofia', 'Grace', 'Hannah', 'Priya', 'Chloe', 'Megan', 'Rosa', 'Nina', 'Tanya']);
+const VOICE_FEM = /samantha|karen|moira|tessa|fiona|victoria|allison|ava|susan|zoe|serena|kate|veena|nicky|joelle|female|woman|zira|hazel|libby|sonia|jenny|aria/i;
+const VOICE_MALE = /alex|daniel|tom|aaron|arthur|gordon|oliver|rishi|evan|nathan|lee|male|man\b|david|mark|george|ryan|guy/i;
+const VOICE_ROBOT = { fem: /flo|sandy|shelley/i, male: /eddy|reed|rocko/i };   // stiffer-sounding voices: only if there are too few good ones
+const VOICE_JOKE = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph|kathy|grandpa|grandma|sandy|shelley|flo/i;
+let VOICES = [];
+function loadVoices() { if (window.speechSynthesis) VOICES = speechSynthesis.getVoices().filter(v => /^en[-_]/i.test(v.lang) || v.lang === 'en'); }
+if (window.speechSynthesis) { loadVoices(); speechSynthesis.addEventListener('voiceschanged', loadVoices); }
+function voiceOf(c) {
+  if (c.voice) return c.voice;
+  const fem = c === dale ? false : c.id ? FEM_NAMES.has(c.id.first) : Math.random() < .5;
+  const normal = VOICES.filter(v => !VOICE_JOKE.test(v.name));
+  let pool = normal.filter(v => (fem ? VOICE_FEM : VOICE_MALE).test(v.name));
+  if (pool.length < 2) pool = pool.concat(VOICES.filter(v => (fem ? VOICE_ROBOT.fem : VOICE_ROBOT.male).test(v.name)));
+  if (!pool.length) pool = normal.length ? normal : VOICES;
+  c.voice = { v: pool.length ? pick(pool) : null, pitch: fem ? rnd(1.0, 1.35) : rnd(.75, 1.05), rate: rnd(.93, 1.1) };
+  if (c === dale) { c.voice.pitch = .8; c.voice.rate = 1.12; }
+  return c.voice;
+}
+function speak(c, txt) {
+  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return false;
+  const line = txt.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{FE0F}\u{200D}]/gu, '').replace(/…/g, '...').trim();
+  if (!/[a-z]/i.test(line) || MUTE) return true;              // nothing to say out loud ("…"), or sound is off
+  const vo = voiceOf(c), u = new SpeechSynthesisUtterance(line);
+  if (vo.v) u.voice = vo.v;
+  u.pitch = vo.pitch; u.rate = vo.rate;
+  if (c.creepy) { const w = VOICES.find(v => /whisper/i.test(v.name)); if (w) u.voice = w; u.pitch = .1; u.rate = .78; }
+  u.volume = clamp(1 - Math.hypot(c.x - P.x, c.z - P.z) / 22, .15, 1);   // quieter further away
+  if (speechSynthesis.pending) speechSynthesis.cancel();      // don't let a backlog of lines pile up
+  speechSynthesis.speak(u);
+  return true;
+}
 function say(c, txt, dur) {
+  if (speak(c, txt)) return;                                   // spoken, no bubble (bubble only if this browser can't talk)
   const g = c.bc.getContext('2d'), W = 512, Hh = 96;
   g.clearRect(0, 0, W, Hh); g.font = '700 34px system-ui,sans-serif';
   const w = Math.min(W - 8, g.measureText(txt).width + 40);
@@ -3035,7 +3070,7 @@ addEventListener('keydown', e => {
   if (k === 'g' && !e.repeat && !BUSY && (G.gun || behindCounter())) { if (G.gun) putGun(false); else takeGun(); }
   if (k === 't' && !e.repeat && !BUSY && (G.tablet || behindCounter())) setTablet(!G.tablet, true);
   if (k === 'p' && !e.repeat) { FPS.on ^= 1; try { localStorage.setItem('laFPS', FPS.on); } catch (er) {} }
-  if (k === 'm') { MUTE = !MUTE; if (HUM) HUM.gain.value = MUTE ? 0 : HUM_VOL; toast(MUTE ? 'Sound off' : 'Sound on'); }
+  if (k === 'm') { MUTE = !MUTE; if (HUM) HUM.gain.value = MUTE ? 0 : HUM_VOL; if (MUTE && window.speechSynthesis) speechSynthesis.cancel(); toast(MUTE ? 'Sound off' : 'Sound on'); }
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseDown = false; });
