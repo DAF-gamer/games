@@ -2483,7 +2483,7 @@ function css3Render() {
   }
 }
 // where the view sits while using each computer
-const PCVIEW = { reg: { pos: new THREE.Vector3(4.62, 1.62, 2.75), yaw: 0, pitch: -.06 }, ord: { pos: new THREE.Vector3(4.9, 1.16, 1.69), yaw: 0, pitch: 0 } };
+const PCVIEW = { reg: { pos: new THREE.Vector3(4.62, 1.62, 2.75), yaw: 0, pitch: -.24 }, ord: { pos: new THREE.Vector3(4.9, 1.16, 1.69), yaw: 0, pitch: 0 } };
 { const F = new THREE.Vector3(3.15, 1.66, 3.0), v = PCVIEW.reg; v.yaw = Math.atan2(-(F.x - v.pos.x), -(F.z - v.pos.z)) - .28; }   // customer's face sits left of centre
 function pcCamera(v, needW, needH, dist) {                         // place the camera and widen the view enough for the screen
   camera.position.copy(v.pos); camera.rotation.set(v.pitch, v.yaw, 0);
@@ -2507,11 +2507,11 @@ const POS = { d: .46, w: .45, h: .3 };
   }) });
   idle.emissive = new THREE.Color('#ffffff'); idle.emissiveMap = idle.map; idle.emissiveIntensity = .7;
   const sc = new THREE.Mesh(new THREE.PlaneGeometry(POS.w, POS.h), idle); g.add(sc);
-  // arm down to a clamp on the counter edge
-  const base = new THREE.Vector3(4.33, 1.01, POS.c.z), back = POS.c.clone().addScaledVector(fwd, .07); back.y -= .04;
-  const arm = cyl(.018, .018, 1, mat('#2b2d31'), 0, 0, 0, null, 10), mid = base.clone().add(back).multiplyScalar(.5), d = back.clone().sub(base);
-  arm.position.copy(mid); arm.scale.y = d.length(); arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
-  box(.09, .04, .09, mat('#2b2d31'), base.x, base.y + .02, base.z);
+  // desk stand: hinge on the back of the monitor, a neck down to a base on the counter
+  const baseY = 1.01 - POS.c.y, hingeY = -.03, stand = mat('#2b2d31');
+  box(.09, .07, .05, stand, 0, hingeY, -.11, g);                                                // hinge block
+  box(.055, hingeY - baseY, .03, stand, 0, (hingeY + baseY) / 2, -.135, g);                    // neck
+  box(.24, .018, .17, stand, 0, baseY + .009, -.09, g);                                         // base
 }
 screenOn($('reg'), POS.c, PCVIEW.reg.yaw, POS.w);
 screenOn($('ord'), new THREE.Vector3(4.9, 1.16, 1.33), 0, .46);
