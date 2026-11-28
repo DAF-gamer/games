@@ -431,6 +431,7 @@ priceM.emissive = new THREE.Color('#ffffff'); priceM.emissiveMap = priceM.map; p
   const pts = [], add = (x0, x1, z0, z1, n) => { for (let i = 0; i < n; i++) pts.push([rnd(x0, x1), rnd(z0, z1), rnd(.8, 1.5)]); };
   add(-70, -10, -45, 4, 120); add(11, 70, -45, 4, 120); add(-10, 11, -50, -18, 30);
   add(-70, -42, 5, 22, 30); add(42, 70, 5, 22, 30); add(-95, 95, 34, 80, 240);
+  for (let i = pts.length - 1; i >= 0; i--) { const [x, z] = pts[i]; if (x > -14 && x < 14 && z > 31 && z < 46) pts.splice(i, 1); }   // clearing for the rival store
   const parts = [[new THREE.CylinderGeometry(.18, .26, 2, 6), '#33261a', 1], [new THREE.ConeGeometry(1.7, 3.6, 7), '#0f2216', 3.2], [new THREE.ConeGeometry(1.2, 2.8, 7), '#13291a', 4.9]];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
   for (const [g, col, y] of parts) {
@@ -438,6 +439,41 @@ priceM.emissive = new THREE.Color('#ffffff'); priceM.emissiveMap = priceM.map; p
     pts.forEach(([x, z, s], i) => { q.setFromEuler(e.set(0, x * 7.3 + z, 0)); m4.compose(pv.set(x, y * s, z), q, sv.set(s, s, s)); im.setMatrixAt(i, m4); });
     scene.add(im);
   }
+}
+// ---------- the rival store across the highway: Dale's Discount Mart (lit up all night, front faces us)
+{
+  const RZ = 34, wallM = mat('#c7b8a0'), trim = mat('#0b6e74'), darkM = mat('#26282c');
+  floor(-12, 31, 12, RZ, mat('#6f6f6c'), -0.01);                                       // their little lot
+  floor(-6.8, RZ, 6.8, 40, mat('#e9e6dc', { emissive: '#8a8676', emissiveIntensity: .7 }), .01);   // bright tile floor inside
+  box(14, 3.4, .3, wallM, 0, 1.7, 40.15); box(.3, 3.4, 6.3, wallM, -7, 1.7, 37.1); box(.3, 3.4, 6.3, wallM, 7, 1.7, 37.1);
+  box(14.6, .3, 6.6, darkM, 0, 3.55, 37.1);
+  // back wall of shelves, lit
+  const shelfT = ctex(512, 128, (g, W, H) => {
+    g.fillStyle = '#f4efe0'; g.fillRect(0, 0, W, H);
+    const cols = ['#d9480f', '#1971c2', '#2b8a3e', '#f08c00', '#c2255c', '#5f3dc4', '#e8590c', '#0c8599'];
+    for (let r = 0; r < 4; r++) { g.fillStyle = '#8d8a80'; g.fillRect(0, 22 + r * 26, W, 3); for (let x = 4; x < W - 6; x += 7) { g.fillStyle = cols[(x * 7 + r * 3) % cols.length]; g.fillRect(x, 8 + r * 26, 5, 14); } }
+    g.fillStyle = '#2a2a2a'; g.fillRect(W * .72, 0, W * .2, H * .9); g.fillStyle = '#bfe3ff'; for (let i = 0; i < 3; i++) g.fillRect(W * .73 + i * W * .066, 6, W * .058, H * .8);  // drink coolers
+  });
+  plane(13.4, 3.1, mat('#ffffff', { map: shelfT, emissive: '#ffffff', emissiveMap: shelfT, emissiveIntensity: .8 }), 0, 1.6, 39.98, Math.PI);
+  for (const x of [-4.5, 0, 4.5]) box(1.6, .05, .5, mat('#ffffff', { emissive: '#fff8e6', emissiveIntensity: 1 }), x, 3.36, 37);
+  box(3.4, 1.0, .8, trim, 2.6, .5, 36.4); box(3.5, .06, .9, mat('#dcd6c8'), 2.6, 1.02, 36.4);          // their counter
+  box(.5, .35, .4, darkM, 2.0, 1.22, 36.4);                                                       // their register
+  // glass front with a door in the middle
+  for (const [x0, x1] of [[-7, -1], [1, 7]]) {
+    box(x1 - x0, .5, .2, trim, (x0 + x1) / 2, .25, RZ);
+    const g = box(x1 - x0, 2.2, .05, M.glass, (x0 + x1) / 2, 1.6, RZ); g.renderOrder = 5;
+    for (let x = x0; x <= x1 + .01; x += (x1 - x0) / 3) box(.08, 2.2, .1, M.metal, x, 1.6, RZ);
+  }
+  box(2, 2.3, .04, M.glass, 0, 1.15, RZ).renderOrder = 5; box(.1, 2.4, .12, M.metal, -1, 1.2, RZ); box(.1, 2.4, .12, M.metal, 1, 1.2, RZ);
+  box(14.4, 1.1, .3, mat('#f1efe8'), 0, 3.25, RZ - .05); box(14.5, .14, .34, trim, 0, 2.72, RZ - .05);
+  const signFX = (t, bg, fg, w, h) => { const tx = signTex(t, bg, fg, w, h); return new THREE.MeshLambertMaterial({ map: tx, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: .95, fog: false }); };
+  plane(9.5, .9, signFX("DALE'S DISCOUNT MART", '#0b6e74', '#ffa94d', 1024, 96), 0, 3.25, RZ - .22, Math.PI);
+  plane(4.6, .45, signFX('CHEAPER THAN THE OTHER GUYS!', '#ffe066', '#c92a2a', 1024, 100), -3.9, 2.35, RZ - .05, Math.PI);
+  plane(1.5, .42, signFX('COLD BEER', '#111', '#4dabf7', 384, 108), 4.2, 2.3, RZ - .05, Math.PI);
+  plane(1.1, .42, signFX('LOTTO', '#111', '#ffd43b', 288, 108), 5.9, 2.3, RZ - .05, Math.PI);
+  // light spilling onto their lot
+  const spill = ctex(128, 128, (g, W) => { const r = g.createRadialGradient(W / 2, W / 2, 0, W / 2, W / 2, W / 2); r.addColorStop(0, 'rgba(255,240,200,.45)'); r.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = r; g.fillRect(0, 0, W, W); });
+  plane(16, 6, new THREE.MeshBasicMaterial({ map: spill, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), 0, .02, RZ - 2, 0, -Math.PI / 2);
 }
 solid(-40, -45, -8.2, 6); solid(8.2, -11, 40, 6); solid(10.2, -45, 40, -11);
 solid(-90, 23.3, 90, 23.5); solid(-38.2, 6, -38, 23.5); solid(38, 6, 38.2, 23.5);
@@ -2841,6 +2877,50 @@ function updateHUD() {
     else { pr.className = ''; setHTML('prompt', `<kbd>E</kbd>${L}`); }
   } else setHTML('prompt', '');
 }
+// ---------- Dale, who runs the rival store across the highway. Every so often he walks over,
+// stands at our front window, mouths off and flips you off, then goes back to his own counter.
+const DALE_SPEC = { sc: 1.02, b: 1.12, skin: 0, top: 'polo', bottom: 'pants', shirtC: '#e8590c', pantsC: '#3b3d42', shoeC: '#1d1d1d', hair: 6, style: 'cap', beard: false, eyeC: EYES[0], lipC: LIPS[0], capC: '#0b6e74', logoC: null, innerC: '#ffffff' };
+const DALE_HOME = { x: 2.6, z: 37.2 }, DALE_LANE = 4.25;
+const DALE_LINES = ['Nobody shops here!', 'Our coffee is better!', 'Dead in here, huh?', 'Come work for a REAL store!', 'Ha! Loser!', 'Cheaper across the street!'];
+let dale = null;
+function makeDale() {
+  const d = makePerson('rival', DALE_SPEC);
+  Object.assign(d, { x: DALE_HOME.x, z: DALE_HOME.z, face: Math.PI, wantFace: Math.PI, speed: 1.35, phase: 0, route: [], state: 'home', t: rnd(25, 45), legs: d.legs });
+  const hairM = mat(HAIR[6]), skinM = mat(SKIN[0]);
+  mesh(G_SPH(), hairM, 0, .1, .104, d.head, .05, .014, .016);                    // big mustache
+  mesh(new THREE.BoxGeometry(.07, .035, .01), M.white, -.08, 1.33, .118, d.body);  // name tag
+  d.finger = mesh(G_CAP(.011, .05), skinM, 0, -.32, .008, d.elbows[0]); d.finger.visible = false;
+  d.g.position.set(d.x, 0, d.z); d.g.rotation.y = d.face;
+  return d;
+}
+function carNear(x) { return traffic.some(c => Math.abs(c.x - x) < 16 && Math.sign(x - c.x) === Math.sign(c.v)); }
+function updateDale(dt) {
+  if (!dale) dale = makeDale();
+  const d = dale; d.moving = false;
+  if (d.sayT > 0 && (d.sayT -= dt) <= 0) d.bubble.visible = false;
+  const quit = G.dark || G.shiftOver;
+  const go = (pts, next) => { d.route = pts.map(([x, z]) => ({ x, z })); d.state = next; };
+  switch (d.state) {
+    case 'home': d.wantFace = Math.PI; if (!quit && (d.t -= dt) <= 0) go([[1.6, 35.6], [0, 35], [0, 33.2], [DALE_LANE, 31.4]], 'toRoad'); break;
+    case 'toRoad': if (walk(d, dt)) d.state = 'waitOut'; break;
+    case 'waitOut': if (quit) { go([[0, 33.2], [0, 35], [DALE_HOME.x, DALE_HOME.z]], 'goHome'); break; }
+      if (!carNear(DALE_LANE)) { const busy = x => watchers.some(w => Math.abs(w.x - x) < .8); let wx = rnd(3.6, 4.9); if (busy(wx)) wx = busy(6.4) ? 7.3 : 6.4;
+        go([[DALE_LANE, 22.6], [DALE_LANE, 8.3], [wx, 6.95]], 'toWindow'); } break;
+    case 'toWindow': if (walk(d, dt)) { d.state = 'flip'; d.t = 3.6; say(d, pick(DALE_LINES), 2.6); d.finger.visible = true; } break;
+    case 'flip': d.wantFace = Math.PI; if ((d.t -= dt) <= 0 || quit) { d.finger.visible = false; go([[DALE_LANE, 8.3], [DALE_LANE, 22.6]], 'toRoadBack'); } break;
+    case 'toRoadBack': if (walk(d, dt)) d.state = 'waitBack'; break;
+    case 'waitBack': if (!carNear(DALE_LANE)) go([[DALE_LANE, 31.4], [0, 33.2], [0, 35], [DALE_HOME.x, DALE_HOME.z]], 'goHome'); break;
+    case 'goHome': if (walk(d, dt)) { d.state = 'home'; d.t = rnd(50, 100); } break;
+  }
+  let df = d.wantFace - d.face; df = Math.atan2(Math.sin(df), Math.cos(df)); d.face += df * Math.min(1, dt * 8);
+  d.g.position.set(d.x, 0, d.z); d.g.rotation.y = d.face;
+  poseWalk(d, dt);
+  if (d.state === 'flip') {                                    // right arm up, middle finger, pumping it at you
+    const k = Math.min(1, (3.6 - d.t) * 5), jab = Math.sin(d.t * 9) * .12;
+    d.arms[0].rotation.x = -1.95 * k + jab; d.elbows[0].rotation.x = -.95 * k;
+    d.arms[1].rotation.x = 0; d.elbows[1].rotation.x = -.15; d.head.rotation.x = -.08 * k;
+  } else d.head.rotation.x = 0;
+}
 function update(dt) {
   if (!G.dark) G.time += dt * RATE;
   if (!G.shiftOver && G.time >= SHIFT_END) endShift();
@@ -2849,6 +2929,7 @@ function update(dt) {
     if (customers.length - watchers.length < 4) spawnCustomer();
   }
   for (const c of [...customers]) updateCustomer(c, dt);
+  updateDale(dt);
   if (coworker && coworker.sayT > 0 && (coworker.sayT -= dt) <= 0) coworker.bubble.visible = false;
   updateLights(dt);
   updateGun(dt);
