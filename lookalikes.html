@@ -49,11 +49,15 @@
   button.big { background:var(--gold); color:#111; border:none; font-weight:800; font-size:18px; padding:12px 30px; letter-spacing:1px; }
   button.big:hover { filter:brightness(1.08); }
   /* ordering computer: an early-2000s PC (beige CRT, teal desktop, grey bevelled window) */
-  #ord, #reg { position:fixed; right:16px; top:50%; transform:translateY(-50%); width:min(620px,94vw); max-height:96vh; overflow:auto; background:linear-gradient(#e2dccb,#cfc8b3); border-radius:18px; padding:18px 18px 30px; box-shadow:inset 0 2px 0 #f3efe4, inset 0 -3px 0 #b3ab94, 0 20px 60px rgba(0,0,0,.6); color:#000; }
-  .pc .crt { position:relative; background:#2b6f71; padding:12px 12px 6px; border-radius:8px; box-shadow:inset 0 0 22px rgba(0,0,0,.65), 0 0 0 3px #3a3a36; overflow:hidden; }
-  .pc .crt::after { content:''; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(rgba(0,0,0,.07) 0 1px, transparent 1px 3px); }
-  .pc .bezel { position:absolute; left:0; right:0; bottom:8px; display:flex; justify-content:space-between; align-items:center; padding:0 26px; font:700 11px Verdana,sans-serif; color:#8b846e; letter-spacing:2px; }
-  .pc .led { width:8px; height:8px; border-radius:50%; background:#5dff6a; box-shadow:0 0 6px #5dff6a; display:inline-block; margin-left:8px; vertical-align:middle; }
+  #css3 { position:fixed; inset:0; overflow:hidden; pointer-events:none; }
+  #css3 > div { position:absolute; left:0; top:0; transform-style:preserve-3d; }
+  #ord, #reg { position:absolute; left:0; top:0; width:600px; pointer-events:auto; color:#000; backface-visibility:hidden; }
+  #ord { height:366px; } #reg { height:400px; }
+  body.atpc #hud { display:none; }
+  .pc .win { height:100%; display:flex; flex-direction:column; }
+  #ordBody, #regBody { flex:1; overflow:auto; }
+  .pc .idg { display:grid; grid-template-columns:292px 1fr; }
+  .pc .idg .rules { font-size:10px; margin-top:12px; } .pc .idg .rules ol { padding-left:16px; }
   .pc .win { background:#d4d0c8; border:1px solid; border-color:#fff #404040 #404040 #fff; box-shadow:inset -1px -1px #808080, inset 1px 1px #dfdfdf; padding:2px; font:11px Tahoma,Verdana,"Segoe UI",sans-serif; color:#000; }
   .pc .ttl { display:flex; align-items:center; gap:5px; background:linear-gradient(90deg,#0a246a,#3a6ec4 55%,#a6caf0); color:#fff; font:bold 12px Tahoma,Verdana,sans-serif; padding:3px 3px 3px 5px; }
   .pc .ttl .ico { width:14px; height:14px; background:linear-gradient(135deg,#ffe27a,#d18a1c); border:1px solid #6a4a10; }
@@ -77,10 +81,6 @@
   .pc button:disabled { color:#808080; text-shadow:1px 1px #fff; cursor:default; }
   .pc .msg { margin:8px 6px 4px; padding:4px 6px; }
   .pc .status { display:flex; gap:2px; margin-top:6px; } .pc .status span { flex:1; border:1px solid; border-color:#808080 #fff #fff #808080; padding:1px 5px; } .pc .status span:last-child { flex:0 0 90px; text-align:right; }
-  .pc .task { display:flex; align-items:center; gap:6px; margin-top:8px; background:#d4d0c8; border-top:1px solid #fff; padding:2px 3px; font:11px Tahoma,sans-serif; }
-  .pc .task .tb { border:1px solid; border-color:#404040 #fff #fff #404040; padding:1px 8px; background:#e8e6e0; flex:0 1 220px; white-space:nowrap; overflow:hidden; }
-  .pc .task .clk { margin-left:auto; border:1px solid; border-color:#808080 #fff #fff #808080; padding:1px 8px; }
-  .pc .task .go2k { font-weight:bold; padding:1px 8px; }
   /* register / ID check on the same 2000s PC */
   .pc { --ink:#000; --green:#006b2e; --red:#c00000; --gold:#8a5a00; --dim:#555; --line:#808080; }
   .pc #regBody { padding-bottom:4px; } .pc #regBody > div:not([class]) { margin:6px; }
@@ -154,27 +154,19 @@
 </div>
 
 <div id="ord" class="hide pc">
-  <div class="crt">
-    <div class="win">
-      <div class="ttl"><i class="ico"></i><span class="t">NV Wholesale Order Entry 2.3 - [Late Nite Mart #114]</span><button class="wb" tabindex="-1">_</button><button class="wb" tabindex="-1">□</button><button id="ordX" class="wb" title="Close (Esc)">×</button></div>
-      <div class="menu"><span>File</span><span>Edit</span><span>View</span><span>Orders</span><span>Help</span></div>
-      <div id="ordBody"></div>
-    </div>
-    <div class="task"><button class="go2k" tabindex="-1">▶ Menu</button><span class="tb">NV Wholesale Order Entry</span><span class="clk" id="ordClk"></span></div>
+  <div class="win">
+    <div class="ttl"><i class="ico"></i><span class="t">NV Wholesale Order Entry 2.3 - [Late Nite Mart #114]</span><button class="wb" tabindex="-1">_</button><button class="wb" tabindex="-1">□</button><button id="ordX" class="wb" title="Close (Esc)">×</button></div>
+    <div class="menu"><span>File</span><span>Edit</span><span>View</span><span>Orders</span><span>Help</span></div>
+    <div id="ordBody"></div>
   </div>
-  <div class="bezel"><span>NVX 1700 COLOR</span><span>POWER<i class="led"></i></span></div>
 </div>
 <div id="reg" class="hide pc">
-  <div class="crt">
-    <div class="win">
-      <div class="ttl"><i class="ico"></i><span class="t">NV Point-of-Sale 4.1 - [Register 1]</span><button class="wb" tabindex="-1">_</button><button class="wb" tabindex="-1">□</button><button id="regX" class="wb" title="Close (Esc)">×</button></div>
-      <div class="menu"><span>File</span><span>Edit</span><span>Customer</span><span>Tools</span><span>Help</span></div>
-      <div id="regBody"></div>
-      <div class="status"><span id="regWho"></span><span>Drawer closed</span><span id="regTime"></span></div>
-    </div>
-    <div class="task"><button class="go2k" tabindex="-1">▶ Menu</button><span class="tb">NV Point-of-Sale 4.1</span><span class="clk" id="regClk"></span></div>
+  <div class="win">
+    <div class="ttl"><i class="ico"></i><span class="t">NV Point-of-Sale 4.1 - [Register 1]</span><button class="wb" tabindex="-1">_</button><button class="wb" tabindex="-1">□</button><button id="regX" class="wb" title="Close (Esc)">×</button></div>
+    <div class="menu"><span>File</span><span>Edit</span><span>Customer</span><span>Tools</span><span>Help</span></div>
+    <div id="regBody"></div>
+    <div class="status"><span id="regWho"></span><span>Drawer closed</span><span id="regTime"></span></div>
   </div>
-  <div class="bezel"><span>NVX 1700 COLOR</span><span>POWER<i class="led"></i></span></div>
 </div>
 
 <div id="start" class="screen">
@@ -185,7 +177,7 @@
     <p><b>Check every customer's ID before you ring them up. Refuse the sale if:</b></p>
     <ul id="rulesStart"></ul>
     <p>You work locked in the <b>clerk's room</b>. Customers pay at the <b>bulletproof window</b>: IDs, cash and change go through the tray under the glass. The glass stops bullets too, so to use the pistol you have to go out through the door at the back of your room.</p>
-    <p>Run IDs through the <b>records computer</b> on the counter, or pick up the <b>aura tablet</b> next to it and point it at a customer: real people glow a calm blue-green, lookalikes flicker red. Its battery only holds <b>3 scans</b> and gets one back every hour, so save it for the customers you're unsure about. There's also a <b>pistol</b> under the counter. A lookalike you shoot falls apart: bag the pieces (trash bags are behind the counter), dump the bag out back, and mop up the blood before customers see it. Shoot a real person and it's over.</p>
+    <p>Run IDs through the <b>register computer</b>, or pick up the <b>aura tablet</b> on the counter and point it at a customer: real people glow a calm blue-green, lookalikes flicker red. Its battery only holds <b>3 scans</b> and gets one back every hour, so save it for the customers you're unsure about. There's also a <b>pistol</b> under the counter. A lookalike you shoot falls apart: bag the pieces (trash bags are behind the counter), dump the bag out back, and mop up the blood before customers see it. Shoot a real person and it's over.</p>
     <p>Shelves run out as customers buy things. Use the <b>ordering computer</b> in your room to buy boxes from the wholesaler with the store's money. The truck drops them in the <b>stockroom</b> out back half an hour later. Carry a box to its shelf to restock it. Customers who can't find what they want leave unhappy.</p>
     <p>Some customers want <b>lottery tickets</b>: tear the one they ask for (by number) from the dispenser on the register screen, or print a quick pick. Lottery is <b>18+ only</b>, so check their birth date.</p>
     <p>Refuse a real customer and they'll complain to your manager. Let <b>three</b> lookalikes through and… you don't want to find out.</p>
@@ -955,20 +947,8 @@ box(.7, .95, 4, M.counterFront, 4, .475, 3.2);
 box(.85, .06, 4.1, M.wood, 4, .98, 3.2);
 const regG = new THREE.Group(); regG.position.set(4.05, 1.01, 3.0); scene.add(regG);
 box(.42, .12, .5, M.dark, 0, .06, 0, regG);
-const regScreenM = mat('#ffffff', { map: signTex('$0.00', '#07210f', '#8dffb0', 256, 128) });
-box(.05, .26, .38, M.dark, .1, .32, 0, regG);
-const scr = plane(.36, .24, regScreenM, 0, 0, 0); regG.add(scr); scr.position.set(.135, .32, 0); scr.rotation.set(0, Math.PI / 2, 0);
 box(.3, .04, .4, M.metal, -.05, .14, 0, regG);
 box(.03, .3, .03, M.dark, -.15, .15, .2, regG);
-// records computer on the counter, screen facing the clerk
-box(.42, .34, .36, mat('#cfc7b0'), 4.12, 1.2, 1.75);
-const pcScreenM = mat('#ffffff', { map: ctexText(256, 192, (g, W, Hh) => {
-  g.fillStyle = '#04140a'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#5dff8f'; g.font = '700 22px ui-monospace,Menlo,monospace';
-  ['NORTH VALE', 'ID RECORDS', '', '> READY_'].forEach((t, i) => g.fillText(t, 16, 40 + i * 34));
-}) });
-pcScreenM.emissive = new THREE.Color('#ffffff'); pcScreenM.emissiveMap = pcScreenM.map; pcScreenM.emissiveIntensity = .8;
-plane(.32, .24, pcScreenM, 4.335, 1.22, 1.75, Math.PI / 2);
-box(.14, .025, .36, mat('#d8d2c0'), 4.3, 1.025, 1.75);
 // pistol on a little shelf under the counter (clerk side)
 function makePistol() {
   const g = new THREE.Group(), steel = mat('#2b2d31'), poly = mat('#151517');
@@ -1909,7 +1889,7 @@ function drawID(cnv, c) {
 }
 
 const before = (a, b) => a.y !== b.y ? a.y < b.y : a.m !== b.m ? a.m < b.m : a.d < b.d;
-// what the records computer says about an ID
+// what the register computer's records lookup says about an ID
 function lookup(c) {
   const id = c.id, name = `${id.last.toUpperCase()}, ${id.first.toUpperCase()}`;
   if (id.tell === 'record' && id.recKind === 'none') return { found: false };
@@ -2023,7 +2003,7 @@ function drawTablet() {
 function setTablet(on, animate) {
   if (on === G.tablet || (on && bagFull()) || (animate && BUSY)) return;
   const W = shelfTab.position.clone(), far = eyeDist(W) > REACH + .4;
-  if (on && animate && far) { toast('Go over to the tablet on the counter, by the records computer.'); return; }
+  if (on && animate && far) { toast('Go over to the tablet on the counter.'); return; }
   if (on) { setGun(false); setMop(false); setBag(false); }
   G.tablet = on; drawTablet();
   if (!animate || far) { TAB.visible = on; shelfTab.visible = !on; snd('click'); if (on) toast('Tablet out. Point it at a customer and click to read their aura.'); return; }
@@ -2476,6 +2456,65 @@ const ordScrM = mat('#ffffff', { map: ctexText(256, 160, (g, W, Hh) => {
 ordScrM.emissive = new THREE.Color('#ffffff'); ordScrM.emissiveMap = ordScrM.map; ordScrM.emissiveIntensity = .8;
 plane(.46, .28, ordScrM, 4.9, 1.16, 1.325);
 box(.4, .02, .14, mat('#d8d2c0'), 4.9, .775, 1.55);
+// ===================================================================== computers with real 3D screens
+// The register and ordering programs are HTML windows laid onto the 3D monitors with CSS 3D transforms
+// (the same maths as three.js's CSS3DRenderer), so they stay clickable. While you use one, the view sits in
+// front of it. HTML always draws over the 3D scene, so a screen is only shown while it's in use.
+const PCW = 600;                                                    // window width in CSS px
+const CSS3 = { root: document.createElement('div'), cam: document.createElement('div'), items: [] };
+CSS3.root.id = 'css3'; CSS3.root.appendChild(CSS3.cam); cv.after(CSS3.root);   // just above the 3D canvas, under the HUD
+function screenOn(el, pos, yaw, wM) {                              // el (PCW px wide) covers wM metres at pos, facing yaw
+  const o = new THREE.Object3D(); o.position.copy(pos); o.rotation.y = yaw; o.scale.setScalar(wM / PCW); o.updateMatrixWorld(true);
+  CSS3.cam.appendChild(el); CSS3.items.push({ el, o });
+}
+const cssEps = v => Math.abs(v) < 1e-10 ? 0 : v;
+function css3Render() {
+  const using = CSS3.items.some(i => !i.el.classList.contains('hide'));
+  document.body.classList.toggle('atpc', using);                      // the HUD would cover the screen: hide it meanwhile
+  if (!using) return;
+  const W = innerWidth, Hh = innerHeight, f = camera.projectionMatrix.elements[5] * Hh / 2, e = camera.matrixWorldInverse.elements;
+  CSS3.root.style.perspective = f + 'px';
+  CSS3.cam.style.width = W + 'px'; CSS3.cam.style.height = Hh + 'px';
+  CSS3.cam.style.transform = `translateZ(${f}px) matrix3d(${[e[0], -e[1], e[2], e[3], e[4], -e[5], e[6], e[7], e[8], -e[9], e[10], e[11], e[12], -e[13], e[14], e[15]].map(cssEps).join(',')}) translate(${W / 2}px,${Hh / 2}px)`;
+  for (const { el, o } of CSS3.items) {
+    if (el.classList.contains('hide')) continue;
+    const m = o.matrixWorld.elements;
+    el.style.transform = `translate(-50%,-50%) matrix3d(${[m[0], m[1], m[2], m[3], -m[4], -m[5], -m[6], -m[7], m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15]].map(cssEps).join(',')})`;
+  }
+}
+// where the view sits while using each computer
+const PCVIEW = { reg: { pos: new THREE.Vector3(4.62, 1.62, 2.75), yaw: 0, pitch: -.06 }, ord: { pos: new THREE.Vector3(4.9, 1.16, 1.69), yaw: 0, pitch: 0 } };
+{ const F = new THREE.Vector3(3.15, 1.66, 3.0), v = PCVIEW.reg; v.yaw = Math.atan2(-(F.x - v.pos.x), -(F.z - v.pos.z)) - .28; }   // customer's face sits left of centre
+function pcCamera(v, needW, needH, dist) {                         // place the camera and widen the view enough for the screen
+  camera.position.copy(v.pos); camera.rotation.set(v.pitch, v.yaw, 0);
+  const t = Math.max(needW / dist / camera.aspect, needH / dist), fov = 2 * Math.atan(t) * 180 / Math.PI;
+  if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+}
+// the register's screen: a flat 2000s POS monitor on an arm, between you and the customer
+const POS = { d: .46, w: .45, h: .3 };
+{
+  const v = PCVIEW.reg, fwd = new THREE.Vector3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)), right = new THREE.Vector3(Math.cos(v.yaw), 0, -Math.sin(v.yaw));
+  POS.c = v.pos.clone().addScaledVector(fwd, POS.d).addScaledVector(right, .175); POS.c.y = v.pos.y - .05 - POS.d * Math.sin(-v.pitch);
+  const g = new THREE.Group(); g.position.copy(POS.c); g.rotation.y = v.yaw; scene.add(g);
+  const shell = mat('#3a3d42'), dark = mat('#26282c');
+  box(POS.w + .05, POS.h + .06, .045, shell, 0, 0, -.026, g);                                  // bezel
+  box(POS.w - .05, POS.h - .04, .05, dark, 0, -.005, -.07, g);                               // back cover
+  box(.06, .012, .004, mat('#9aa0a6'), 0, -POS.h / 2 - .017, .0, g);
+  box(.008, .008, .004, mat('#5dff6a', { emissive: '#5dff6a', emissiveIntensity: 1 }), POS.w / 2 - .01, -POS.h / 2 - .017, 0, g);
+  const idle = mat('#ffffff', { map: ctexText(300, 200, (x, W, Hh) => {
+    x.fillStyle = '#2b6f71'; x.fillRect(0, 0, W, Hh); x.fillStyle = '#d4d0c8'; x.fillRect(40, 60, 220, 80); x.fillStyle = '#0a246a'; x.fillRect(40, 60, 220, 18);
+    x.fillStyle = '#fff'; x.font = 'bold 11px Tahoma,sans-serif'; x.fillText('NV Point-of-Sale 4.1', 46, 73); x.fillStyle = '#000'; x.font = '12px Tahoma,sans-serif'; x.fillText('Register ready.', 80, 112);
+  }) });
+  idle.emissive = new THREE.Color('#ffffff'); idle.emissiveMap = idle.map; idle.emissiveIntensity = .7;
+  const sc = new THREE.Mesh(new THREE.PlaneGeometry(POS.w, POS.h), idle); g.add(sc);
+  // arm down to a clamp on the counter edge
+  const base = new THREE.Vector3(4.33, 1.01, POS.c.z), back = POS.c.clone().addScaledVector(fwd, .07); back.y -= .04;
+  const arm = cyl(.018, .018, 1, mat('#2b2d31'), 0, 0, 0, null, 10), mid = base.clone().add(back).multiplyScalar(.5), d = back.clone().sub(base);
+  arm.position.copy(mid); arm.scale.y = d.length(); arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  box(.09, .04, .09, mat('#2b2d31'), base.x, base.y + .02, base.z);
+}
+screenOn($('reg'), POS.c, PCVIEW.reg.yaw, POS.w);
+screenOn($('ord'), new THREE.Vector3(4.9, 1.16, 1.33), 0, .46);
 INTER.push({
   at: () => v3.set(4.9, 1.1, 1.35), r: .35,
   label() { return 'Use the ordering computer'; },
@@ -2488,6 +2527,7 @@ function openOrd() {
 }
 function closeOrd(relock) {
   ORD.open = false; $('ord').classList.add('hide');
+  camera.fov = 70; camera.updateProjectionMatrix();
   if (relock) lockPointer();
   if (!locked && G.started && !G.ended && !P.inBus) $('pause').classList.remove('hide');
 }
@@ -2507,7 +2547,7 @@ function renderOrd() {
   if (truck) { const c = clockStr(truck.at); h += `<div class="msg">Delivery scheduled: truck arrives at <b>${c.hm} ${c.ap}</b>. Boxes get dropped in the stockroom, out the back.</div>`; }
   else h += '<div class="msg" style="color:#555">No deliveries scheduled.</div>';
   h += `<div class="status"><span>${truck ? '1 delivery pending' : 'Ready'}</span><span>Connected at 56K</span><span>${now.hm} ${now.ap}</span></div>`;
-  $('ordBody').innerHTML = h; $('ordClk').textContent = `${now.hm} ${now.ap}`;
+  $('ordBody').innerHTML = h;
 }
 $('ordBody').addEventListener('click', e => {
   const t = e.target.closest('button[data-order]'); if (!t || !ORD.open) return;
@@ -2764,12 +2804,10 @@ function openReg(c) {
   REG.stage = 'id'; REG.look = 0; REG.total = 0; REG.paid = 0; REG.given = [];
   REG.lotto = c.lotto ? { ...c.lotto, torn: 0, wrong: 0, refused: false } : null;
   if (document.pointerLockElement) document.exitPointerLock();
-  // step beside the register so its screen doesn't hide their face, look at them (a little to the
-  // right, so the face shows beside the panel) and zoom in
+  // the view moves to the POS monitor (PCVIEW.reg); afterwards you're standing beside the register facing them
   P.x = 4.85; P.z = 3.6;
   const hy = 1.66 * c.spec.sc, dx = c.x - P.x, dz = c.z - P.z;
   P.yaw = Math.atan2(-dx, -dz) - .26; P.pitch = Math.atan2(hy - 1.6, Math.hypot(dx, dz));
-  camera.fov = 38; camera.updateProjectionMatrix();
   $('reg').classList.remove('hide'); $('regWho').textContent = (c.bought.length ? `${c.bought.length} item${c.bought.length > 1 ? 's' : ''}` : '') + (c.lotto ? `${c.bought.length ? ' + ' : ''}lottery` : '');
   renderReg();
 }
@@ -2790,13 +2828,13 @@ function choosePay(total) {
 const givenSum = () => REG.given.reduce((a, b) => a + b, 0);
 function renderReg() {
   const b = $('regBody'), c = REG.c;
-  { const t = clockStr(G.time); $('regClk').textContent = $('regTime').textContent = `${t.hm} ${t.ap}`; }
+  { const t = clockStr(G.time); $('regTime').textContent = `${t.hm} ${t.ap}`; }
   if (REG.stage === 'id') {
-    b.innerHTML = `<canvas id="idc" width="560" height="350"></canvas>
-      <div class="says">🗨 “Hi! I'm ${c.id.says}.”${c.lotto ? `<br>🎟 “${c.lotto.text}” <span style="color:var(--gold);font-size:14px">Lottery is 18+: born on or before ${fmt({ y: TONIGHT.y - 18, m: TONIGHT.m, d: TONIGHT.d })}</span>` : ''}</div>
-      <div class="rules"><b>Refuse the sale if:</b><ol>${RULES.map(r => `<li>${r}</li>`).join('')}</ol></div>
+    b.innerHTML = `<div class="idg"><div><canvas id="idc" width="560" height="350"></canvas>
+      <div class="says">🗨 “Hi! I'm ${c.id.says}.”${c.lotto ? `<br>🎟 “${c.lotto.text}” <span style="color:var(--gold);font-size:14px">Lottery is 18+: born on or before ${fmt({ y: TONIGHT.y - 18, m: TONIGHT.m, d: TONIGHT.d })}</span>` : ''}</div></div>
+      <div><div class="rules"><b>Refuse the sale if:</b><ol>${RULES.map(r => `<li>${r}</li>`).join('')}</ol></div>
       ${recHTML(c)}
-      ${auraHTML(c)}
+      ${auraHTML(c)}</div></div>
       <div class="row"><button class="no" data-act="refuse">✖ Refuse sale</button>${REG.look ? '' : '<button data-act="lookup">🖥 Run ID on computer</button>'}<button data-act="gun">🔫 Grab the pistol</button><span class="grow"></span><button class="go" data-act="accept">✔ ID checks out</button></div>`;
     drawID($('idc'), c);
     if ($('recp')) $('recp').getContext('2d').drawImage(c.photoCnv, 0, 0, 80, 100);
@@ -2891,7 +2929,7 @@ function lottoTear(i) {
     L.torn++;
     if (L.kind === 'qp') for (let k = 0; k < 3; k++) setTimeout(() => snd('key'), k * 90); else snd('bill');
   }
-  checkDone(); if (!REG.open) return; renderReg(); setScreen(REG.items.filter(x => x.done).reduce((a, x) => a + CATS[x.ci].price, 0) + lottoTotal());
+  checkDone(); if (!REG.open) return; renderReg();
 }
 function lottoRefuse() {
   const L = REG.lotto, c = REG.c; if (!L || L.refused || L.torn >= L.qty) return;
@@ -2912,12 +2950,7 @@ function scanItem(i) {
   const it = REG.items[i]; if (!it || it.done || REG.stage !== 'scan') return;
   it.done = true; snd('beep');
   checkDone();
-  renderReg(); setScreen(REG.items.filter(x => x.done).reduce((a, x) => a + CATS[x.ci].price, 0) + lottoTotal());
-}
-function setScreen(c) {
-  const t = regScreenM.map, g = t.image.getContext('2d');
-  g.fillStyle = '#07210f'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#8dffb0'; g.font = '800 64px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(money(c), 128, 66); t.needsUpdate = true;
+  renderReg();
 }
 function finishSale(given) {
   const c = REG.c; if (!c) return;
@@ -2936,7 +2969,6 @@ function finishSale(given) {
     if (!c.fake) rate(2);
     snd('ching');
   }
-  setScreen(0);
   closeReg(true);
   if (c.fake) c.letIn = true;
   leave(c);
@@ -3196,6 +3228,8 @@ function update(dt) {
   updateHUD();
 }
 function updateCamera() {
+  if (REG.open) { pcCamera(PCVIEW.reg, .42, .23, POS.d); lateUpdate(); return; }
+  if (ORD.open) { pcCamera(PCVIEW.ord, .245, .155, .36); lateUpdate(); return; }
   if (P.inBus) {
     camera.position.set(-2, 1.7, 21.5);
     camera.lookAt(bus.position.x - 4, 1.6, 24.7);
@@ -3310,6 +3344,7 @@ function loop(now) {
   if (G.started && !G.ended && (locked || anyPanel() || FORCE || P.inBus || G.dark)) update(dt);
   updateCamera();
   renderer.render(scene, camera);
+  css3Render();
   fpsTick(now, performance.now() - pT);
 }
 drawClock(G.time);
