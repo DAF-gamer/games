@@ -465,12 +465,99 @@ for (const x of [-1, 2.5, 6]) for (const z of [10.5, 14.5]) box(1.3, .04, .7, ca
 for (const x of [0, 5]) {
   for (const z of [10, 15]) { box(.35, 4.5, .35, M.white, x, 2.25, z); }
   box(1.2, .22, 5.6, mat('#9a9a96'), x, .11, 12.5); solid(x - .6, 9.7, x + .6, 15.3);
-  for (const z of [11.4, 13.6]) {
-    box(.55, 1.55, .8, mat('#ecebe6'), x, 1.0, z); box(.57, .35, .82, M.red, x, 1.62, z);
-    for (const s of [-1, 1]) {
-      box(.02, .2, .34, glow('#9ff2c0'), x + s * .285, 1.28, z);
-      box(.06, .22, .1, M.black, x + s * .3, .95, z + .3);                          // nozzle in its holster
-      const hose = cyl(.022, .022, .7, M.black, x + s * .33, 1.25, z + .3); hose.rotation.z = s * .15;
+}
+// ---------- the fuel dispensers: modern two-sided pumps (built in world coordinates with shared materials,
+// so the scenery merge still packs them into a few draw calls). Their screens go dark at lights-out.
+const PUMP = (() => {
+  const glowM = t => { const m = mat('#ffffff', { map: t }); m.emissive = new THREE.Color('#ffffff'); m.emissiveMap = t; m.emissiveIntensity = .85; return m; };
+  const disp = glowM(ctexText(512, 200, (g, W, H) => {
+    g.fillStyle = '#1c1e22'; g.fillRect(0, 0, W, H);
+    const lcd = (x, y, w, h, label, val) => {
+      g.fillStyle = '#0d2a1a'; g.fillRect(x, y, w, h); g.strokeStyle = '#555'; g.lineWidth = 3; g.strokeRect(x, y, w, h);
+      g.fillStyle = '#9fb3a6'; g.font = '700 16px system-ui'; g.textAlign = 'left'; g.fillText(label, x + 8, y + 20);
+      g.fillStyle = '#7dffb2'; g.font = '700 46px "Courier New",monospace'; g.textAlign = 'right'; g.fillText(val, x + w - 10, y + h - 12);
+    };
+    lcd(20, 16, 472, 82, 'SALE $', '0.00'); lcd(20, 108, 300, 78, 'GALLONS', '0.000');
+    g.fillStyle = '#9fb3a6'; g.font = '700 14px system-ui'; g.textAlign = 'center'; g.fillText('PRICE/GAL', 406, 126);
+    g.fillStyle = '#ff5a4a'; g.font = '700 34px "Courier New",monospace'; g.fillText('3.49', 406, 168);
+  }));
+  const grades = glowM(ctexText(512, 150, (g, W, H) => {
+    g.fillStyle = '#f4f4f1'; g.fillRect(0, 0, W, H);
+    [['REGULAR', '87', '3.49'], ['PLUS', '89', '3.79'], ['PREMIUM', '93', '3.99']].forEach(([n, o, p], i) => {
+      const x = 14 + i * 168;
+      g.fillStyle = '#16161a'; g.fillRect(x, 10, 150, 26); g.fillStyle = '#fff'; g.font = '800 17px system-ui'; g.textAlign = 'center'; g.fillText(n, x + 75, 29);
+      g.fillStyle = '#ffd43b'; g.fillRect(x + 8, 46, 56, 50); g.fillStyle = '#16161a'; g.font = '900 30px system-ui'; g.fillText(o, x + 36, 82);
+      g.font = '700 11px system-ui'; g.fillText('OCTANE', x + 36, 108);
+      g.fillStyle = '#16161a'; g.font = '700 26px "Courier New",monospace'; g.fillText(p, x + 112, 80); g.font = '700 12px system-ui'; g.fillText('PER GAL', x + 112, 98);
+      g.fillStyle = '#c92a2a'; g.beginPath(); g.arc(x + 112, 125, 13, 0, 7); g.fill(); g.strokeStyle = '#7a1010'; g.lineWidth = 3; g.stroke();   // push button
+    });
+  }));
+  const keypad = glowM(ctexText(160, 220, (g, W, H) => {
+    g.fillStyle = '#2b2d31'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#0d2a1a'; g.fillRect(14, 12, W - 28, 44); g.fillStyle = '#7dffb2'; g.font = '700 13px "Courier New",monospace'; g.textAlign = 'center'; g.fillText('INSERT CARD', W / 2, 32); g.fillText('OR PAY INSIDE', W / 2, 48);
+    g.fillStyle = '#111'; g.fillRect(30, 66, W - 60, 10); g.fillStyle = '#ffd43b'; g.fillRect(30, 78, 18, 3);            // card slot + light
+    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'E'];
+    keys.forEach((k, i) => { const cx = 36 + (i % 3) * 44, cy = 104 + Math.floor(i / 3) * 28; g.fillStyle = k === 'C' ? '#c92a2a' : k === 'E' ? '#2b8a3e' : '#c9ccd1'; g.fillRect(cx - 16, cy - 10, 32, 22); g.fillStyle = '#111'; g.font = '700 14px system-ui'; g.fillText(k, cx, cy + 6); });
+  }));
+  const topper = glowM(ctexText(512, 180, (g, W, H) => {
+    g.fillStyle = '#b3261e'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.fillRect(0, H - 46, W, 46);
+    g.fillStyle = '#fff'; g.font = '900 62px system-ui'; g.textAlign = 'center'; g.fillText('LATE NITE', W / 2, 74); g.font = '800 40px system-ui'; g.fillText('GAS', W / 2, 118);
+    g.fillStyle = '#b3261e'; g.font = '800 26px system-ui'; g.fillText('OPEN 24 HRS', W / 2, H - 14);
+  }));
+  const sticker = mat('#ffffff', { map: ctexText(256, 128, (g, W, H) => {
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.strokeStyle = '#c92a2a'; g.lineWidth = 8; g.strokeRect(4, 4, W - 8, H - 8);
+    g.fillStyle = '#c92a2a'; g.font = '900 26px system-ui'; g.textAlign = 'center'; g.fillText('NO SMOKING', W / 2, 46); g.fillStyle = '#111'; g.font = '700 17px system-ui'; g.fillText('TURN OFF ENGINE', W / 2, 78); g.fillText('NO CELL PHONES', W / 2, 102);
+  }) });
+  const estop = mat('#ffffff', { map: ctexText(128, 64, (g, W, H) => { g.fillStyle = '#c92a2a'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.font = '900 15px system-ui'; g.textAlign = 'center'; g.fillText('EMERGENCY', W / 2, 26); g.fillText('SHUT-OFF', W / 2, 46); }) });
+  return { disp, grades, keypad, topper, sticker, estop };
+})();
+{
+  const steel = mat('#b9bec4'), seam = mat('#7d8288'), white = mat('#f1f0ec'), plinth = mat('#3a3c40'), head = mat('#2f3238'), black = mat('#141416'),
+    rubber = mat('#1d1d20'), chrome = mat('#c8ccd0'), yellow = mat('#f2c230'), tube = mat('#18181a');
+  const caps = [mat('#2b2d31'), mat('#2f9e44'), mat('#c92a2a')];                                   // grade colours on the nozzle grips
+  const B = .22, up = new THREE.Vector3(0, 1, 0);
+  const face = (w, h, m, x, y, z, s) => plane(w, h, m, x, y, z, s > 0 ? Math.PI / 2 : -Math.PI / 2);
+  function hose(a, mid, b) {
+    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, mid, b]), 20, .016, 6, false);
+    scene.add(new THREE.Mesh(g, tube));
+  }
+  for (const x of [0, 5]) {
+    // island: painted curb edges, crash posts at both ends, a service stand in the middle
+    for (const s of [-1, 1]) box(.06, .225, 5.6, yellow, x + s * .58, .113, 12.5);
+    for (const z of [9.78, 15.22]) for (const s of [-1, 1]) { cyl(.07, .07, 1.0, yellow, x + s * .38, B + .5, z, null, 12); cyl(.075, .075, .05, black, x + s * .38, B + .82, z, null, 12); }
+    cyl(.2, .18, .75, mat('#2d5a3a'), x, B + .375, 12.15, null, 14); cyl(.21, .21, .04, black, x, B + .76, 12.15, null, 14);   // trash can
+    box(.3, .32, .2, mat('#1971c2'), x, B + .16, 12.75); box(.03, .55, .03, black, x + .05, B + .45, 12.72);                  // squeegee bucket + handle
+    box(.08, 1.25, .08, plinth, x, B + .62, 12.45); box(.26, .3, .14, white, x, B + 1.3, 12.45);                              // paper towels on a post
+    cyl(.07, .07, .42, mat('#c92a2a'), x + .3, B + .21, 12.45, null, 10); cyl(.02, .02, .08, black, x + .3, B + .46, 12.45, null, 6);   // fire extinguisher
+    for (const z of [11.4, 13.6]) {
+      box(.5, .12, 1.06, plinth, x, B + .06, z);
+      box(.46, .76, 1.0, steel, x, B + .5, z);
+      box(.48, .6, 1.02, white, x, B + 1.18, z);
+      box(.49, .1, 1.03, M.red, x, B + .93, z);
+      box(.5, .46, 1.04, head, x, B + 1.71, z);
+      box(.1, .06, .92, head, x, B + 1.97, z);                                                       // topper mount
+      box(.09, .36, .9, white, x, B + 2.18, z);
+      for (const s of [-1, 1]) {
+        const fx = x + s * .252;
+        box(.005, .7, .012, seam, x + s * .231, B + .5, z); box(.012, .04, .06, chrome, x + s * .233, B + .62, z - .2);   // cabinet door seam + lock
+        face(.88, .38, PUMP.disp, fx, B + 1.73, z, s);
+        face(.86, .25, PUMP.grades, x + s * .242, B + 1.3, z - .04, s);
+        face(.86, .3, PUMP.topper, x + s * .047, B + 2.18, z, s);
+        box(.04, .26, .19, black, x + s * .26, B + 1.12, z - .34); face(.17, .23, PUMP.keypad, x + s * .281, B + 1.12, z - .34, s);   // card reader + keypad
+        box(.03, .015, .12, black, x + s * .26, B + 1.0, z - .34);                                   // receipt slot
+        face(.2, .1, PUMP.sticker, x + s * .231, B + .8, z + .28, s);
+        face(.12, .06, PUMP.estop, x + s * .231, B + .8, z - .1, s);
+        // three nozzles in their boots, each with a hose sagging down from the top of the pump
+        [-.04, .16, .36].forEach((dz, k) => {
+          const nz = z + dz;
+          box(.07, .2, .1, black, x + s * .27, B + 1.08, nz);                                         // boot
+          const grip = box(.05, .17, .05, rubber, x + s * .31, B + 1.16, nz); grip.rotation.z = s * .25;
+          box(.052, .05, .052, caps[k], x + s * .335, B + 1.24, nz);                                 // grade-coloured cap
+          const sp = cyl(.011, .011, .16, chrome, x + s * .29, B + 1.02, nz, null, 8); sp.rotation.z = -s * .35;
+          // hose comes out of the end of the pump, sags in a loop beside the island edge and rises to the nozzle
+          hose(new THREE.Vector3(x + s * (.12 + k * .04), B + 1.5, z + .53), new THREE.Vector3(x + s * (.46 + k * .03), B + .55 - k * .05, nz + .3), new THREE.Vector3(x + s * .34, B + 1.28, nz));
+        });
+      }
     }
   }
 }
@@ -550,7 +637,7 @@ const STORE_LIGHTS = [plight(0xe9f0cf, .95, 14, -4, 2.9, 0), plight(0xe9f0cf, .9
 const CANOPY_LIGHTS = [plight(0xeaf4ff, 1.6, 21, 2.5, 4.2, 12.5)];
 cyl(.08, .1, 6, M.dark, -8, 3, 22.6); box(1, .1, .35, M.dark, -7.6, 6, 22.6); box(.5, .06, .25, glow('#ffd9a0'), -7.4, 5.95, 22.6);
 const stLights = [...CANOPY_LIGHTS, plight(0xffc98a, .85, 17, -10.2, 4.8, 22.6)];
-const OUT_GLOW = [canopyLamp, gasSign, priceM, signM, open24];
+const OUT_GLOW = [canopyLamp, gasSign, priceM, signM, open24, PUMP.disp, PUMP.grades, PUMP.keypad, PUMP.topper];
 
 // ===================================================================== products & shelves
 const CATS = [
