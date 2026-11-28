@@ -48,11 +48,11 @@
   button:disabled { opacity:.4; cursor:not-allowed; } button:disabled:hover { background:#1d2742; }
   button.big { background:var(--gold); color:#111; border:none; font-weight:800; font-size:18px; padding:12px 30px; letter-spacing:1px; }
   button.big:hover { filter:brightness(1.08); }
-  /* ordering computer: an early-2000s PC (beige CRT, teal desktop, grey bevelled window) */
+  /* the register computer's programs: early-2000s look (grey bevelled windows) */
   #css3 { position:fixed; inset:0; overflow:hidden; pointer-events:none; }
   #css3 > div { position:absolute; left:0; top:0; transform-style:preserve-3d; }
   #ord, #reg { position:absolute; left:0; top:0; width:600px; pointer-events:auto; color:#000; backface-visibility:hidden; }
-  #ord { height:366px; } #reg { height:400px; }
+  #ord, #reg { height:400px; }
   body.atpc #hud { display:none; }
   .pc .win { height:100%; display:flex; flex-direction:column; }
   #ordBody, #regBody { flex:1; overflow:auto; }
@@ -178,7 +178,7 @@
     <ul id="rulesStart"></ul>
     <p>You work locked in the <b>clerk's room</b>. Customers pay at the <b>bulletproof window</b>: IDs, cash and change go through the tray under the glass. The glass stops bullets too, so to use the pistol you have to go out through the door at the back of your room.</p>
     <p>Run IDs through the <b>register computer</b>, or pick up the <b>aura tablet</b> on the counter and point it at a customer: real people glow a calm blue-green, lookalikes flicker red. Its battery only holds <b>3 scans</b> and gets one back every hour, so save it for the customers you're unsure about. There's also a <b>pistol</b> under the counter. A lookalike you shoot falls apart: bag the pieces (trash bags are behind the counter), dump the bag out back, and mop up the blood before customers see it. Shoot a real person and it's over.</p>
-    <p>Shelves run out as customers buy things. Use the <b>ordering computer</b> in your room to buy boxes from the wholesaler with the store's money. The truck drops them in the <b>stockroom</b> out back half an hour later. Carry a box to its shelf to restock it. Customers who can't find what they want leave unhappy.</p>
+    <p>Shelves run out as customers buy things. When nobody is at the register, use the <b>register computer</b> to buy boxes from the wholesaler with the store's money. The truck drops them in the <b>stockroom</b> out back half an hour later. Carry a box to its shelf to restock it. Customers who can't find what they want leave unhappy.</p>
     <p>Some customers want <b>lottery tickets</b>: tear the one they ask for (by number) from the dispenser on the register screen, or print a quick pick. Lottery is <b>18+ only</b>, so check their birth date.</p>
     <p>Refuse a real customer and they'll complain to your manager. Let <b>three</b> lookalikes through and… you don't want to find out.</p>
     <p>Make it to 6 AM, then walk to the bus stop and catch the bus home.</p>
@@ -2225,9 +2225,9 @@ INTER.push({
     if (!behindCounter()) return null;
     const c = queue[0];
     if (c && c.state === 'pay') return 'Serve the customer (check their ID)';
-    return { info: 'Register (nobody is waiting)' };
+    return 'Order stock on the register computer';
   },
-  act() { if (queue[0] && queue[0].state === 'pay') openReg(queue[0]); },
+  act() { if (queue[0] && queue[0].state === 'pay') openReg(queue[0]); else openOrd(); },
 });
 INTER.push({
   at: () => v3.set(-11.9, 2.2, 23.2), r: .5,
@@ -2443,19 +2443,9 @@ INTER.push({
   },
 });
 
-// ---------- ordering computer: a desk against the back wall of the clerk's room
+// ---------- stock ordering (done on the register computer when nobody is waiting)
 const BOX_UNITS = 6;
 const boxCost = ci => Math.round(CATS[ci].price * BOX_UNITS * .5);       // wholesale: half the shelf price
-solid(4.5, 1.2, 5.3, 1.75);
-box(.8, .05, .5, M.wood, 4.9, .74, 1.47); for (const x of [4.54, 5.26]) box(.05, .72, .46, M.wood, x, .36, 1.47);
-box(.04, .3, .04, M.dark, 4.9, .9, 1.3); box(.5, .32, .04, M.dark, 4.9, 1.16, 1.3);
-const ordScrM = mat('#ffffff', { map: ctexText(256, 160, (g, W, Hh) => {
-  g.fillStyle = '#0a1a33'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#ffd860'; g.font = '800 22px system-ui'; g.fillText('NV WHOLESALE', 16, 40);
-  g.fillStyle = '#cfe0ff'; g.font = '600 18px ui-monospace,Menlo,monospace'; ['ORDER STOCK', '', '> E TO OPEN_'].forEach((t, k) => g.fillText(t, 16, 80 + k * 26));
-}) });
-ordScrM.emissive = new THREE.Color('#ffffff'); ordScrM.emissiveMap = ordScrM.map; ordScrM.emissiveIntensity = .8;
-plane(.46, .28, ordScrM, 4.9, 1.16, 1.325);
-box(.4, .02, .14, mat('#d8d2c0'), 4.9, .775, 1.55);
 // ===================================================================== computers with real 3D screens
 // The register and ordering programs are HTML windows laid onto the 3D monitors with CSS 3D transforms
 // (the same maths as three.js's CSS3DRenderer), so they stay clickable. While you use one, the view sits in
@@ -2468,6 +2458,7 @@ function screenOn(el, pos, yaw, wM) {                              // el (PCW px
   CSS3.cam.appendChild(el); CSS3.items.push({ el, o });
 }
 const cssEps = v => Math.abs(v) < 1e-10 ? 0 : v;
+function screenNow() { updateCamera(); camera.updateMatrixWorld(); css3Render(); }   // place a screen right away, not a frame later
 function css3Render() {
   const using = CSS3.items.some(i => !i.el.classList.contains('hide'));
   document.body.classList.toggle('atpc', using);                      // the HUD would cover the screen: hide it meanwhile
@@ -2483,7 +2474,7 @@ function css3Render() {
   }
 }
 // where the view sits while using each computer
-const PCVIEW = { reg: { pos: new THREE.Vector3(4.62, 1.62, 2.75), yaw: 0, pitch: -.24 }, ord: { pos: new THREE.Vector3(4.9, 1.16, 1.69), yaw: 0, pitch: 0 } };
+const PCVIEW = { reg: { pos: new THREE.Vector3(4.62, 1.62, 2.75), yaw: 0, pitch: -.24 } };
 { const F = new THREE.Vector3(3.15, 1.66, 3.0), v = PCVIEW.reg; v.yaw = Math.atan2(-(F.x - v.pos.x), -(F.z - v.pos.z)) - .28; }   // customer's face sits left of centre
 function pcCamera(v, needW, needH, dist) {                         // place the camera and widen the view enough for the screen
   camera.position.copy(v.pos); camera.rotation.set(v.pitch, v.yaw, 0);
@@ -2514,16 +2505,12 @@ const POS = { d: .46, w: .45, h: .3 };
   box(.24, .018, .17, stand, 0, baseY + .009, -.09, g);                                         // base
 }
 screenOn($('reg'), POS.c, PCVIEW.reg.yaw, POS.w);
-screenOn($('ord'), new THREE.Vector3(4.9, 1.16, 1.33), 0, .46);
-INTER.push({
-  at: () => v3.set(4.9, 1.1, 1.35), r: .35,
-  label() { return 'Use the ordering computer'; },
-  act() { openOrd(); },
-});
+screenOn($('ord'), POS.c, PCVIEW.reg.yaw, POS.w);   // ordering runs on the same monitor
 const DELIV = [];   // trucks on the way: { at: game minute, boxes: [count per product] }
 function openOrd() {
   ORD.open = true; if (document.pointerLockElement) document.exitPointerLock();
   $('ord').classList.remove('hide'); snd('key'); renderOrd();
+  screenNow();
 }
 function closeOrd(relock) {
   ORD.open = false; $('ord').classList.add('hide');
@@ -2809,7 +2796,7 @@ function openReg(c) {
   const hy = 1.66 * c.spec.sc, dx = c.x - P.x, dz = c.z - P.z;
   P.yaw = Math.atan2(-dx, -dz) - .26; P.pitch = Math.atan2(hy - 1.6, Math.hypot(dx, dz));
   $('reg').classList.remove('hide'); $('regWho').textContent = (c.bought.length ? `${c.bought.length} item${c.bought.length > 1 ? 's' : ''}` : '') + (c.lotto ? `${c.bought.length ? ' + ' : ''}lottery` : '');
-  renderReg();
+  renderReg(); screenNow();
 }
 function closeReg(relock) {
   REG.open = false; REG.c = null; $('reg').classList.add('hide');
@@ -3228,8 +3215,7 @@ function update(dt) {
   updateHUD();
 }
 function updateCamera() {
-  if (REG.open) { pcCamera(PCVIEW.reg, .42, .23, POS.d); lateUpdate(); return; }
-  if (ORD.open) { pcCamera(PCVIEW.ord, .245, .155, .36); lateUpdate(); return; }
+  if (REG.open || ORD.open) { pcCamera(PCVIEW.reg, .42, .23, POS.d); lateUpdate(); return; }
   if (P.inBus) {
     camera.position.set(-2, 1.7, 21.5);
     camera.lookAt(bus.position.x - 4, 1.6, 24.7);
