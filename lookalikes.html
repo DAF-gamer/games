@@ -1597,11 +1597,44 @@ solid(5.4, -15.9, 7.6, -14.6);
   for (let i = 0; i < 4; i++) { const y = .07 + i * .14; for (const z of [-15.75, -15.3, -14.85]) box(1.0, .1, .1, mat('#8f6e45'), 9.35, y, z); box(1.0, .03, 1.0, mat('#a5845a'), 9.35, y + .065, -15.3); }
   solid(8.8, -15.9, 9.9, -14.7);
   for (let i = 0; i < 3; i++) { const c = box(1.0, .9, .02, M.cardboard, 7.9 + i * .05, .45, -15.93 + i * .03); c.rotation.x = .12 + i * .04; }
-  // AC condenser with its pipes running up the wall
-  box(.55, .7, .8, mat('#c9ccd1'), 9.7, .37, -13.3); solid(9.4, -13.75, 10, -12.85);
-  cyl(.3, .3, .01, mat('#3a3d42'), 9.42, .45, -13.3, null, 20).rotation.z = Math.PI / 2;
-  for (let i = 0; i < 6; i++) box(.005, .52, .01, dark, 9.415, .45, -13.55 + i * .1);
-  for (const dz of [-.1, .05]) cyl(.025, .025, 2.3, mat('#b87333'), 9.95, 1.85, -13.3 + dz, null, 8);
+  // AC condenser: top-discharge unit on a concrete pad, coil guards, fan grille, line set + disconnect on the wall
+  solid(9.35, -13.8, 10, -12.8);
+  {
+    const X = 9.68, Z = -13.3, W = .58, D = .78, H = .72, B = .1;            // footprint along the wall; service side faces the alley (-x)
+    const frame = mat('#c9ccd1'), steelD = mat('#8a9098'), dk = mat('#26292d'), foam = mat('#151515'), copper = mat('#b87333');
+    const coil = mat('#ffffff', { map: ctex(128, 128, (g, w, h) => {
+      g.fillStyle = '#6f767d'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#a7aeb5'; g.lineWidth = 1; for (let x = 0; x < w; x += 3) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }   // fins
+      g.strokeStyle = '#2b2f33'; g.lineWidth = 3; for (let i = 8; i < w; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); }   // wire guard
+    }, [2, 2]) });
+    box(W + .2, B, D + .2, mat('#9a9a96'), X, B / 2, Z);                                        // concrete pad
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(.06, .03, .06, dk, X + sx * (W / 2 - .05), B + .015, Z + sz * (D / 2 - .05));   // rubber feet
+    box(W, .06, D, frame, X, B + .06, Z);                                                       // base pan
+    box(W - .03, H - .1, D - .03, coil, X, B + .09 + (H - .1) / 2, Z);                         // coil behind the guards
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(.04, H - .06, .04, frame, X + sx * (W / 2 - .02), B + .06 + (H - .06) / 2, Z + sz * (D / 2 - .02));   // corner posts
+    box(W, .05, D, frame, X, B + H, Z);                                                         // top deck
+    // fan: round wire guard over four blades and the motor hub
+    const fy = B + H + .03;
+    cyl(.27, .27, .02, dk, X, fy - .01, Z, null, 24);
+    for (let i = 0; i < 4; i++) { const bl = box(.24, .008, .09, mat('#3a3f45'), X + Math.cos(i * Math.PI / 2 + .4) * .12, fy, Z + Math.sin(i * Math.PI / 2 + .4) * .12); bl.rotation.y = -(i * Math.PI / 2 + .4); bl.rotation.x = .25; }
+    cyl(.06, .06, .05, dk, X, fy + .01, Z, null, 14);
+    for (const r of [.1, .17, .24]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(r, .005, 4, 28), steelD); ring.rotation.x = Math.PI / 2; ring.position.set(X, fy + .025, Z); scene.add(ring); }
+    for (let i = 0; i < 6; i++) { const sp = box(.5, .008, .008, steelD, X, fy + .025, Z); sp.rotation.y = i * Math.PI / 6; }
+    // service panel on the alley side, with a rating sticker and a badge
+    const px = X - W / 2 - .006;
+    box(.012, .42, .3, frame, px, B + .4, Z + .2);
+    for (const [dy, dz] of [[.18, .12], [.18, -.12], [-.18, .12], [-.18, -.12]]) box(.01, .014, .014, dk, px - .007, B + .4 + dy, Z + .2 + dz);   // screws
+    plane(.2, .12, mat('#ffffff', { map: ctexText(200, 120, (g, w, h) => { g.fillStyle = '#f1f1ec'; g.fillRect(0, 0, w, h); g.fillStyle = '#222'; g.font = '700 11px system-ui'; ['MODEL CV-30A', 'SERIAL 0715 8842', '208/230V 1PH 60Hz', 'R-410A  4.2 LB', 'MIN CIRCUIT 17A'].forEach((t, i) => g.fillText(t, 8, 18 + i * 20)); }) }), px - .008, B + .5, Z + .2, -Math.PI / 2);
+    plane(.22, .06, mat('#ffffff', { map: signTex('COOLVALE', '#1d3557', '#ffffff', 256, 70, '900 40px system-ui') }), X - W / 2 - .02, B + H - .1, Z - .15, -Math.PI / 2);
+    // line set into the wall: a fat foam-insulated suction line and a thin copper liquid line
+    const tube = (pts, r, m) => scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 20, r, 8, false), m));
+    tube([[X + W / 2 - .05, B + .25, Z + .25], [X + W / 2 + .06, B + .25, Z + .25], [9.94, B + .5, Z + .25], [9.94, 1.4, Z + .25], [9.99, 1.55, Z + .25]], .025, foam);
+    tube([[X + W / 2 - .05, B + .18, Z + .33], [X + W / 2 + .07, B + .18, Z + .33], [9.95, B + .45, Z + .33], [9.95, 1.4, Z + .33], [9.99, 1.52, Z + .33]], .008, copper);
+    box(.04, .12, .16, steelD, 9.98, 1.52, Z + .29);                                                // wall penetration cover
+    // fused disconnect on the wall with flexible conduit down to the unit
+    box(.08, .32, .24, mat('#7d8288'), 9.95, 1.2, Z - .25); box(.01, .05, .05, mat('#c92a2a'), 9.905, 1.25, Z - .25);   // box + handle
+    tube([[9.95, 1.04, Z - .25], [9.95, .9, Z - .3], [X + W / 2 + .03, B + .55, Z - .3], [X + W / 2 - .02, B + .5, Z - .3]], .014, mat('#3d4a3d'));
+  }
   // electric meter, gutter downspout, NO PARKING
   box(.25, .35, .12, mat('#9aa0a8'), 2.06, 1.6, -13.0); cyl(.08, .08, .05, mat('#e8f0f5', { transparent: true, opacity: .7 }), 2.13, 1.62, -13.0, null, 14).rotation.z = Math.PI / 2;
   cyl(.06, .06, 3.4, mat('#7d8288'), 9.9, 1.7, -15.9, null, 10); box(.25, .06, .15, mat('#7d8288'), 9.85, .04, -15.8);
