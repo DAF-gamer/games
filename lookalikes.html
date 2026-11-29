@@ -3612,7 +3612,7 @@ function endShift() {
   for (const w of watchers.splice(0)) removePerson(w); // gone with the sunrise
   if (REG.open) closeReg(true);
   coworker = Object.assign(makePerson('clerk', CLERK_SPEC), { x: 4.85, z: 3.95 });
-  coworker.g.position.set(4.85, 0, 3.95);   // by the counter, clear of the walk-in gap (x 6.3..7.08) coworker.g.rotation.y = -Math.PI / 2;
+  coworker.g.position.set(4.85, 0, 3.95); coworker.g.rotation.y = -Math.PI / 2; // at the counter, clear of the walk-in gap (x 6.3..7.08)
   say(coworker, 'Morning! Quiet night? 👋', 6);
   toast('6:00 AM. Your shift is over! Head out to the bus stop.', 'good');
   stopRing.visible = true;
