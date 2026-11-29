@@ -61,7 +61,7 @@
   #vid { flex:1; display:flex; flex-direction:column; min-height:0; }
   #vid .vbar { display:flex; align-items:center; gap:6px; padding:5px 6px; } #vidT { flex:1; font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #vid .vscr { flex:1; position:relative; background:#000; margin:0 6px 6px; border:2px solid; border-color:#808080 #fff #fff #808080; }
-  #vidF, #vidV { position:absolute; inset:0; width:100%; height:100%; border:0; background:#000; }
+  #vidF, #vidV, #vidC { position:absolute; inset:0; width:100%; height:100%; border:0; background:#000; }
   /* full screen video: the view glides up to the monitor (zoomCam) and the player fills the whole monitor screen.
      The players' own full-screen buttons are off: inside the tilted 3D screen they only filled the monitor. */
   #vidExit { display:none; position:absolute; top:10px; right:10px; z-index:2; opacity:.85; }
@@ -171,7 +171,7 @@
     <div id="ordBody"></div>
     <div id="vid" class="hide">
       <div class="vbar"><span id="vidT"></span><button id="vidFull">Full screen</button><button id="vidNext">Random video</button><button id="vidBack">Back to orders</button></div>
-      <div class="vscr"><video id="vidV" class="hide" controls controlslist="nofullscreen" disablepictureinpicture playsinline></video><iframe id="vidF" class="hide" title="Video" allow="autoplay; encrypted-media"></iframe><button id="vidExit">Zoom out (Esc)</button></div>
+      <div class="vscr"><canvas id="vidC" class="hide" width="320" height="180"></canvas><video id="vidV" class="hide" controls controlslist="nofullscreen" disablepictureinpicture playsinline></video><iframe id="vidF" class="hide" title="Video" allow="autoplay; encrypted-media"></iframe><button id="vidExit">Zoom out (Esc)</button></div>
     </div>
   </div>
 </div>
@@ -2630,7 +2630,7 @@ function leave(c, msg, angry) {
   const qi = queue.indexOf(c); if (qi >= 0) queue.splice(qi, 1);
   if (REG.c === c) closeReg();
   if (c.letIn) { // a lookalike you served: it goes outside and watches the store
-    const spots = [-1.5, 1.5, 4.5, -7.2, 7.2];
+    const spots = [0, 4.5, 7.2, -.9, 5.85];   // open stretches of window (clear of the ice box, propane cage and payphone)
     c.state = 'toWatch'; goTo(c, { x: spots[watchers.length % spots.length] + rnd(-.3, .3), z: 7.6 }); watchers.push(c);
     if (msg) say(c, msg, 3);
     return;
@@ -2700,7 +2700,7 @@ function updateCustomer(c, dt) {
         turnTo(c, i === 0 ? Math.PI / 2 : 0);
         if (i === 0 && c.state !== 'pay') { c.state = 'pay'; if (!c.greeted) { c.greeted = true; say(c, `Hi! I'm ${c.id.says}.` + (c.lotto ? ' ' + c.lotto.text : ''), 5); } }
       }
-      if (REG.c !== c && !G.shiftOver) {
+      if (REG.c !== c && !G.shiftOver && PWR.on) {
         c.patience -= dt;
         if (c.patience < 15 && !c.warned) { c.warned = true; say(c, 'Hello?? I’m waiting! ⏱', 3); }
         if (c.patience <= 0) leave(c, 'Forget it! 😡', true);
@@ -2717,6 +2717,7 @@ function updateCustomer(c, dt) {
       }
       break;
     case 'watch': {
+      creepWatcher(c, dt);
       if ((c.brT = (c.brT === undefined ? rnd(3, 8) : c.brT) - dt) <= 0) { c.brT = rnd(7, 13); sndAt('groan', c.x, c.z, .9); }
       // stands at the window and turns its head to follow you
       const a = Math.atan2(P.x - c.x, P.z - c.z); let rel = a - c.face; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
@@ -2735,7 +2736,7 @@ function updateCustomer(c, dt) {
   let df = (c.wantFace === undefined ? c.face : c.wantFace) - c.face; df = Math.atan2(Math.sin(df), Math.cos(df));
   c.face += df * Math.min(1, dt * 8);
   c.g.position.set(c.x, 0, c.z); c.g.rotation.y = c.face;
-  poseWalk(c, dt);
+  poseWalk(c, dt); poseWatcher(c);
   if (c.state !== 'watch') c.head.rotation.y *= .9;
 }
 function removePerson(c) { removeAura(c); scene.remove(c.g); disposePerson(c); const i = customers.indexOf(c); if (i >= 0) customers.splice(i, 1); }
@@ -2744,7 +2745,7 @@ function removePerson(c) { removeAura(c); scene.remove(c.g); disposePerson(c); c
 const LIGHT_BASE = STORE_LIGHTS.map(l => l.intensity);
 function flicker(sec) { flickerT = Math.max(flickerT, sec); snd('buzz'); }
 function updateLights(dt) {
-  if (G.dark) return;
+  if (G.dark || !PWR.on) return;
   if ((nextFlicker -= dt) <= 0) { flicker(rnd(.3, .9) + G.letIn * .3); nextFlicker = rnd(30, 60) / (1 + G.letIn * .7); }
   // one canopy light out front is on its way out
   if (Math.random() < dt * .08) canFlickT = rnd(.15, .6);
@@ -2774,10 +2775,11 @@ INTER.push({
   label() {
     if (!behindCounter()) return null;
     const c = queue[0];
+    if (!PWR.on) return { info: 'No power. The breaker panel is in the stockroom' };
     if (c && c.state === 'pay') return 'Serve the customer (check their ID)';
     return 'Order stock on the register computer';
   },
-  act() { if (queue[0] && queue[0].state === 'pay') openReg(queue[0]); else openOrd(); },
+  act() { if (!PWR.on) return; if (queue[0] && queue[0].state === 'pay') openReg(queue[0]); else openOrd(); },
 });
 INTER.push({
   at: () => v3.set(-11.9, 2.2, 23.2), r: .5,
@@ -3093,10 +3095,12 @@ function playVid() {
   const [id, t, y, by] = VIDS[i], f = $('vidF'), v = $('vidV');
   $('vidT').textContent = t + " (" + y + ")" + (by ? " - " + by : "");
   stopVid();
+  glitchArm();
   if (id[0] === '@') { v.src = 'data:video/mp4;base64,' + VIDDATA[id.slice(1)]; v.classList.remove('hide'); v.play().catch(() => {}); }
   else { f.classList.remove('hide'); f.src = "https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&rel=0&playsinline=1"; }
 }
 function stopVid() {                                              // stop and hide both players
+  glitchStop();
   const f = $('vidF'), v = $('vidV');
   f.removeAttribute('src'); f.classList.add('hide'); v.pause(); v.removeAttribute('src'); v.load(); v.classList.add('hide');
 }
@@ -3795,10 +3799,139 @@ function updateDale(dt) {
     d.arms[1].rotation.x = 0; d.elbows[1].rotation.x = -.15; d.head.rotation.x = -.08 * k;
   } else d.head.rotation.x = 0;
 }
+// ===================================================================== scares
+// 1. Watchers creep: a lookalike standing outside freezes while you look at it and edges up to the glass when you don't.
+// 2. Blackout: once a night the breaker trips (the fridge hum dies first). Phone light on; flip the breaker in the stockroom.
+// 3. Video glitch: late at night a video can cut to the security camera over the register... you, and your double behind you.
+const GLASS_Z = 6.42;                                   // as close to the front windows as a watcher can stand
+const FR = new THREE.Frustum(), FRM = new THREE.Matrix4(), fv = new THREE.Vector3();
+function frustumNow() { FRM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); FR.setFromProjectionMatrix(FRM); }
+function watcherSeen(c) {
+  if (P.z < -6.2 || P.x < -8.2) return false;           // in the stockroom or the restroom: walls in the way
+  return FR.containsPoint(fv.set(c.x, 1.5, c.z));
+}
+let stingT = 0;
+function creepWatcher(c, dt) {                          // called from the 'watch' state every frame
+  if (c.watchZ === undefined) {                         // how close it can get: the glass, or whatever stands in front of it
+    c.watchZ = c.z; c.creep = 0; c.seenAt = 0; c.stopZ = c.z;
+    const r = .28, hit = z => SOLID.some(s => c.x + r > s[0] && c.x - r < s[2] && z + r > s[1] && z - r < s[3]);
+    for (let z = c.z; z >= GLASS_Z && !hit(z); z -= .04) c.stopZ = z;
+  }
+  if (watcherSeen(c)) {
+    if (c.creep - c.seenAt > .2 && stingT <= 0) { snd('sting', .45); stingT = 8; }   // it moved while you weren't looking
+    c.seenAt = c.creep;
+  } else if (c.creep < 1) {
+    c.creep = Math.min(1, c.creep + dt / (PWR.on ? 45 : 12));
+    if (c.creep >= 1) sndAt('thud', c.x, c.z, .5);      // hands against the glass
+  }
+  c.z = c.watchZ - (c.watchZ - c.stopZ) * c.creep;
+}
+function poseWatcher(c) {                               // after poseWalk: at the glass, both hands up on it
+  if (c.state !== 'watch' || !(c.creep > .97) || c.stopZ > GLASS_Z + .1) return;   // only flat against the window
+  for (let i = 0; i < 2; i++) { c.arms[i].rotation.x = -1.35; c.elbows[i].rotation.x = -.4; }
+}
+
+// ---------- blackout
+const PWR = { on: true, at: rnd(25.5, 27.5) * 60, warn: -1, done: false };   // trips once, between 1:30 and 3:30 AM
+const torch = new THREE.SpotLight(0xfff1d6, 0, 13, .45, .55, 1.3);   // phone flashlight (always in the scene so nothing recompiles)
+scene.add(torch, torch.target);
+function powerCut() {
+  PWR.on = false; PWR.done = true; flickerT = 0;
+  STORE_LIGHTS.forEach(l => l.intensity = 0); M.lamp.emissiveIntensity = 0;
+  if (ORD.open) closeOrd(false);
+  play('switch', .9); play(any('groan', 6), .5, .7, 1.2); torch.intensity = 2.4;
+  toast('The power went out! Flip the breaker in the stockroom (your phone light is on).', 'bad');
+}
+function powerOn() {
+  PWR.on = true; torch.intensity = 0; play('switch', .9); flicker(1.4);
+  if (HUM && !MUTE) HUM.gain.setTargetAtTime(HUM_VOL, AC.currentTime, .4);
+  if (watchers.length) { for (const w of watchers) if (w.watchZ !== undefined) w.creep = 1; snd('sting', .6); }   // they came right up while it was dark
+  toast('The lights are back on.');
+}
+INTER.push({
+  at: () => v3.set(6.8, 1.5, -6.3), r: .45,
+  label() { return PWR.on ? null : 'Flip the breaker back on'; },
+  act() { if (!PWR.on) powerOn(); },
+});
+
+// ---------- video glitch: security camera over the register
+const GL = { at: 0, t: -1, n: 0, ppl: [] };
+const CCTV = { cam: new THREE.PerspectiveCamera(62, 16 / 9, .05, 40), rt: new THREE.WebGLRenderTarget(320, 180), px: new Uint8Array(320 * 180 * 4) };
+CCTV.rt.texture.encoding = THREE.sRGBEncoding;
+CCTV.cam.position.set(7.6, 2.75, 5.5); CCTV.cam.lookAt(4.9, 1.15, 2.8);
+function glitchArm() {                                  // called when a video starts: maybe this one breaks
+  const late = G.time >= 26 * 60 && !G.shiftOver;       // after 2 AM
+  GL.at = late && GL.n < 3 && Math.random() < .4 ? rnd(6, 14) : 0;
+}
+function glitchStart() {
+  stopVid(); GL.t = 0; GL.n++; $('vidC').classList.remove('hide'); $('vidT').textContent = '▒▒ SIGNAL LOST ▒▒';
+  snd('buzz'); snd('hiss', 2);
+  // you at the register (as the camera sees it), and right behind you... you again
+  const v = PCVIEW.reg, fwd = new THREE.Vector3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw));
+  const me = makePerson('clerk', CLERK_SPEC), twin = makePerson('clerk', CLERK_SPEC);
+  me.g.position.set(v.pos.x, 0, v.pos.z); me.g.rotation.y = v.yaw + Math.PI;
+  twin.g.position.set(v.pos.x - fwd.x * .7, 0, v.pos.z - fwd.z * .7); twin.g.rotation.y = v.yaw + Math.PI; glowEyes(twin);
+  GL.ppl = [me, twin]; for (const p of GL.ppl) p.g.visible = false;
+}
+function glitchStop() {
+  if (GL.t < 0) return;
+  GL.t = -1; $('vidC').classList.add('hide');
+  for (const p of GL.ppl) { scene.remove(p.g); disposePerson(p); }
+  GL.ppl = [];
+}
+function cctvDraw(staticOnly) {
+  const W = 320, H = 180, g = $('vidC').getContext('2d'), im = g.createImageData(W, H), d = im.data;
+  if (!staticOnly) {
+    for (const p of GL.ppl) p.g.visible = true;
+    renderer.setRenderTarget(CCTV.rt); renderer.render(scene, CCTV.cam); renderer.readRenderTargetPixels(CCTV.rt, 0, 0, W, H, CCTV.px); renderer.setRenderTarget(null);
+    for (const p of GL.ppl) p.g.visible = false;
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const o = (y * W + x) * 4, s = ((H - 1 - y) * W + x) * 4;      // the render target is upside down
+    let l = staticOnly ? Math.random() * 255 : (CCTV.px[s] * .3 + CCTV.px[s + 1] * .59 + CCTV.px[s + 2] * .11) * 1.5 + (Math.random() - .5) * 40;
+    if (y % 2) l *= .78;                                            // scanlines
+    d[o] = l * .9; d[o + 1] = l; d[o + 2] = l * .9; d[o + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+  if (!staticOnly) {
+    const t = clockStr(G.time);
+    g.font = 'bold 11px "Courier New",monospace'; g.fillStyle = '#e8ffe8';
+    g.fillText('CAM 2  REGISTER', 8, 16); g.fillText(`${t.hm} ${t.ap}`, W - 70, 16);
+    if (Math.floor(GL.t * 2) % 2) { g.fillStyle = '#ff3030'; g.beginPath(); g.arc(12, H - 14, 4, 0, 7); g.fill(); g.fillStyle = '#e8ffe8'; g.fillText('REC', 20, H - 10); }
+  }
+}
+function updateGlitch(dt) {
+  const watching = ORD.open && !$('vid').classList.contains('hide');
+  if (!watching) { glitchStop(); return; }
+  if (GL.t < 0) { if (GL.at > 0 && (GL.at -= dt) <= 0) { GL.at = 0; glitchStart(); } else return; }
+  const t0 = GL.t; GL.t += dt;
+  const twin = GL.ppl[1];
+  if (twin && GL.t > 2.2) {                                         // the double turns its head to the camera
+    const a = Math.atan2(CCTV.cam.position.x - twin.g.position.x, CCTV.cam.position.z - twin.g.position.z) - twin.g.rotation.y;
+    twin.head.rotation.y += (Math.atan2(Math.sin(a), Math.cos(a)) - twin.head.rotation.y) * Math.min(1, dt * 5);
+    if (t0 <= 2.2) snd('sting', .7);
+  }
+  if (GL.t < .5 || GL.t > 3.4) cctvDraw(true); else cctvDraw(false);
+  if (GL.t > 3.8) { glitchStop(); playVid(); }                      // the channel flips to another video
+}
+
+function updateScares(dt) {
+  if (stingT > 0) stingT -= dt;
+  frustumNow();
+  // blackout: the fridge goes quiet a few seconds before the lights die
+  if (PWR.on && !PWR.done && PWR.warn < 0 && G.time >= PWR.at && !G.dark && !G.shiftOver && !REG.open) {
+    PWR.warn = 3.5; if (HUM) HUM.gain.setTargetAtTime(0, AC.currentTime, .3);
+  }
+  if (PWR.warn >= 0 && (PWR.warn -= dt) < 0) { if (G.dark || G.shiftOver) { PWR.done = true; if (HUM && !MUTE) HUM.gain.setTargetAtTime(HUM_VOL, AC.currentTime, .4); } else powerCut(); }
+  if (!PWR.on && (G.shiftOver || G.dark)) { PWR.on = true; torch.intensity = 0; }   // dawn (or worse) ends the blackout
+  if (torch.intensity > 0) { torch.position.copy(camera.position); camera.getWorldDirection(fv); torch.target.position.copy(camera.position).addScaledVector(fv, 4); torch.target.updateMatrixWorld(); }
+  updateGlitch(dt);
+}
+
 function update(dt) {
   if (!G.dark) G.time += dt * RATE;
   if (!G.shiftOver && G.time >= SHIFT_END) endShift();
-  if (!G.shiftOver && !G.dark && (spawnT -= dt) <= 0) {
+  if (!G.shiftOver && !G.dark && PWR.on && (spawnT -= dt) <= 0) {
     spawnT = spawnInterval();
     if (customers.length - watchers.length < 4) spawnCustomer();
   }
@@ -3807,6 +3940,7 @@ function update(dt) {
   updateRestroom(dt);
   if (coworker && coworker.sayT > 0 && (coworker.sayT -= dt) <= 0) coworker.bubble.visible = false;
   updateLights(dt);
+  updateScares(dt);
   updateGun(dt);
   updateCleanup(dt);
   updateAuras(dt);
@@ -3824,7 +3958,7 @@ function update(dt) {
   // sky gets lighter at dawn
   const dawn = clamp((G.time - 29 * 60) / 75, 0, 1);
   scene.background.copy(NIGHT).lerp(DAWN, dawn * .8); scene.fog.color.copy(scene.background);
-  if (!G.dark) hemi.intensity = .3 + dawn * .5;
+  if (!G.dark) hemi.intensity = (.3 + dawn * .5) * (PWR.on ? 1 : .2);
   updateHUD();
 }
 function updateCamera() {
