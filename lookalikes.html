@@ -491,9 +491,8 @@ wall(1.8, -16.2, 10.2, -16, 3.5, M.brick);
 const siding = mat('#d9d3c5');
 box(.25, 3.6, 2.4, siding, -8.33, 1.8, -5.1); box(.25, 3.6, 8.9, siding, -8.33, 1.8, 1.55); box(.25, 1.35, 1.0, siding, -8.33, 2.925, -3.4);   // gap for the restroom door
 box(.25, 3.6, 17.2, siding, 8.33, 1.8, -2.6); box(10.25, 3.6, .25, siding, -3.2, 1.8, -6.33);
-// parking spaces + a car somebody left here
+// parking spaces
 for (const x of [9.6, 12.4, 15.2, 18]) plane(.12, 4, mat('#d8d8d0'), x, .015, 8.4, 0, -Math.PI / 2);
-{ const car = makeCar('#5a6470'); car.position.set(13.8, 0, 8.6); car.rotation.y = -Math.PI / 2; solid(12.9, 6.4, 14.7, 10.8); }
 // ice merchandiser by the front windows: insulated two-door freezer, locked; frosty front graphic
 solid(-3.2, 6.25, -1.6, 7.05);
 {
