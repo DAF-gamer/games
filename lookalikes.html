@@ -57,6 +57,13 @@
   #clickHint { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); padding:6px 14px; background:rgba(0,0,0,.6); color:#fff; border-radius:8px; font:600 14px system-ui,sans-serif; pointer-events:none; z-index:15; }
   .pc .win { height:100%; display:flex; flex-direction:column; }
   #ordBody, #regBody { flex:1; overflow:auto; }
+  .pc .menu .vb { margin-left:auto; padding:0 8px; }
+  #vid { flex:1; display:flex; flex-direction:column; min-height:0; }
+  #vid .vbar { display:flex; align-items:center; gap:6px; padding:5px 6px; } #vidT { flex:1; font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #vid .vscr { flex:1; position:relative; background:#000; margin:0 6px 6px; border:2px solid; border-color:#808080 #fff #fff #808080; }
+  #vidF { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  #vidMsg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:30px; color:#fff; font:12px Tahoma,Verdana,sans-serif; pointer-events:none; }
+  #vidMsg:empty { display:none; }
   .pc .idg { display:grid; grid-template-columns:292px 1fr; }
   .pc .idg .rules { font-size:10px; margin-top:12px; } .pc .idg .rules ol { padding-left:16px; }
   .pc .win { background:#d4d0c8; border:1px solid; border-color:#fff #404040 #404040 #fff; box-shadow:inset -1px -1px #808080, inset 1px 1px #dfdfdf; padding:2px; font:11px Tahoma,Verdana,"Segoe UI",sans-serif; color:#000; }
@@ -157,8 +164,12 @@
 <div id="ord" class="hide pc">
   <div class="win">
     <div class="ttl"><i class="ico"></i><span class="t">NV Wholesale Order Entry 2.3 - [Late Nite Mart #114]</span><button class="wb" tabindex="-1">_</button><button class="wb" tabindex="-1">□</button><button id="ordX" class="wb" title="Close (Esc)">×</button></div>
-    <div class="menu"><span>File</span><span>Edit</span><span>View</span><span>Orders</span><span>Help</span></div>
+    <div class="menu"><span>File</span><span>Edit</span><span>View</span><span>Orders</span><span>Help</span><button id="vidBtn" class="vb">&#9654; Videos</button></div>
     <div id="ordBody"></div>
+    <div id="vid" class="hide">
+      <div class="vbar"><span id="vidT"></span><button id="vidNext">Random video</button><button id="vidBack">Back to orders</button></div>
+      <div class="vscr"><iframe id="vidF" title="Video" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe><div id="vidMsg"></div></div>
+    </div>
   </div>
 </div>
 <div id="reg" class="hide pc">
@@ -3032,12 +3043,34 @@ function openOrd() {
   screenNow();
 }
 function closeOrd(relock) {
-  ORD.open = false; $('ord').classList.add('hide');
+  ORD.open = false; $('ord').classList.add('hide'); showVid(false);
   camera.fov = 70; camera.updateProjectionMatrix();
   if (relock) lockPointer();
   keepPlaying();
 }
 $('ordX').onclick = () => closeOrd(true);
+// ---------- videos: a random 2000s internet classic in YouTube's own embedded player (the video stays on YouTube).
+// Needs internet. YouTube refuses to play embeds on pages opened as a local file, so those get a message instead.
+const VIDS = [['jNQXAC9IVRw', 'Me at the zoo', 2005], ['_OBlgSz8sSM', 'Charlie bit my finger', 2007], ['dMH0bHeiRNg', 'Evolution of Dance', 2006],
+  ['J---aiyznGQ', 'Keyboard Cat', 2007], ['dQw4w9WgXcQ', 'Never Gonna Give You Up', 2009], ['txqiwrbYGrs', 'David After Dentist', 2009],
+  ['EwTZ2xpQwpA', 'Chocolate Rain', 2007], ['vr3x_RRJdd4', 'Free Hugs Campaign', 2006], ['dTAAsCNK7RA', 'OK Go - Here It Goes Again', 2006],
+  ['Tx1XIm6q4r4', 'Potter Puppet Pals: The Mysterious Ticking Noise', 2007], ['y8Kyi0WNg40', 'Dramatic Look', 2007], ['93hq0YU3Gqk', 'Sneezing Baby Panda', 2006],
+  ['0Bmhjf0rKe8', 'Surprised Kitty', 2009], ['HttF5HVYtlQ', 'Laughing Baby', 2006], ['Z3ZAGBL6UBA', 'Peanut Butter Jelly Time', 2002]];
+let vidLast = -1;
+function playVid() {
+  let i; do i = Math.floor(Math.random() * VIDS.length); while (i === vidLast); vidLast = i;
+  const [id, t, y] = VIDS[i], f = $('vidF');
+  $('vidT').textContent = t + " (" + y + ")";
+  if (location.protocol === 'file:') { f.removeAttribute('src'); f.style.display = 'none'; $('vidMsg').textContent = 'Videos only play on the website (fightscramble.com) or through arcade-serve. YouTube blocks them in a game opened as a file.'; return; }
+  f.style.display = ''; $('vidMsg').textContent = ''; f.src = "https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&rel=0&playsinline=1";
+}
+function showVid(on) {                                              // swap the order list for the player; leaving it stops the video
+  $('vid').classList.toggle('hide', !on); $('ordBody').classList.toggle('hide', on);
+  if (on) { snd('key'); playVid(); } else $('vidF').removeAttribute('src');
+}
+$('vidBtn').onclick = () => showVid(true);
+$('vidNext').onclick = () => { snd('key'); playVid(); };
+$('vidBack').onclick = () => showVid(false);
 function renderOrd() {
   if (!ORD.open) return;
   const truck = DELIV[0], now = clockStr(G.time);
