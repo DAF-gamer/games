@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Lookalikes</title>
+<title>Watchers</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23162040'/%3E%3Cpath d='M40 12a20 20 0 1 0 12 30A16 16 0 0 1 40 12z' fill='%23ffd860'/%3E%3Ccircle cx='26' cy='34' r='5' fill='%23ff3b2a'/%3E%3C/svg%3E">
 <style>
   :root { --ink:#f4f1e8; --dim:#a9b0c2; --panel:rgba(12,16,28,.82); --line:rgba(255,255,255,.14); --gold:#ffd860; --red:#ff5a4e; --green:#5fd68a; --blue:#6fb7ff; }
@@ -186,7 +186,7 @@
 
 <div id="start" class="screen">
   <div class="card">
-    <h1>LOOKALIKES</h1>
+    <h1>WATCHERS</h1>
     <div class="sub">Midnight to 6 AM at Late Nite Mart.</div>
     <p>Something is wrong in town tonight. Some of your customers aren't who they say they are. They look human, but their IDs never quite add up.</p>
     <p><b>Check every customer's ID before you ring them up. Refuse the sale if:</b></p>
@@ -998,7 +998,8 @@ for (const [x, a, b] of [[-4.5, 0, 1], [-1.5, 2, 3], [1.5, 4, 5]]) {
 solid(-7.3, -6, 1.2, -5.4);
 box(8.5, .4, .6, M.dark, -3.05, .2, -5.7); box(8.5, .1, .6, M.dark, -3.05, 2.25, -5.7);
 box(.1, 2.3, .6, M.dark, -7.3, 1.15, -5.7); box(.1, 2.3, .6, M.dark, 1.2, 1.15, -5.7);
-box(8.3, 2.0, .05, glow('#c9dccf'), -3.05, 1.15, -5.98);
+const COOLER_GLOW = glow('#c9dccf'), COOLER_ON = COOLER_GLOW.emissiveIntensity;   // goes dark in the blackout
+box(8.3, 2.0, .05, COOLER_GLOW, -3.05, 1.15, -5.98);
 for (const y of [.43, .98, 1.53]) box(8.3, .03, .5, M.metal, -3.05, y, -5.7);
 const cg = box(8.4, 2.1, .03, M.glass, -3.05, 1.15, -5.41); cg.renderOrder = 5;
 for (let i = 0; i <= 4; i++) box(.06, 2.1, .06, M.metal, -7.25 + i * 2.1, 1.15, -5.4);
@@ -1110,7 +1111,7 @@ function updateRestroom(dt) {
   // the tube flickers every so often
   RR.fl = (RR.fl || 0) - dt;
   if (RR.fl < 0) { RR.fl = Math.random() < .15 ? rnd(.04, .12) : rnd(1.5, 6); RR.on = !RR.on || RR.fl > 1; }
-  const on = G.dark ? false : RR.on !== false;
+  const on = G.dark || !PWR.on ? false : RR.on !== false;   // the restroom tube is on the same power
   RR.light.intensity = on ? .7 : .05; RR.tube.material.emissiveIntensity = on ? 1 : .1;
 }
 
@@ -3674,6 +3675,7 @@ addEventListener('keydown', e => {
   if (k === 'e' && !e.repeat) interact();
   if (k === 'g' && !e.repeat && !BUSY && (G.gun || behindCounter())) { if (G.gun) putGun(false); else takeGun(); }
   if (k === 't' && !e.repeat && !BUSY && (G.tablet || behindCounter())) setTablet(!G.tablet, true);
+  if (k === 'f' && !e.repeat && !PWR.on) { FL.on = !FL.on; play('click', .6, 1.4); }
   if (k === 'p' && !e.repeat) { FPS.on ^= 1; try { localStorage.setItem('laFPS', FPS.on); } catch (er) {} }
   if (k === 'm') { MUTE = !MUTE; if (HUM) HUM.gain.value = MUTE ? 0 : HUM_VOL; toast(MUTE ? 'Sound off' : 'Sound on'); }
 });
@@ -3801,7 +3803,8 @@ function updateDale(dt) {
 }
 // ===================================================================== scares
 // 1. Watchers creep: a lookalike standing outside freezes while you look at it and edges up to the glass when you don't.
-// 2. Blackout: once a night the breaker trips (the fridge hum dies first). Phone light on; flip the breaker in the stockroom.
+// 2. Blackout: once a night the breaker trips (the fridge hum dies first) and the whole station goes dark. Your flashlight
+//    comes out; flip the breaker in the stockroom. A tall faceless shadow sometimes stands right behind you.
 // 3. Video glitch: late at night a video can cut to the security camera over the register... you, and your double behind you.
 const GLASS_Z = 6.42;                                   // as close to the front windows as a watcher can stand
 const FR = new THREE.Frustum(), FRM = new THREE.Matrix4(), fv = new THREE.Vector3();
@@ -3833,17 +3836,34 @@ function poseWatcher(c) {                               // after poseWalk: at th
 
 // ---------- blackout
 const PWR = { on: true, at: rnd(25.5, 27.5) * 60, warn: -1, done: false };   // trips once, between 1:30 and 3:30 AM
-const torch = new THREE.SpotLight(0xfff1d6, 0, 13, .45, .55, 1.3);   // phone flashlight (always in the scene so nothing recompiles)
-scene.add(torch, torch.target);
+// a small flashlight in your left hand; its beam is a spot light (always in the scene, so nothing recompiles when it turns on)
+const FL = { on: true, flick: 0 };
+const flashlight = (() => {
+  const g = new THREE.Group(), body = mat('#2a2c30'), rim = mat('#8d939b');
+  cyl(.016, .014, .13, body, 0, 0, 0, g, 12).rotation.x = Math.PI / 2;                      // handle
+  for (const z of [-.02, .01, .04]) cyl(.0165, .0165, .006, mat('#1b1c1f'), 0, 0, z, g, 12).rotation.x = Math.PI / 2;   // grip rings
+  cyl(.022, .017, .04, rim, 0, 0, -.083, g, 14).rotation.x = Math.PI / 2;                   // head
+  const lens = cyl(.019, .019, .004, mat('#fff6dc', { emissive: '#fff1c8', emissiveIntensity: 1 }), 0, 0, -.104, g, 14); lens.rotation.x = Math.PI / 2;
+  box(.008, .006, .016, mat('#3a3d42'), 0, .017, .02, g);                                      // switch
+  g.position.set(-.2, -.2, -.42); g.rotation.set(.06, .05, 0); g.visible = false; camera.add(g);
+  g.userData.lens = lens.material; return g;
+})();
+const torch = new THREE.SpotLight(0xfff1d6, 0, 14, .34, .5, 1.3);
+torch.position.set(-.2, -.19, -.53); torch.target.position.set(-.05, -.12, -5); camera.add(torch, torch.target);
 function powerCut() {
   PWR.on = false; PWR.done = true; flickerT = 0;
-  STORE_LIGHTS.forEach(l => l.intensity = 0); M.lamp.emissiveIntensity = 0;
+  STORE_LIGHTS.forEach(l => l.intensity = 0); M.lamp.emissiveIntensity = 0; COOLER_GLOW.emissiveIntensity = 0;
+  PWR.glow = OUT_GLOW.map(m => m.emissiveIntensity); OUT_GLOW.forEach(m => m.emissiveIntensity = 0); CANOPY_LIGHTS[0].intensity = 0;   // the whole station: pumps, canopy, signs
   if (ORD.open) closeOrd(false);
-  play('switch', .9); play(any('groan', 6), .5, .7, 1.2); torch.intensity = 2.4;
-  toast('The power went out! Flip the breaker in the stockroom (your phone light is on).', 'bad');
+  play('switch', .9); play(any('groan', 6), .5, .7, 1.2); FL.on = true; play('click', .6, 1.4, .6);
+  toast('The power went out! Use your flashlight to find the breaker in the stockroom (F: light on/off).', 'bad');
+}
+function restoreStation() {                                     // power back: glow on again (the lights themselves come back in updateLights)
+  PWR.on = true; shadeGone(); COOLER_GLOW.emissiveIntensity = COOLER_ON;
+  if (PWR.glow) OUT_GLOW.forEach((m, i) => m.emissiveIntensity = PWR.glow[i]);
 }
 function powerOn() {
-  PWR.on = true; torch.intensity = 0; play('switch', .9); flicker(1.4);
+  restoreStation(); play('switch', .9); flicker(1.4);
   if (HUM && !MUTE) HUM.gain.setTargetAtTime(HUM_VOL, AC.currentTime, .4);
   if (watchers.length) { for (const w of watchers) if (w.watchZ !== undefined) w.creep = 1; snd('sting', .6); }   // they came right up while it was dark
   toast('The lights are back on.');
@@ -3915,6 +3935,56 @@ function updateGlitch(dt) {
   if (GL.t > 3.8) { glitchStop(); playVid(); }                      // the channel flips to another video
 }
 
+// ---------- the tall shadow: during the blackout something very tall, thin and faceless sometimes stands right behind you,
+// leaning over you. It's gone the moment you've looked at it for half a second (the flashlight sputters).
+const SHADE = (() => {
+  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0x020203 });   // flat black: light doesn't touch it
+  const part = (geo, x, y, z, rx, rz, parent) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx || 0, 0, rz || 0); (parent || g).add(o); return o; };
+  for (const s of [-1, 1]) part(new THREE.CylinderGeometry(.05, .028, 1.3, 8), s * .1, .65, 0, 0, s * .03);   // long legs
+  const top = new THREE.Group(); top.position.set(0, 1.28, 0); top.rotation.x = .38; g.add(top);   // everything above the hips leans over you
+  part(new THREE.CylinderGeometry(.13, .1, .95, 10), 0, .47, 0, 0, 0, top);                       // narrow torso
+  part(new THREE.CylinderGeometry(.03, .04, .28, 8), 0, 1.04, 0, 0, 0, top);                      // neck
+  const head = part(new THREE.SphereGeometry(.1, 14, 10), 0, 1.24, .03, 0, 0, top); head.scale.set(.9, 1.45, .95);   // no face at all
+  for (const s of [-1, 1]) {                                                                     // arms hanging down past its knees
+    const sh = new THREE.Group(); sh.position.set(s * .17, .9, 0); sh.rotation.set(-.55, 0, s * .1); top.add(sh);
+    part(new THREE.CylinderGeometry(.032, .024, .7, 8), 0, -.35, 0, 0, 0, sh);
+    const el = new THREE.Group(); el.position.y = -.7; el.rotation.x = -.35; sh.add(el);
+    part(new THREE.CylinderGeometry(.024, .016, .62, 8), 0, -.31, 0, 0, 0, el);
+    for (let i = 0; i < 4; i++) part(new THREE.CylinderGeometry(.006, .003, .16, 5), (i - 1.5) * .012, -.68, 0, 0, (i - 1.5) * .08, el);   // long fingers
+  }
+  g.visible = false; scene.add(g); return g;
+})();
+const SH = { t: rnd(6, 9), on: false, life: 0, seen: 0 };
+function shadeGone() { SHADE.visible = false; SH.on = false; SH.t = rnd(9, 16); }
+function shadeInView() {
+  fv.set(SHADE.position.x, 1.7, SHADE.position.z).project(camera);
+  return fv.z < 1 && Math.abs(fv.x) < .75 && Math.abs(fv.y) < .95;
+}
+function shadeTry() {                                   // right behind you, inside the store, not in a wall
+  camera.getWorldDirection(fv); const fx = fv.x, fz = fv.z, fl = Math.hypot(fx, fz) || 1;
+  const r = .32, hit = (x, z) => SOLID.some(s => x + r > s[0] && x - r < s[2] && z + r > s[1] && z - r < s[3]);
+  for (const a of [0, .45, -.45, .9, -.9]) {
+    const c = Math.cos(a), s = Math.sin(a), bx = -(fx * c - fz * s) / fl, bz = -(fx * s + fz * c) / fl;
+    const d = 1.35, x = P.x + bx * d, z = P.z + bz * d;
+    if (hit(x, z) || hit(P.x + bx * d * .5, P.z + bz * d * .5)) continue;
+    SHADE.position.set(x, 0, z); SHADE.rotation.y = Math.atan2(P.x - x, P.z - z);
+    if (shadeInView()) continue;
+    SHADE.visible = true; SH.on = true; SH.life = 7; SH.seen = 0;
+    play(any('groan', 6), .12, .5);                     // the faintest sound, right behind you
+    return;
+  }
+  SH.t = 2;                                             // nowhere to stand: try again soon
+}
+function updateShade(dt) {
+  if (PWR.on || G.dark) { if (SH.on) shadeGone(); return; }
+  if (!SH.on) { if ((SH.t -= dt) <= 0) shadeTry(); return; }
+  SHADE.rotation.y = Math.atan2(P.x - SHADE.position.x, P.z - SHADE.position.z);   // always facing you
+  if (shadeInView()) {
+    if (SH.seen === 0) { snd('sting', .9); FL.flick = .6; }
+    if ((SH.seen += dt) > .5) shadeGone();
+  } else if ((SH.life -= dt) <= 0) shadeGone();
+}
+
 function updateScares(dt) {
   if (stingT > 0) stingT -= dt;
   frustumNow();
@@ -3923,8 +3993,15 @@ function updateScares(dt) {
     PWR.warn = 3.5; if (HUM) HUM.gain.setTargetAtTime(0, AC.currentTime, .3);
   }
   if (PWR.warn >= 0 && (PWR.warn -= dt) < 0) { if (G.dark || G.shiftOver) { PWR.done = true; if (HUM && !MUTE) HUM.gain.setTargetAtTime(HUM_VOL, AC.currentTime, .4); } else powerCut(); }
-  if (!PWR.on && (G.shiftOver || G.dark)) { PWR.on = true; torch.intensity = 0; }   // dawn (or worse) ends the blackout
-  if (torch.intensity > 0) { torch.position.copy(camera.position); camera.getWorldDirection(fv); torch.target.position.copy(camera.position).addScaledVector(fv, 4); torch.target.updateMatrixWorld(); }
+  if (!PWR.on && G.shiftOver) restoreStation();                   // dawn ends the blackout
+  if (!PWR.on && G.dark) { PWR.on = true; shadeGone(); }          // lights-out already took everything dark
+  // flashlight: out only during the blackout; flickers when the shadow is seen
+  flashlight.visible = !PWR.on;
+  if (FL.flick > 0) FL.flick -= dt;
+  const lit = !PWR.on && FL.on && !(FL.flick > 0 && Math.random() < .55);
+  torch.intensity = lit ? 2.6 : 0; flashlight.userData.lens.emissiveIntensity = lit ? 1 : 0;
+  flashlight.position.y = -.2 + Math.sin(performance.now() / 380) * .004;
+  updateShade(dt);
   updateGlitch(dt);
 }
 
@@ -3958,7 +4035,7 @@ function update(dt) {
   // sky gets lighter at dawn
   const dawn = clamp((G.time - 29 * 60) / 75, 0, 1);
   scene.background.copy(NIGHT).lerp(DAWN, dawn * .8); scene.fog.color.copy(scene.background);
-  if (!G.dark) hemi.intensity = (.3 + dawn * .5) * (PWR.on ? 1 : .2);
+  if (!G.dark) hemi.intensity = (.3 + dawn * .5) * (PWR.on ? 1 : .08);
   updateHUD();
 }
 function updateCamera() {
