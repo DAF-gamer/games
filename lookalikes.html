@@ -1912,12 +1912,6 @@ stopRing.rotation.x = -Math.PI / 2; stopRing.position.set(-13.2, .03, 22.20); st
   // restroom from outside: siding instead of tiles, and a flat roof
   for (const [w, x, z, ry] of [[5.2, -11.81, -3.4, -Math.PI / 2], [3.6, -10.0, -.79, 0], [3.6, -10.0, -6.01, Math.PI]]) plane(w, 3.0, siding, x, 1.5, z, ry);
   box(3.8, .12, 5.4, mat('#5a5d61'), -10.0, 3.0, -3.4);
-  // weeds along the building and the curb
-  const weed = mat('#ffffff', { map: ctex(64, 64, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 14; i++) { g.strokeStyle = `rgb(${40 + i * 3},${90 + i * 4},40)`; g.lineWidth = 3; g.beginPath(); const x = 10 + Math.random() * 44; g.moveTo(32, 64); g.quadraticCurveTo(x, 40, x + (Math.random() - .5) * 20, 6 + Math.random() * 20); g.stroke(); } }), alphaTest: .5, side: THREE.DoubleSide });
-  const tuft = (x, z, s) => { for (const r of [0, Math.PI / 2]) { plane(.35 * s, .3 * s, weed, x, .15 * s, z, r + x); } };
-  for (let i = 0; i < 16; i++) tuft(-8.0 + i * 1.05 + Math.sin(i) * .2, 6.32, .8 + (i % 3) * .2);
-  for (let i = 0; i < 18; i++) tuft(-38 + i * 4.4, 23.05, 1 + (i % 2) * .3);
-  for (const [x, z] of [[8.5, 5.8], [8.6, 3.2], [9.1, 1.5], [-8.55, 5.5], [-8.6, 2.8], [-11.9, -1.3]]) tuft(x, z, 1.1);
 }
 
 // ===================================================================== vehicles
