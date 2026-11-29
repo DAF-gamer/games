@@ -3676,7 +3676,6 @@ addEventListener('keydown', e => {
   if (k === 'g' && !e.repeat && !BUSY && (G.gun || behindCounter())) { if (G.gun) putGun(false); else takeGun(); }
   if (k === 't' && !e.repeat && !BUSY && (G.tablet || behindCounter())) setTablet(!G.tablet, true);
   if (k === 'f' && !e.repeat && !PWR.on) { FL.on = !FL.on; play('click', .6, 1.4); }
-  if (k === 'b' && e.shiftKey && !e.repeat && PWR.on && PWR.warn < 0) { PWR.at = 0; PWR.done = false; }   // test shortcut: blackout now (Shift+B)
   if (k === 'p' && !e.repeat) { FPS.on ^= 1; try { localStorage.setItem('laFPS', FPS.on); } catch (er) {} }
   if (k === 'm') { MUTE = !MUTE; if (HUM) HUM.gain.value = MUTE ? 0 : HUM_VOL; toast(MUTE ? 'Sound off' : 'Sound on'); }
 });
