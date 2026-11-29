@@ -57,6 +57,11 @@
   #clickHint { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); padding:6px 14px; background:rgba(0,0,0,.6); color:#fff; border-radius:8px; font:600 14px system-ui,sans-serif; pointer-events:none; z-index:15; }
   .pc .win { height:100%; display:flex; flex-direction:column; }
   #ordBody, #regBody { flex:1; overflow:auto; }
+  .pc .menu .vb { margin-left:auto; padding:0 8px; }
+  #vid { flex:1; display:flex; flex-direction:column; min-height:0; }
+  #vid .vbar { display:flex; align-items:center; gap:6px; padding:5px 6px; } #vidT { flex:1; font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #vid .vscr { flex:1; position:relative; background:#000; margin:0 6px 6px; border:2px solid; border-color:#808080 #fff #fff #808080; }
+  #vidF, #vidV { position:absolute; inset:0; width:100%; height:100%; border:0; background:#000; }
   .pc .idg { display:grid; grid-template-columns:292px 1fr; }
   .pc .idg .rules { font-size:10px; margin-top:12px; } .pc .idg .rules ol { padding-left:16px; }
   .pc .win { background:#d4d0c8; border:1px solid; border-color:#fff #404040 #404040 #fff; box-shadow:inset -1px -1px #808080, inset 1px 1px #dfdfdf; padding:2px; font:11px Tahoma,Verdana,"Segoe UI",sans-serif; color:#000; }
@@ -157,8 +162,12 @@
 <div id="ord" class="hide pc">
   <div class="win">
     <div class="ttl"><i class="ico"></i><span class="t">NV Wholesale Order Entry 2.3 - [Late Nite Mart #114]</span><button class="wb" tabindex="-1">_</button><button class="wb" tabindex="-1">□</button><button id="ordX" class="wb" title="Close (Esc)">×</button></div>
-    <div class="menu"><span>File</span><span>Edit</span><span>View</span><span>Orders</span><span>Help</span></div>
+    <div class="menu"><span>File</span><span>Edit</span><span>View</span><span>Orders</span><span>Help</span><button id="vidBtn" class="vb">&#9654; Videos</button></div>
     <div id="ordBody"></div>
+    <div id="vid" class="hide">
+      <div class="vbar"><span id="vidT"></span><button id="vidNext">Random video</button><button id="vidBack">Back to orders</button></div>
+      <div class="vscr"><video id="vidV" class="hide" controls playsinline></video><iframe id="vidF" class="hide" title="Video" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
+    </div>
   </div>
 </div>
 <div id="reg" class="hide pc">
@@ -196,13 +205,13 @@
       <span class="k">Esc</span><span>pause</span>
     </div>
     <button id="go" class="big">START SHIFT</button>
-    <p class="cred">Sound effects from OpenGameArt.org, CC0 unless noted: gunshot by Tabasco / Vincent Sevedge (CC-BY 3.0), reload and click by SpringySpringo, zombie sounds by artisticdude and ianzazz (the same ones as in Hellhall), door bell by frosty ham, register by Spring Spring, coins by Vinrax, beeps and paper by rubberduck, keyboard by unicaegames, squishes by qubodup, fridge hum by Kresiek The Furry, electric buzz by themightyglider, light switch by FunnyDude, siren by aquinn, engine by GGBotNet.</p>
+    <p class="cred">Sound effects from OpenGameArt.org, CC0 unless noted: gunshot by Tabasco / Vincent Sevedge (CC-BY 3.0), reload and click by SpringySpringo, zombie sounds by artisticdude and ianzazz (the same ones as in Hellhall), door bell by frosty ham, register by Spring Spring, coins by Vinrax, beeps and paper by rubberduck, keyboard by unicaegames, squishes by qubodup, fridge hum by Kresiek The Furry, electric buzz by themightyglider, light switch by FunnyDude, siren by aquinn, engine by GGBotNet. Built-in videos: Big Buck Bunny (2008, CC BY 3.0), Elephants Dream (2006, CC BY 2.5), Caminandes 1-3 (2013-2016, CC BY 3.0) &copy; Blender Foundation; Sprite Fright (2021) &copy; Blender Studio, CC BY 4.0; Duck and Cover (1951), public domain, Prelinger Archives; space shuttle footage courtesy NASA.</p>
   </div>
 </div>
 
 <div id="clickHint" class="hide">Click to look around</div>
 <div id="pause" class="screen hide"><div class="card" style="text-align:center"><h1 style="font-size:34px">PAUSED</h1><p class="sub">Click to get back to work.</p><button id="resume" class="big">RESUME</button></div></div>
-<div id="end" class="screen hide"><div class="card"><h1 id="endT">HOME AT LAST</h1><div class="sub" id="endS"></div><div class="stats" id="endStats"></div><button class="big" onclick="location.reload()">TRY ANOTHER NIGHT</button><p class="cred">Sound effects from OpenGameArt.org, CC0 unless noted: gunshot by Tabasco / Vincent Sevedge (CC-BY 3.0), reload and click by SpringySpringo, zombie sounds by artisticdude and ianzazz (the same ones as in Hellhall), door bell by frosty ham, register by Spring Spring, coins by Vinrax, beeps and paper by rubberduck, keyboard by unicaegames, squishes by qubodup, fridge hum by Kresiek The Furry, electric buzz by themightyglider, light switch by FunnyDude, siren by aquinn, engine by GGBotNet.</p></div></div>
+<div id="end" class="screen hide"><div class="card"><h1 id="endT">HOME AT LAST</h1><div class="sub" id="endS"></div><div class="stats" id="endStats"></div><button class="big" onclick="location.reload()">TRY ANOTHER NIGHT</button><p class="cred">Sound effects from OpenGameArt.org, CC0 unless noted: gunshot by Tabasco / Vincent Sevedge (CC-BY 3.0), reload and click by SpringySpringo, zombie sounds by artisticdude and ianzazz (the same ones as in Hellhall), door bell by frosty ham, register by Spring Spring, coins by Vinrax, beeps and paper by rubberduck, keyboard by unicaegames, squishes by qubodup, fridge hum by Kresiek The Furry, electric buzz by themightyglider, light switch by FunnyDude, siren by aquinn, engine by GGBotNet. Built-in videos: Big Buck Bunny (2008, CC BY 3.0), Elephants Dream (2006, CC BY 2.5), Caminandes 1-3 (2013-2016, CC BY 3.0) &copy; Blender Foundation; Sprite Fright (2021) &copy; Blender Studio, CC BY 4.0; Duck and Cover (1951), public domain, Prelinger Archives; space shuttle footage courtesy NASA.</p></div></div>
 <div id="fade"></div>
 <div id="fps"></div>
 
@@ -3032,12 +3041,51 @@ function openOrd() {
   screenNow();
 }
 function closeOrd(relock) {
-  ORD.open = false; $('ord').classList.add('hide');
+  ORD.open = false; $('ord').classList.add('hide'); showVid(false);
   camera.fov = 70; camera.updateProjectionMatrix();
   if (relock) lockPointer();
   keepPlaying();
 }
 $('ordX').onclick = () => closeOrd(true);
+// ---------- videos: a random 2000s internet classic in YouTube's own embedded player (the video stays on YouTube).
+// Needs internet. Clips marked '@' are our own files in media/lookalikes/ (free licences, credited on the start screen)
+// and only download when picked; a page opened as a local file (where YouTube refuses to play) only picks those.
+const VIDS = [['jNQXAC9IVRw', 'Me at the zoo', 2005], ['_OBlgSz8sSM', 'Charlie bit my finger', 2007], ['dMH0bHeiRNg', 'Evolution of Dance', 2006],
+  ['J---aiyznGQ', 'Keyboard Cat', 2007], ['dQw4w9WgXcQ', 'Never Gonna Give You Up', 2009], ['txqiwrbYGrs', 'David After Dentist', 2009],
+  ['EwTZ2xpQwpA', 'Chocolate Rain', 2007], ['vr3x_RRJdd4', 'Free Hugs Campaign', 2006], ['dTAAsCNK7RA', 'OK Go - Here It Goes Again', 2006],
+  ['Tx1XIm6q4r4', 'Potter Puppet Pals: The Mysterious Ticking Noise', 2007], ['y8Kyi0WNg40', 'Dramatic Look', 2007], ['93hq0YU3Gqk', 'Sneezing Baby Panda', 2006],
+  ['0Bmhjf0rKe8', 'Surprised Kitty', 2009], ['HttF5HVYtlQ', 'Laughing Baby', 2006], ['Z3ZAGBL6UBA', 'Peanut Butter Jelly Time', 2002],
+  ['CsGYh8AacgY', 'Charlie the Unicorn', 2005], ['EIyixC9NsLI', 'Badgers', 2003], ['kkwiQmGWK4c', 'Talking cat says Oh Long Johnson', 2006],
+  ['MtN1YnoL46Q', 'The Duck Song', 2009], ['astISOttCQ0', 'The Gummy Bear Song', 2007], ['z_AbfPXTKms', 'I am Maru (cat in a box)', 2008],
+  ['nGeKSiCQkPw', 'Ultimate Dog Tease', 2011],
+  // built-in clips (media/lookalikes/<name>.mp4, next to the game): no YouTube needed, they play even from a local copy
+  ['@bbb1', 'Big Buck Bunny', 2008, 'Blender Foundation, CC BY 3.0'],
+  ['@ed1', 'Elephants Dream', 2006, 'Blender Foundation, CC BY 2.5'], ['@sts124', 'Space Shuttle Discovery launch, STS-124', 2008, 'NASA'],
+  ['@sts115', 'Shuttle Atlantis tank camera, STS-115', 2006, 'NASA'],
+  ['@bbb3', 'Big Buck Bunny: payback time', 2008, 'Blender Foundation, CC BY 3.0'], ['@cam1', 'Caminandes: Llama Drama', 2013, 'Blender Foundation, CC BY 3.0'],
+  ['@cam2', 'Caminandes: Gran Dillama', 2013, 'Blender Foundation, CC BY 3.0'], ['@cam3', 'Caminandes: Llamigos', 2016, 'Blender Foundation, CC BY 3.0'],
+  ['@duck', 'Duck and Cover', 1951, 'public domain, Prelinger Archives'], ['@sprite', 'Sprite Fright', 2021, 'Blender Studio, CC BY 4.0']];
+let vidLast = -1;
+function playVid() {
+  const local = location.protocol === 'file:';                    // YouTube refuses embeds on a local file: built-in clips only
+  let i; do i = Math.floor(Math.random() * VIDS.length); while (i === vidLast || (local && VIDS[i][0][0] !== '@')); vidLast = i;
+  const [id, t, y, by] = VIDS[i], f = $('vidF'), v = $('vidV');
+  $('vidT').textContent = t + " (" + y + ")" + (by ? " - " + by : "");
+  stopVid();
+  if (id[0] === '@') { v.src = 'media/lookalikes/' + id.slice(1) + '.mp4'; v.classList.remove('hide'); v.play().catch(() => {}); }
+  else { f.classList.remove('hide'); f.src = "https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&rel=0&playsinline=1"; }
+}
+function stopVid() {                                              // stop and hide both players
+  const f = $('vidF'), v = $('vidV');
+  f.removeAttribute('src'); f.classList.add('hide'); v.pause(); v.removeAttribute('src'); v.load(); v.classList.add('hide');
+}
+function showVid(on) {                                              // swap the order list for the player; leaving it stops the video
+  $('vid').classList.toggle('hide', !on); $('ordBody').classList.toggle('hide', on);
+  if (on) { snd('key'); playVid(); } else stopVid();
+}
+$('vidBtn').onclick = () => showVid(true);
+$('vidNext').onclick = () => { snd('key'); playVid(); };
+$('vidBack').onclick = () => showVid(false);
 function renderOrd() {
   if (!ORD.open) return;
   const truck = DELIV[0], now = clockStr(G.time);
