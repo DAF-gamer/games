@@ -537,9 +537,49 @@ solid(-3.2, 6.25, -1.6, 7.05);
   const puddle = new THREE.Mesh(new THREE.CircleGeometry(.35, 20), new THREE.MeshLambertMaterial({ color: 0x5d6b78, transparent: true, opacity: .2, depthWrite: false }));
   puddle.rotation.x = -Math.PI / 2; puddle.scale.set(1.4, .7, 1); puddle.position.set(X + .25, .008, FZ + .3); scene.add(puddle);
 }
-// propane cage by the front windows
-solid(1.2, 6.25, 2.8, 7.05); box(1.5, 1.4, .75, mat('#3d4248'), 2.0, .7, 6.65);
-for (let i = 0; i < 3; i++) cyl(.17, .17, .55, mat('#d7d7d7'), 1.55 + i * .45, .3, 6.65);
+// propane exchange cage by the front windows: steel frame, wire mesh you can see through, locked doors, tanks inside
+solid(1.2, 6.25, 2.8, 7.05);
+{
+  const X = 2.0, Z = 6.65, W = 1.5, D = .75, H = 1.45, FZ = Z + D / 2;           // front faces the forecourt (+z)
+  const steel = mat('#4a5058'), white = mat('#eceeed'), collar = mat('#9aa0a6'), brass = mat('#c9a227');
+  const mesh = mat('#ffffff', { map: ctex(128, 128, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.strokeStyle = '#5d636b'; g.lineWidth = 3;
+    for (let i = 0; i <= w; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); }
+  }, [6, 6]), alphaTest: .5, side: THREE.DoubleSide });
+  // frame: corner posts, rails, base and shelf
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(.05, H, .05, steel, X + sx * (W / 2 - .025), H / 2, Z + sz * (D / 2 - .025));
+  for (const y of [.03, .72, H - .02]) { box(W, .04, .04, steel, X, y, FZ - .02); box(W, .04, .04, steel, X, y, Z - D / 2 + .02); box(.04, .04, D, steel, X - W / 2 + .02, y, Z); box(.04, .04, D, steel, X + W / 2 - .02, y, Z); }
+  box(W - .08, .03, D - .08, steel, X, .06, Z); box(W - .08, .03, D - .08, steel, X, .74, Z);          // floor + shelf
+  // mesh walls (back, sides, top) and two mesh doors on the front
+  plane(W - .06, H - .06, mesh, X, H / 2, Z - D / 2 + .02, 0); plane(D - .06, H - .06, mesh, X - W / 2 + .02, H / 2, Z, Math.PI / 2); plane(D - .06, H - .06, mesh, X + W / 2 - .02, H / 2, Z, Math.PI / 2);
+  plane(W - .06, D - .06, mesh, X, H - .01, Z, 0, -Math.PI / 2);
+  for (const s of [-1, 1]) {
+    const dx = X + s * W / 4;
+    plane(W / 2 - .06, H - .1, mesh, dx, H / 2, FZ - .015, 0);
+    box(W / 2 - .04, .03, .03, steel, dx, .1, FZ - .01); box(W / 2 - .04, .03, .03, steel, dx, H - .1, FZ - .01);   // door frames
+    box(.03, H - .14, .03, steel, X + s * .02, H / 2, FZ - .01); box(.03, H - .14, .03, steel, X + s * (W / 2 - .06), H / 2, FZ - .01);
+    for (const y of [.3, 1.15]) box(.04, .08, .04, mat('#2b2d31'), X + s * (W / 2 - .045), y, FZ);              // hinges
+  }
+  box(.1, .04, .03, steel, X, .78, FZ + .01); box(.05, .07, .03, brass, X, .72, FZ + .03);                       // hasp + padlock
+  const shackle = new THREE.Mesh(new THREE.TorusGeometry(.017, .005, 6, 12, Math.PI), collar); shackle.position.set(X, .755, FZ + .03); scene.add(shackle);
+  // tanks: three on the floor, three on the shelf
+  const tank = (x, y, z) => {
+    cyl(.15, .15, .36, white, x, y + .22, z, null, 16);                                                          // body
+    const top = new THREE.Mesh(new THREE.SphereGeometry(.15, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), white); top.position.set(x, y + .4, z); top.scale.y = .5; scene.add(top);
+    cyl(.15, .14, .05, collar, x, y + .025, z, null, 16);                                                         // foot ring
+    cyl(.09, .09, .1, collar, x, y + .5, z, null, 12); cyl(.075, .075, .1, mat('#2b2d31'), x, y + .5, z, null, 12);   // protective collar
+    cyl(.018, .018, .06, brass, x, y + .49, z, null, 8); cyl(.03, .03, .012, mat('#2f9e44'), x, y + .53, z, null, 10);   // valve + handwheel
+    cyl(.152, .152, .07, mat('#1864ab'), x, y + .26, z, null, 16);                                                  // label band
+  };
+  for (let i = 0; i < 3; i++) { tank(X - .45 + i * .45, .075, Z + (i % 2 ? .05 : -.05)); tank(X - .45 + i * .45, .755, Z + (i % 2 ? -.05 : .05)); }
+  // signs and warning stickers
+  plane(1.0, .2, mat('#ffffff', { map: signTex('PROPANE EXCHANGE · PAY INSIDE', '#1864ab', '#ffffff', 1024, 200, '800 54px system-ui') }), X, H + .13, FZ - .02, 0);
+  box(1.02, .22, .02, steel, X, H + .13, FZ - .035);
+  for (const x of [X - .45, X + .45]) box(.03, .14, .03, steel, x, H + .01, FZ - .035);
+  const diamond = plane(.16, .16, mat('#ffffff', { map: ctexText(128, 128, (g, w) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, w); g.fillStyle = '#c92a2a'; g.fillRect(6, 6, w - 12, w - 12); g.fillStyle = '#fff'; g.font = '900 15px system-ui'; g.textAlign = 'center'; g.fillText('FLAMMABLE', w / 2, 70); g.fillText('GAS', w / 2, 88); g.font = '900 20px system-ui'; g.fillText('2', w / 2, 116); g.beginPath(); g.moveTo(w / 2, 18); g.quadraticCurveTo(w / 2 + 16, 40, w / 2, 54); g.quadraticCurveTo(w / 2 - 16, 40, w / 2, 18); g.fill(); }) }), X - .52, 1.1, FZ + .01, 0);
+  diamond.rotation.z = Math.PI / 4;
+  plane(.2, .1, mat('#ffffff', { map: signTex('NO SMOKING', '#ffffff', '#c92a2a', 256, 128, '900 40px system-ui') }), X + .5, 1.1, FZ + .01, 0);
+}
 // fuel canopy
 const canopyLamp = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xeef6ff, emissiveIntensity: 1 });
 box(11, .5, 7, mat('#ecebe6'), 2.5, 4.75, 12.5);
