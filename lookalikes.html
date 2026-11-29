@@ -490,7 +490,13 @@ wall(10, -16.2, 10.2, -11, 3.5, M.brick);
 wall(1.8, -16.2, 10.2, -16, 3.5, M.brick);
 // ---------- the gas station outside: forecourt, fuel canopy, price sign, woods
 // siding on the outside of the store
-const siding = mat('#d9d3c5');
+const siding = mat('#ffffff', { map: ctex(256, 256, (g, w, h) => {   // painted concrete block, grimy low down
+  g.fillStyle = '#d9d3c5'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(120,112,95,.55)'; g.lineWidth = 2;
+  for (let y = 0; y <= h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); for (let x = (y / 32) % 2 ? 32 : 0; x < w; x += 64) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke(); } }
+  const gr = g.createLinearGradient(0, h * .7, 0, h); gr.addColorStop(0, 'rgba(70,65,55,0)'); gr.addColorStop(1, 'rgba(70,65,55,.35)'); g.fillStyle = gr; g.fillRect(0, h * .7, w, h * .3);
+  grime(g, w, h, 8, .2);
+}, [4, 2]) });
 box(.25, 3.6, 2.4, siding, -8.33, 1.8, -5.1); box(.25, 3.6, 8.9, siding, -8.33, 1.8, 1.55); box(.25, 1.35, 1.0, siding, -8.33, 2.925, -3.4);   // gap for the restroom door
 box(.25, 3.6, 17.2, siding, 8.33, 1.8, -2.6); box(10.25, 3.6, .25, siding, -3.2, 1.8, -6.33);
 // parking spaces
@@ -1816,6 +1822,103 @@ cyl(.04, .04, 2.6, M.metal, -11.9, 1.3, 23.20);
 box(.6, .6, .04, mat('#ffffff', { map: signTex('BUS 12', '#1a5fd0', '#fff', 256, 256, '900 70px system-ui') }), -11.9, 2.4, 23.20);
 const stopRing = new THREE.Mesh(new THREE.RingGeometry(.7, .85, 40), new THREE.MeshBasicMaterial({ color: 0xffd860, transparent: true, opacity: .8, side: THREE.DoubleSide }));
 stopRing.rotation.x = -Math.PI / 2; stopRing.position.set(-13.2, .03, 22.20); stopRing.visible = false; scene.add(stopRing);
+
+// ===================================================================== outside detail pass
+// storefront, forecourt, roadside + bus stop, and around the sides. Paths stay clear: customers walk x -5 from the
+// door to the lot and along z 21.4, Dale crosses at x 4.25 and stands at the window, the bus stops at the shelter.
+{
+  const metal = M.metal, dark = mat('#2a2d33'), conc = mat('#9a9a96'), white = mat('#f2f2ee'), yel = mat('#f2c230');
+  const glowM = c => { const m = mat(c, { emissive: c, emissiveIntensity: 1 }); OUT_GLOW.push(m); return m; };
+  const decal = (w, h, draw) => mat('#ffffff', { map: ctex(w, h, draw), alphaTest: .4 });
+  const flat = (w, d, m, x, z, rot) => { const p = plane(w, d, m, x, .006, z, 0, -Math.PI / 2); p.rotation.z = rot || 0; return p; };
+  // ---------------- store front & walls
+  box(16.8, .08, .38, metal, 0, 4.64, 6.25);                                                       // parapet cap over the sign band
+  for (const x of [-8.42, 8.42]) { cyl(.05, .05, 4.6, mat('#bfc2c6'), x, 2.3, 6.35, null, 10); box(.1, .06, .2, mat('#bfc2c6'), x, .04, 6.42); }   // downspouts
+  const poster = (w, h, x, y, draw) => plane(w, h, mat('#ffffff', { map: ctexText(Math.round(w * 400), Math.round(h * 400), draw) }), x, y, 6.135, 0);
+  poster(1.1, .7, -1.9, 2.2, (g, w, h) => { g.fillStyle = '#1864ab'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = '900 52px system-ui'; g.textAlign = 'center'; g.fillText('ICE COLD', w / 2, 80); g.fillText('DRINKS', w / 2, 140); g.fillStyle = '#ffd43b'; g.font = '900 46px system-ui'; g.fillText('2 FOR $3', w / 2, 230); });
+  poster(1.2, .7, .2, 2.15, (g, w, h) => { g.fillStyle = '#111'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd43b'; g.font = '900 46px system-ui'; g.textAlign = 'center'; g.fillText('VALE MILLIONS', w / 2, 70); g.fillStyle = '#ff4d4d'; g.font = '900 90px "Courier New",monospace'; g.fillText('$87 M', w / 2, 175); g.fillStyle = '#fff'; g.font = '700 26px system-ui'; g.fillText('PLAY HERE · 18+', w / 2, 250); });
+  poster(1.0, .65, 3.6, 2.2, (g, w, h) => { g.fillStyle = '#5c3317'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff3d6'; g.font = '900 54px system-ui'; g.textAlign = 'center'; g.fillText('HOT COFFEE', w / 2, 90); g.fillStyle = '#ffd43b'; g.font = '900 80px system-ui'; g.fillText('99¢', w / 2, 190); g.fillStyle = '#fff3d6'; g.font = '700 24px system-ui'; g.fillText('ANY SIZE · ALL NIGHT', w / 2, 240); });
+  poster(.7, .35, 6.5, 2.3, (g, w, h) => { g.fillStyle = '#2b8a3e'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = '900 60px system-ui'; g.textAlign = 'center'; g.fillText('ATM INSIDE', w / 2, 90); });
+  poster(.32, .32, -3.85, 1.45, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#c92a2a'; g.font = '900 26px system-ui'; g.textAlign = 'center'; g.fillText('WE CARD', w / 2, 34); g.fillStyle = '#111'; g.font = '700 15px system-ui'; ['UNDER 21?', 'NO ID', 'NO SALE'].forEach((t, i) => g.fillText(t, w / 2, 62 + i * 20)); g.fillStyle = '#c92a2a'; g.fillText('OPEN 24 HRS · 7 DAYS', w / 2, 122); });
+  poster(.36, .26, -6.3, 1.45, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#111'; g.font = '900 22px system-ui'; g.textAlign = 'center'; ['NO SHIRT', 'NO SHOES', 'NO SERVICE'].forEach((t, i) => g.fillText(t, w / 2, 30 + i * 30)); });
+  poster(.34, .2, 7.6, 1.55, (g, w, h) => { g.fillStyle = '#ffd43b'; g.fillRect(0, 0, w, h); g.fillStyle = '#111'; g.font = '900 18px system-ui'; g.textAlign = 'center'; g.fillText('CCTV IN', w / 2, 32); g.fillText('OPERATION', w / 2, 56); });
+  // newspaper box + payphone by the left front corner
+  solid(-8.15, 6.3, -6.45, 7.0);
+  box(.5, .9, .45, mat('#1864ab'), -6.8, .55, 6.6); box(.52, .05, .47, dark, -6.8, 1.02, 6.6); box(.4, .3, .02, new THREE.MeshLambertMaterial({ color: 0xbfd8e8, transparent: true, opacity: .5, depthWrite: false }), -6.8, .78, 6.83);
+  box(.36, .26, .01, mat('#ece8dc'), -6.8, .78, 6.82); for (const sx of [-1, 1]) box(.05, .1, .4, dark, -6.8 + sx * .2, .05, 6.6);
+  plane(.42, .1, mat('#ffffff', { map: signTex('THE GAZETTE · 50¢', '#1864ab', '#fff', 320, 80, '800 30px system-ui') }), -6.8, .95, 6.826, 0);
+  cyl(.04, .04, 1.9, metal, -7.7, .95, 6.6, null, 8); box(.38, .55, .28, mat('#8a9098'), -7.7, 1.45, 6.6); box(.42, .08, .32, dark, -7.7, 1.75, 6.6);
+  box(.18, .3, .02, mat('#2b2d31'), -7.7, 1.45, 6.75); box(.05, .2, .06, dark, -7.85, 1.42, 6.78);
+  plane(.3, .07, mat('#ffffff', { map: signTex('PHONE', '#1864ab', '#fff', 256, 60, '800 36px system-ui') }), -7.7, 1.68, 6.745, 0);
+  // wall lights on both side walls near the front
+  for (const s of [-1, 1]) { box(.12, .2, .22, dark, s * 8.52, 3.0, 4.0); box(.02, .1, .16, glowM('#fff1c7'), s * 8.585, 2.97, 4.0); }
+  // ---------------- forecourt & parking
+  const oil = decal(128, 128, (g, w) => { const r = g.createRadialGradient(64, 64, 4, 64, 64, 60); r.addColorStop(0, 'rgba(20,20,22,.75)'); r.addColorStop(.6, 'rgba(20,20,22,.4)'); r.addColorStop(1, 'rgba(20,20,22,0)'); g.fillStyle = r; g.beginPath(); g.ellipse(64, 64, 60, 40, .3, 0, 7); g.fill(); });
+  oil.transparent = true; oil.alphaTest = 0; oil.depthWrite = false;
+  for (const [x, z, s, r] of [[1.6, 11.6, 1, 0], [2.9, 13.8, .8, 1], [6.3, 12.4, .9, 2], [11.0, 8.2, 1.2, .5], [13.8, 8.9, .9, 2.4], [-2.2, 16.0, .7, 1.3]]) { const p = flat(1.3 * s, .9 * s, oil, x, z, r); p.renderOrder = 2; }
+  const arrow = decal(128, 256, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(240,240,235,.85)'; g.fillRect(48, 90, 32, 150); g.beginPath(); g.moveTo(64, 10); g.lineTo(118, 100); g.lineTo(10, 100); g.fill(); });
+  flat(.7, 1.4, arrow, -20, 18.5, Math.PI); flat(.7, 1.4, arrow, 22, 18.5, 0);                        // in / out arrows
+  for (const x of [11.0, 13.8, 16.6]) { box(1.5, .1, .16, conc, x, .05, 6.9); box(1.5, .02, .04, yel, x, .1, 6.84); }   // wheel stops
+  const crack = decal(256, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(25,25,25,.8)'; g.lineWidth = 2; g.beginPath(); let y = 32; g.moveTo(0, y); for (let x = 10; x <= w; x += 12) { y += (Math.random() - .5) * 14; y = Math.max(6, Math.min(58, y)); g.lineTo(x, y); } g.stroke(); });
+  for (const [x, z, r] of [[-6.5, 12, .4], [8.5, 17, 1.2], [-12, 9, 2.0], [15, 14, .2], [-1, 20, 2.6]]) flat(2.4, .6, crack, x, z, r);
+  box(.7, .012, .45, dark, 2.5, .006, 19.6); for (let i = 0; i < 6; i++) box(.03, .015, .4, mat('#111111'), 2.27 + i * .09, .01, 19.6);   // drain grate
+  cyl(.35, .35, .015, mat('#3a3c40'), -9, .008, 15, null, 20);                                    // manhole cover
+  // air & vacuum machine at the edge of the lot
+  solid(8.85, 13.55, 9.75, 14.45);
+  box(.55, 1.25, .5, mat('#c92a2a'), 9.3, .63, 14.0); box(.6, .08, .55, dark, 9.3, 1.29, 14.0);
+  plane(.45, .32, mat('#ffffff', { map: ctexText(180, 128, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#c92a2a'; g.font = '900 30px system-ui'; g.textAlign = 'center'; g.fillText('AIR', w / 2, 38); g.fillStyle = '#111'; g.font = '800 18px system-ui'; g.fillText('$1.50 · 4 MIN', w / 2, 68); g.fillText('QUARTERS ONLY', w / 2, 94); g.fillStyle = '#1864ab'; g.fillText('VACUUM', w / 2, 118); }) }), 9.022, .95, 14.0, -Math.PI / 2);
+  box(.04, .08, .05, metal, 9.01, .7, 13.85);                                                       // coin slot
+  const hose = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[9.05, 1.0, 14.15], [8.7, .5, 14.3], [8.75, .1, 13.9], [9.0, .25, 13.7], [9.04, .85, 13.78]].map(p => new THREE.Vector3(...p))), 24, .016, 6, false);
+  scene.add(new THREE.Mesh(hose, dark));
+  // ---------------- roadside & bus stop
+  box(80, .16, .3, conc, 0, .08, 23.3);                                                             // curb along the lot edge
+  const rail = (x0, x1) => { box(x1 - x0, .3, .06, mat('#b8bcc0'), (x0 + x1) / 2, .6, 23.55); for (let x = x0; x <= x1; x += 2) box(.1, .65, .1, dark, x, .33, 23.6); };
+  rail(-40, -18); rail(22, 40);                                                                      // guardrails (not across the bus stop or Dale's crossing)
+  cyl(.04, .04, 2.4, metal, -24, 1.2, 23.0, null, 8);
+  plane(.55, .7, mat('#ffffff', { map: ctexText(110, 140, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.strokeStyle = '#111'; g.lineWidth = 4; g.strokeRect(5, 5, w - 10, h - 10); g.fillStyle = '#111'; g.font = '800 16px system-ui'; g.textAlign = 'center'; g.fillText('SPEED', w / 2, 32); g.fillText('LIMIT', w / 2, 52); g.font = '900 54px system-ui'; g.fillText('45', w / 2, 112); }) }), -24, 2.1, 22.97, Math.PI);
+  cyl(.04, .04, 2.4, metal, 26, 1.2, 23.0, null, 8);
+  plane(1.0, .5, mat('#ffffff', { map: ctexText(200, 100, (g, w, h) => { g.fillStyle = '#2b6b3a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#fff'; g.lineWidth = 3; g.strokeRect(5, 5, w - 10, h - 10); g.fillStyle = '#fff'; g.font = '800 22px system-ui'; g.textAlign = 'center'; g.fillText('NORTH VALE', w / 2, 42); g.font = '700 16px system-ui'; g.fillText('POP. 3,212', w / 2, 72); }) }), 26, 2.1, 22.97, Math.PI);
+  for (let i = 0; i < 14; i++) {                                                                    // litter along the curb
+    const x = -36 + i * 5.3 + Math.sin(i * 7) * 1.5, z = 22.75 + Math.cos(i * 3) * .25;
+    if (Math.abs(x - 4.25) < 1.2 || (x > -16 && x < -11)) continue;
+    if (i % 3 === 0) { const c = cyl(.035, .03, .1, mat(['#c92a2a', '#f2f2ee', '#2f9e44'][i % 3 === 0 ? (i / 3) % 3 : 0]), x, .035, z, null, 8); c.rotation.z = Math.PI / 2; c.rotation.y = i; }
+    else { const p = box(.12, .01, .09, mat(i % 2 ? '#ece8dc' : '#d0a65a'), x, .006, z); p.rotation.y = i; }
+  }
+  // bus stop: ad panel, timetable, bin, shelter light
+  plane(1.1, 1.6, mat('#ffffff', { map: ctexText(220, 320, (g, w, h) => { g.fillStyle = '#1d3557'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd43b'; g.font = '900 30px system-ui'; g.textAlign = 'center'; g.fillText('RIDE', w / 2, 70); g.fillText('THE 12', w / 2, 108); g.fillStyle = '#fff'; g.font = '700 18px system-ui'; ['NORTH VALE', 'TRANSIT', '', 'EVERY 40 MIN', 'ALL NIGHT'].forEach((t, i) => g.fillText(t, w / 2, 160 + i * 26)); }) }), -15.0, 1.3, 22.985, Math.PI);
+  box(.32, .42, .03, white, -12.3, 1.5, 22.6); plane(.28, .38, mat('#ffffff', { map: ctexText(112, 152, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#1d3557'; g.font = '800 12px system-ui'; g.fillText('ROUTE 12', 8, 18); g.fillStyle = '#333'; g.font = '11px "Courier New",monospace'; ['12:10 AM', '12:50 AM', ' 1:30 AM', ' 2:10 AM', ' 2:50 AM', ' 3:30 AM', ' 4:10 AM', ' 4:50 AM', ' 5:30 AM'].forEach((t, i) => g.fillText(t, 12, 38 + i * 13)); }) }), -12.3, 1.5, 22.584, Math.PI);
+  cyl(.2, .18, .7, mat('#2d5a3a'), -12.0, .35, 22.15, null, 14); cyl(.21, .21, .04, dark, -12.0, .72, 22.15, null, 14);
+  box(2.8, .03, .08, glowM('#f1f6ff'), -14, 2.39, 22.6);
+  // streetlight at the lot entrance (the pole light was only a light before)
+  cyl(.09, .12, 5.0, mat('#7d8288'), -10.2, 2.5, 23.0, null, 12); cyl(.2, .22, .3, conc, -10.2, .15, 23.0, null, 12);
+  const arm = cyl(.04, .04, 1.0, mat('#7d8288'), -10.2, 4.95, 22.55, null, 8); arm.rotation.x = Math.PI / 2;
+  box(.3, .1, .55, mat('#5a6068'), -10.2, 4.88, 22.1); box(.24, .02, .42, glowM('#ffd9a0'), -10.2, 4.825, 22.1);
+  // price sign planter
+  box(1.6, .45, 1.0, conc, 17, .225, 22.4); box(1.5, .04, .9, mat('#8c7b64'), 17, .44, 22.4);
+  for (const [dx, dz, r] of [[-.5, -.2, .28], [.45, .15, .32], [0, .3, .22], [-.1, -.3, .2]]) { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 7), mat('#2f5a33')); b.scale.y = .8; b.position.set(17 + dx, .5 + r * .6, 22.4 + dz); scene.add(b); }
+  // ---------------- around the sides
+  // meters + conduit on the east wall, a ladder leaning on it, and a stack of old tyres
+  box(.12, .35, .25, mat('#9aa0a8'), 8.52, 1.5, 4.9); cyl(.09, .09, .06, new THREE.MeshLambertMaterial({ color: 0xe8f0f5, transparent: true, opacity: .7, depthWrite: false }), 8.6, 1.52, 4.9, null, 14).rotation.z = Math.PI / 2;
+  cyl(.03, .03, 1.4, metal, 8.5, 2.4, 4.9, null, 8);
+  box(.18, .25, .18, mat('#d4b25a'), 8.55, .55, 4.3); cyl(.025, .025, .45, mat('#d4b25a'), 8.55, .2, 4.3, null, 8); cyl(.025, .025, .3, mat('#d4b25a'), 8.48, .7, 4.3, null, 8).rotation.z = Math.PI / 2;   // gas meter
+  { const g = new THREE.Group(); g.position.set(8.75, 0, 2.6); g.rotation.z = .18; scene.add(g);
+    for (const s of [-1, 1]) box(.05, 3.0, .05, mat('#b8bcc0'), 0, 1.5, s * .22, g); for (let y = .3; y < 3; y += .3) box(.04, .04, .44, mat('#b8bcc0'), 0, y, 0, g); }
+  const tyreM = mat('#1b1b1d');
+  for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(.3, .12, 8, 18), tyreM); t.rotation.x = Math.PI / 2; t.position.set(9.4, .12 + i * .24, 4.8); t.rotation.z = i * .3; scene.add(t); }
+  { const t = new THREE.Mesh(new THREE.TorusGeometry(.3, .12, 8, 18), tyreM); t.position.set(9.9, .42, 5.4); t.rotation.y = .6; t.rotation.z = .15; scene.add(t); }
+  // hose bib and coiled hose on the west wall
+  cyl(.02, .02, .12, mat('#c9a227'), -8.52, .6, 4.6, null, 8).rotation.z = Math.PI / 2;
+  for (let i = 0; i < 4; i++) { const h = new THREE.Mesh(new THREE.TorusGeometry(.22 - i * .02, .018, 6, 20), mat('#2f9e44')); h.rotation.y = Math.PI / 2; h.position.set(-8.5, .35, 4.6 + i * .012); scene.add(h); }
+  // restroom from outside: siding instead of tiles, and a flat roof
+  for (const [w, x, z, ry] of [[5.2, -11.81, -3.4, -Math.PI / 2], [3.6, -10.0, -.79, 0], [3.6, -10.0, -6.01, Math.PI]]) plane(w, 3.0, siding, x, 1.5, z, ry);
+  box(3.8, .12, 5.4, mat('#5a5d61'), -10.0, 3.0, -3.4);
+  // weeds along the building and the curb
+  const weed = mat('#ffffff', { map: ctex(64, 64, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 14; i++) { g.strokeStyle = `rgb(${40 + i * 3},${90 + i * 4},40)`; g.lineWidth = 3; g.beginPath(); const x = 10 + Math.random() * 44; g.moveTo(32, 64); g.quadraticCurveTo(x, 40, x + (Math.random() - .5) * 20, 6 + Math.random() * 20); g.stroke(); } }), alphaTest: .5, side: THREE.DoubleSide });
+  const tuft = (x, z, s) => { for (const r of [0, Math.PI / 2]) { plane(.35 * s, .3 * s, weed, x, .15 * s, z, r + x); } };
+  for (let i = 0; i < 16; i++) tuft(-8.0 + i * 1.05 + Math.sin(i) * .2, 6.32, .8 + (i % 3) * .2);
+  for (let i = 0; i < 18; i++) tuft(-38 + i * 4.4, 23.05, 1 + (i % 2) * .3);
+  for (const [x, z] of [[8.5, 5.8], [8.6, 3.2], [9.1, 1.5], [-8.55, 5.5], [-8.6, 2.8], [-11.9, -1.3]]) tuft(x, z, 1.1);
+}
 
 // ===================================================================== vehicles
 function makeCar(col) {
