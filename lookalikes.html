@@ -2957,10 +2957,10 @@ INTER.push({
   at: () => v3.set(-11.9, 2.2, 23.2), r: .5,
   label() {
     if (!G.shiftOver) return { info: 'Bus 12 stop. The bus comes after your shift (6 AM)' };
-    if (BUS.state === 'none') return 'Wait for the bus home';
+    if (BUS.state === 'none') return { info: 'Stand at the bus stop and the bus will come' };
     return { info: BUS.state === 'coming' ? 'The bus is on its way…' : 'Bus 12' };
   },
-  act() { if (G.shiftOver && BUS.state === 'none') callBus(); },
+  act() {},
 });
 INTER.push({
   at: () => v3.set(-14, 1.4, 23.9), r: .7,
@@ -3748,6 +3748,7 @@ function boardBus() {
   BUS.t = 0;
 }
 function updateVehicles(dt) {
+  if (G.shiftOver && BUS.state === 'none' && Math.hypot(P.x - stopRing.position.x, P.z - stopRing.position.z) < 2) callBus();   // the bus comes once you reach the stop
   if (BUS.state === 'coming') {
     const stopX = -9.5, d = BUS.x - stopX, v = clamp(d * 1.1, 1.5, 14);
     BUS.x -= v * dt; if (BUS.x <= stopX + .02) { BUS.x = stopX; BUS.state = 'stopped'; snd('hiss'); toast('The bus is here. Get on!', 'good'); }
