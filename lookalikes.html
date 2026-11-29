@@ -62,11 +62,10 @@
   #vid .vbar { display:flex; align-items:center; gap:6px; padding:5px 6px; } #vidT { flex:1; font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #vid .vscr { flex:1; position:relative; background:#000; margin:0 6px 6px; border:2px solid; border-color:#808080 #fff #fff #808080; }
   #vidF, #vidV { position:absolute; inset:0; width:100%; height:100%; border:0; background:#000; }
-  /* full screen video: the screen is tilted into the 3D scene with CSS transforms, and a video's own full-screen
-     button would only fill that tilted monitor. Instead the transforms are switched off and the player covers the window. */
+  /* full screen video: the view glides up to the monitor (zoomCam) and the player fills the whole monitor screen.
+     The players' own full-screen buttons are off: inside the tilted 3D screen they only filled the monitor. */
   #vidExit { display:none; position:absolute; top:10px; right:10px; z-index:2; opacity:.85; }
-  body.vidfull #css3, body.vidfull #css3 > div, body.vidfull #ord { transform:none !important; perspective:none !important; transform-style:flat !important; }
-  body.vidfull #vid .vscr { position:fixed; inset:0; z-index:60; margin:0; border:0; }
+  body.vidfull #vid .vscr { position:absolute; inset:0; z-index:5; margin:0; border:0; }
   body.vidfull #vidExit { display:block; }
   .pc .idg { display:grid; grid-template-columns:292px 1fr; }
   .pc .idg .rules { font-size:10px; margin-top:12px; } .pc .idg .rules ol { padding-left:16px; }
@@ -172,7 +171,7 @@
     <div id="ordBody"></div>
     <div id="vid" class="hide">
       <div class="vbar"><span id="vidT"></span><button id="vidFull">Full screen</button><button id="vidNext">Random video</button><button id="vidBack">Back to orders</button></div>
-      <div class="vscr"><video id="vidV" class="hide" controls controlslist="nofullscreen" disablepictureinpicture playsinline></video><iframe id="vidF" class="hide" title="Video" allow="autoplay; encrypted-media"></iframe><button id="vidExit">Exit full screen (Esc)</button></div>
+      <div class="vscr"><video id="vidV" class="hide" controls controlslist="nofullscreen" disablepictureinpicture playsinline></video><iframe id="vidF" class="hide" title="Video" allow="autoplay; encrypted-media"></iframe><button id="vidExit">Zoom out (Esc)</button></div>
     </div>
   </div>
 </div>
@@ -3063,7 +3062,7 @@ function openOrd() {
   screenNow();
 }
 function closeOrd(relock) {
-  ORD.open = false; $('ord').classList.add('hide'); showVid(false);
+  ORD.open = false; $('ord').classList.add('hide'); showVid(false); VZ.k = 0;
   camera.fov = 70; camera.updateProjectionMatrix();
   if (relock) lockPointer();
   keepPlaying();
@@ -3101,8 +3100,20 @@ function stopVid() {                                              // stop and hi
   const f = $('vidF'), v = $('vidV');
   f.removeAttribute('src'); f.classList.add('hide'); v.pause(); v.removeAttribute('src'); v.load(); v.classList.add('hide');
 }
-function vidFull(on) {                                            // the player fills the whole window (and the real screen if allowed)
-  document.body.classList.toggle('vidfull', on);
+// zoomed-in video: the view glides up to the register monitor until it fills the screen, bezel still showing
+const VZ = { k: 0, to: 0, t: 0 };
+function zoomCam() {                                               // called by updateCamera after the normal computer view
+  const now = performance.now(), dt = Math.min(.05, (now - (VZ.t || now)) / 1000); VZ.t = now;
+  VZ.k += Math.sign(VZ.to - VZ.k) * Math.min(Math.abs(VZ.to - VZ.k), dt / .7);   // .7 s in or out
+  if (VZ.k <= 0) return;
+  const e = VZ.k * VZ.k * (3 - 2 * VZ.k), yaw = PCVIEW.reg.yaw, fov = 50, t = Math.tan(fov * Math.PI / 360);
+  const d = Math.max((POS.h + .08) / 2 / t, (POS.w + .07) / 2 / (t * camera.aspect));   // monitor + bezel just fits
+  camera.position.lerp(POS.c.clone().add(new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(d)), e);
+  camera.quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)), e);
+  camera.fov += (fov - camera.fov) * e; camera.updateProjectionMatrix();
+}
+function vidFull(on) {                                            // zoom in to the monitor (and the real screen if allowed)
+  VZ.to = on ? 1 : 0; document.body.classList.toggle('vidfull', on);
   if (on) { const r = document.documentElement.requestFullscreen; if (r && !document.fullscreenElement) r.call(document.documentElement).catch(() => {}); }
   else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   if (ORD.open) screenNow();                                       // put the monitor back in place right away
@@ -3817,7 +3828,7 @@ function update(dt) {
   updateHUD();
 }
 function updateCamera() {
-  if (REG.open || ORD.open) { pcCamera(PCVIEW.reg, .42, .23, POS.d); lateUpdate(); return; }
+  if (REG.open || ORD.open) { pcCamera(PCVIEW.reg, .42, .23, POS.d); zoomCam(); lateUpdate(); return; }
   if (P.inBus) {
     camera.position.set(-2, 1.7, 21.5);
     camera.lookAt(bus.position.x - 4, 1.6, 24.7);
