@@ -1118,13 +1118,79 @@ function drawClock(t) {
 // the counter wraps around the clerk area: the long run by the register (now reaching the front windows) and a
 // return along the north side, ending in a flip-up leaf with a gap past it to walk in and out
 solid(3.65, 1.2, 4.35, 6.0);
-box(.7, .95, 4.8, M.counterFront, 4, .475, 3.6);
-box(.85, .06, 4.9, M.wood, 4, .98, 3.6);
 solid(4.35, 1.2, 6.3, 1.9);
-box(1.95, .95, .7, M.counterFront, 5.325, .475, 1.55);
-box(1.925, .06, .85, M.wood, 5.39, .98, 1.55);
 box(.04, .72, .78, M.wood, 6.37, 1.37, 1.55);                         // flip-up leaf, raised
 for (const z of [1.25, 1.85]) box(.03, .03, .06, M.metal, 6.36, 1.0, z);   // its hinges
+// ---------- counter details: panelled laminate front, rubber kick plate, metal nosing, worn top, and the clutter
+// a real counter collects (customer side faces -x on the long run and -z on the return; you stand inside)
+{
+  const panel = mat('#ffffff', { map: ctex(256, 256, (g, w, h) => {
+    g.fillStyle = '#3d4b39'; g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 64) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, 0, 3, h); g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(x + 3, 0, 2, h); }   // panel seams
+    for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(20,25,20,${.08 + Math.random() * .12})`; g.fillRect(Math.random() * w, h * .65 + Math.random() * h * .35, 6 + Math.random() * 30, 2 + Math.random() * 3); }   // shoe scuffs low down
+    grime(g, w, h, 6, .2);
+  }, [3, 1]) });
+  const top = mat('#ffffff', { map: ctex(256, 256, (g, w, h) => {
+    g.fillStyle = '#b58a5c'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 3) { g.fillStyle = `rgba(110,70,35,${.05 + Math.random() * .08})`; g.fillRect(0, y, w, 1 + Math.random() * 2); }   // grain
+    g.strokeStyle = 'rgba(80,50,25,.35)'; g.lineWidth = 3; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 12 + Math.random() * 10, 0, 7); g.stroke(); }   // cup rings
+    g.strokeStyle = 'rgba(240,220,190,.35)'; g.lineWidth = 1; for (let i = 0; i < 25; i++) { const x = Math.random() * w, y = Math.random() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 20 + Math.random() * 40, y + (Math.random() - .5) * 8); g.stroke(); }   // scratches
+    grime(g, w, h, 5, .15);
+  }, [1, 3]) });
+  const metal = M.metal, rubber = mat('#1c1d1f');
+  // the two runs: panelled body and laminate top
+  box(.7, .95, 4.8, panel, 4, .475, 3.6); box(1.95, .95, .7, panel, 5.325, .475, 1.55);
+  box(.85, .06, 4.9, top, 4, .98, 3.6); box(1.925, .06, .85, top, 5.39, .98, 1.55);
+  box(.02, .12, 4.8, rubber, 3.64, .06, 3.6); box(1.95, .12, .02, rubber, 5.325, .06, 1.19);                       // kick plates
+  box(.02, .065, 4.9, metal, 3.567, .98, 3.6); box(1.925, .065, .02, metal, 5.39, .98, 1.117);                   // metal nosing
+  box(.045, .95, .045, metal, 3.64, .475, 1.19);                                                                   // corner guard
+  const T = 1.012;
+  // card terminal on a swivel stand by the register
+  cyl(.06, .07, .02, rubber, 3.74, T + .01, 3.45, null, 14); cyl(.015, .015, .12, metal, 3.74, T + .08, 3.45, null, 8);
+  const tg = new THREE.Group(); tg.position.set(3.74, T + .17, 3.45); tg.rotation.z = -.45; scene.add(tg);   // tilted back, screen toward the customer
+  box(.025, .17, .1, mat('#2b2d31'), 0, 0, 0, tg);
+  const tf = new THREE.Mesh(new THREE.PlaneGeometry(.09, .15), PUMP.keypad); tf.position.x = -.0135; tf.rotation.y = -Math.PI / 2; tg.add(tf);
+  // impulse rack hanging on the customer side: three wire shelves of candy and mints
+  const rackX = 3.6, cols = ['#c92a2a', '#2f9e44', '#1971c2', '#f08c00', '#7048e8', '#e64980', '#fab005'].map(c => mat(c));
+  for (const y of [.42, .62, .82]) {
+    box(.14, .01, .7, metal, rackX - .05, y, 4.55); box(.005, .05, .7, metal, rackX - .12, y + .025, 4.55);
+    for (let i = 0; i < 8; i++) box(.07, .09, .07, cols[(i * 3 + Math.round(y * 10)) % cols.length], rackX - .06, y + .05, 4.25 + i * .085);
+  }
+  for (const z of [4.2, 4.9]) box(.01, .5, .01, metal, rackX - .12, .62, z);
+  // take-a-penny dish, service bell, donation jar, lighter case, newspapers
+  cyl(.06, .05, .02, metal, 3.78, T + .01, 3.95, null, 16);
+  for (let i = 0; i < 5; i++) cyl(.009, .009, .003, mat('#b87333'), 3.77 + Math.sin(i) * .025, T + .022, 3.95 + Math.cos(i * 2) * .025, null, 10);
+  plane(.12, .04, mat('#ffffff', { map: signTex('TAKE A PENNY · LEAVE A PENNY', '#fff', '#333', 512, 100, '800 30px system-ui') }), 3.705, T + .04, 3.95, -Math.PI / 2).rotation.x = 0;
+  cyl(.045, .05, .015, mat('#2b2d31'), 3.78, T + .008, 4.3, null, 14); const bell = new THREE.Mesh(new THREE.SphereGeometry(.04, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('#d4b25a')); bell.position.set(3.78, T + .015, 4.3); scene.add(bell);
+  cyl(.004, .004, .02, mat('#d4b25a'), 3.78, T + .06, 4.3, null, 6);
+  const jar = cyl(.055, .05, .16, new THREE.MeshLambertMaterial({ color: 0xd8eef5, transparent: true, opacity: .35, depthWrite: false }), 3.78, T + .08, 2.15, null, 16); jar.renderOrder = 4;
+  for (let i = 0; i < 9; i++) cyl(.011, .011, .004, mat(i % 3 ? '#c0c4c8' : '#b87333'), 3.78 + Math.sin(i * 2.3) * .03, T + .01 + i * .004, 2.15 + Math.cos(i * 1.7) * .03, null, 10);
+  cyl(.057, .057, .02, mat('#e03131'), 3.78, T + .165, 2.15, null, 16);
+  plane(.1, .07, mat('#ffffff', { map: ctexText(160, 112, (g, w, h) => { g.fillStyle = '#fff3bf'; g.fillRect(0, 0, w, h); g.fillStyle = '#c92a2a'; g.font = '900 22px system-ui'; g.textAlign = 'center'; g.fillText('SPARE', w / 2, 30); g.fillText('CHANGE?', w / 2, 56); g.fillStyle = '#333'; g.font = '700 13px system-ui'; g.fillText('North Vale', w / 2, 80); g.fillText('Animal Shelter', w / 2, 98); }) }), 3.722, T + .085, 2.15, -Math.PI / 2);
+  box(.12, .1, .2, new THREE.MeshLambertMaterial({ color: 0xcfe6f0, transparent: true, opacity: .3, depthWrite: false }), 3.8, T + .05, 4.75).renderOrder = 4;   // lighter case
+  for (let i = 0; i < 6; i++) box(.02, .07, .012, cols[i], 3.8, T + .045, 4.67 + i * .03);
+  for (let i = 0; i < 4; i++) { const p = box(.24, .006, .32, mat('#ece8dc'), 3.82, T + .003 + i * .007, 5.55); p.rotation.y = i * .05; }
+  plane(.22, .3, mat('#ffffff', { map: ctexText(176, 240, (g, w, h) => { g.fillStyle = '#ece8dc'; g.fillRect(0, 0, w, h); g.fillStyle = '#111'; g.font = '900 20px Georgia,serif'; g.textAlign = 'center'; g.fillText('NORTH VALE', w / 2, 26); g.fillText('GAZETTE', w / 2, 48); g.fillRect(10, 56, w - 20, 2);
+    g.font = '800 16px Georgia,serif'; g.fillText('POWER OUTAGES', w / 2, 80); g.fillText('BAFFLE TOWN', w / 2, 98); g.fillStyle = '#999'; g.fillRect(14, 108, 70, 60); g.fillStyle = '#555'; for (let y = 112; y < 230; y += 7) { g.fillRect(92, y, 70, 3); if (y > 172) g.fillRect(14, y, 70, 3); } }) }), 3.82, T + .031, 5.55, 0, -Math.PI / 2);
+  // clerk side: phone, CCTV monitor and the shift log on the return; bags and receipt rolls on the inside face
+  box(.2, .06, .14, mat('#e8e6e0'), 5.0, T + .03, 1.62); const hs = box(.2, .04, .05, mat('#e8e6e0'), 5.0, T + .08, 1.58); hs.rotation.x = .1;
+  const cord = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(4.92, T + .07, 1.6), new THREE.Vector3(4.88, T + .02, 1.7), new THREE.Vector3(4.95, T + .02, 1.72)]), 10, .004, 4, false); scene.add(new THREE.Mesh(cord, mat('#e8e6e0')));
+  box(.3, .22, .2, mat('#2b2d31'), 5.65, T + .13, 1.48);
+  const cctv = mat('#ffffff', { map: ctexText(256, 180, (g, w, h) => {
+    g.fillStyle = '#0a0a0a'; g.fillRect(0, 0, w, h);
+    const cam = (x, y, label, draw) => { g.save(); g.beginPath(); g.rect(x, y, 124, 86); g.clip(); g.fillStyle = '#3a3f3a'; g.fillRect(x, y, 124, 86); draw(x, y); for (let k = 0; k < 400; k++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .08})`; g.fillRect(x + Math.random() * 124, y + Math.random() * 86, 2, 1); } g.fillStyle = '#e8e8e8'; g.font = '700 10px monospace'; g.fillText(label, x + 4, y + 12); g.restore(); };
+    cam(3, 3, 'CAM1 FRONT', (x, y) => { g.fillStyle = '#5c635c'; g.fillRect(x + 10, y + 40, 100, 30); g.fillStyle = '#7d847d'; g.fillRect(x + 20, y + 20, 12, 40); g.fillRect(x + 90, y + 20, 12, 40); });
+    cam(129, 3, 'CAM2 AISLE', (x, y) => { g.fillStyle = '#6b726b'; for (let i = 0; i < 3; i++) g.fillRect(x + 10 + i * 38, y + 18, 22, 60); });
+    cam(3, 91, 'CAM3 PUMPS', (x, y) => { g.fillStyle = '#7d847d'; g.fillRect(x + 30, y + 30, 14, 40); g.fillRect(x + 80, y + 30, 14, 40); g.fillStyle = '#9aa29a'; g.fillRect(x, y + 20, 124, 6); });
+    cam(129, 91, 'CAM4 BACK', (x, y) => { g.fillStyle = '#4c534c'; g.fillRect(x + 40, y + 40, 50, 36); });
+    g.fillStyle = '#ff5a4a'; g.font = '700 10px monospace'; g.fillText('● REC', w - 46, h - 4);
+  }) }); cctv.emissive = new THREE.Color('#ffffff'); cctv.emissiveMap = cctv.map; cctv.emissiveIntensity = .7;
+  plane(.26, .18, cctv, 5.65, T + .13, 1.581);
+  box(.22, .005, .3, mat('#a88a5c'), 5.95, T + .004, 1.6); box(.2, .004, .27, mat('#f4f2ea'), 5.95, T + .008, 1.61); box(.06, .02, .02, metal, 5.95, T + .014, 1.47);   // clipboard + shift log
+  for (let i = 0; i < 5; i++) box(.15, .003, .01, mat('#666666'), 5.95, T + .011, 1.52 + i * .04);
+  box(.02, .3, .26, metal, 4.36, .65, 3.95); for (let i = 0; i < 5; i++) box(.03, .28, .24, mat('#f2f2ee'), 4.385 + i * .012, .62, 3.95);   // plastic bag rack
+  for (let i = 0; i < 3; i++) cyl(.04, .04, .08, mat('#f7f7f2'), 4.42, .2 + i * .09, 4.6, null, 12);   // receipt paper rolls
+}
 const regG = new THREE.Group(); regG.position.set(4.05, 1.01, 3.0); scene.add(regG);
 box(.42, .12, .5, M.dark, 0, .06, 0, regG);
 box(.3, .04, .4, M.metal, -.05, .14, 0, regG);
@@ -1142,8 +1208,6 @@ function makePistol() {
 }
 box(.32, .03, .5, M.wood, 4.53, .7, 4.4);
 const shelfGun = makePistol(); shelfGun.position.set(4.53, .73, 4.4); shelfGun.rotation.z = Math.PI / 2; scene.add(shelfGun);
-// impulse rack on the customer side
-box(.25, .5, .6, mat(CATS[1].col), 3.4, 1.25, 4.6);
 // behind the clerk
 solid(7.4, 1.4, 8, 5.6);
 box(.6, 2.2, 4.2, M.dark, 7.7, 1.1, 3.5);
