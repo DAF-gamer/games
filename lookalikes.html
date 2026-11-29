@@ -782,25 +782,6 @@ const CATS = [
   { name: 'Gum',     price:  99, col: '#22a86a', lab: 'MINT GUM' },
   { name: 'Soda',    price: 199, col: '#2a7de1', lab: 'FIZZ' },
 ];
-function packTex(cat, bottles) {
-  return ctexText(384, 128, (g, W, Hh) => {
-    g.fillStyle = '#e8e4da'; g.fillRect(0, 0, W, Hh);
-    const n = bottles ? 4 : 3, w = W / n;
-    for (let i = 0; i < n; i++) {
-      const x = i * w + 6;
-      if (bottles) {
-        g.fillStyle = cat.col; g.fillRect(x + 16, 26, w - 44, Hh - 26); g.fillRect(x + 28, 4, w - 68, 26);
-        g.fillStyle = '#fff'; g.fillRect(x + 16, 62, w - 44, 22);
-        g.fillStyle = cat.col; g.font = '800 16px system-ui'; g.textAlign = 'center'; g.fillText(cat.lab, x + (w - 12) / 2, 79);
-      } else {
-        g.fillStyle = cat.col; g.fillRect(x, 4, w - 12, Hh - 6);
-        g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(x + 6, Hh / 2 - 16, w - 24, 32);
-        g.fillStyle = cat.col; g.font = `800 ${cat.lab.length > 7 ? 17 : 22}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(cat.lab, x + (w - 12) / 2, Hh / 2 + 1);
-      }
-    }
-  });
-}
 function tagTex(cat) { return signTex(`${cat.name.toUpperCase()}  ${money(cat.price)}`, cat.col, '#fff', 512, 96, '800 52px system-ui,sans-serif'); }
 
 const FACES = []; // one face (shelf side) per category
@@ -837,13 +818,13 @@ function bulge(geo, k) {                      // round a segmented box off towar
   geo.computeVertexNormals(); return geo;
 }
 function chipsBag() {                         // puffy in the middle, crimped flat at the top and bottom
-  const g = new THREE.BoxGeometry(.28, .28, .11, 6, 8, 1), p = g.attributes.position;
+  const g = new THREE.BoxGeometry(.28, .28, .11, 4, 6, 1), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const nx = p.getX(i) / .14, ny = p.getY(i) / .14; p.setZ(i, p.getZ(i) * Math.max(.08, (1 - ny * ny * .9) * (1 - nx * nx * .35))); }
   g.computeVertexNormals(); return regroup(g, 4);
 }
 function bottle() {
   const pts = [[0, 0], [.04, 0], [.045, .02], [.045, .17], [.03, .21], [.015, .24], [.016, .27], [0, .27]].map(([r, y]) => new THREE.Vector2(r, y));
-  return new THREE.LatheGeometry(pts, 14);
+  return new THREE.LatheGeometry(pts, 8);                 // 8 sides: looks the same at shelf distance
 }
 function labelTex(ci) {                       // the front of one item, per product
   const cat = CATS[ci];
@@ -890,7 +871,7 @@ function itemKit(ci, W) {
     case 2: row(.25, -.18 + .13, .15 - .05); row(.25, -.18 + .13, .15 - .16); return kit(regroup(new THREE.BoxGeometry(.235, .26, .09), 4), [side, lab]);
     case 3: row(.48, -.18 + .08, .15 - .1); return kit(regroup(bulge(new THREE.BoxGeometry(.45, .16, .2, 4, 3, 3), .55), 4), [mat('#f6f1e6'), lab]);
     case 4: for (const z of [.15 - .05, .15 - .15]) for (const y of [-.18 + .055, -.18 + .165]) row(.095, y, z);
-      return kit(new THREE.CylinderGeometry(.045, .045, .11, 14), [lab, M.metal, M.metal]);
+      return kit(new THREE.CylinderGeometry(.045, .045, .11, 8), [lab, M.metal, M.metal]);
     case 5: row(.082, -.18 + .06, .15 - .03, -.2); row(.082, -.18 + .06, .15 - .12, -.2); row(.082, -.18 + .06, .15 - .21, -.2); return kit(regroup(new THREE.BoxGeometry(.07, .11, .02), 4), [side, lab]);
     default: row(.1, -.18, .15 - .05); row(.1, -.18, .15 - .16); return kit(bottle(), lab);
   }
@@ -1038,14 +1019,14 @@ const RR = { x0: -11.6, x1: -8.2, z0: -5.8, z1: -1.0, h: 2.95 };
   // toilet against the back wall, facing into the room: pedestal, oval bowl, seat + lid up, tank on the back
   const por = mat('#eeeeea'), steel = mat('#9aa0a6');
   {
-    const T0 = new THREE.Group(); T0.position.set(-11.1, 0, -4.6); scene.add(T0);
-    const lathe = (pts, m, x, y, sx) => { const me = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), 28), m); me.position.set(x, y, 0); me.scale.set(sx, 1, 1); T0.add(me); return me; };
+    const T0 = new THREE.Group(); T0.position.set(-11.1, 0, -4.6); scene.add(T0); T0.userData.static = true;
+    const lathe = (pts, m, x, y, sx) => { const me = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), 16), m); me.position.set(x, y, 0); me.scale.set(sx, 1, 1); T0.add(me); return me; };
     lathe([[.15, 0], [.13, .06], [.11, .2], [.13, .3], [.17, .36]], por, 0, 0, 1.35);                  // pedestal
     const bowl = lathe([[.1, .3], [.15, .33], [.2, .38], [.215, .42], [.2, .425], [.16, .4], [.1, .34]], por, 0, 0, 1.3); bowl.material = por;
     por.side = THREE.DoubleSide;
     const water = new THREE.Mesh(new THREE.CircleGeometry(.13, 24), mat('#9fb8b8')); water.rotation.x = -Math.PI / 2; water.position.set(0, .35, 0); water.scale.set(1.25, 1, 1); T0.add(water);
     const seat = new THREE.Mesh(new THREE.TorusGeometry(.18, .028, 8, 28), mat('#f4f2ea')); seat.rotation.x = Math.PI / 2; seat.scale.set(1.3, 1, 1.4); seat.position.set(.01, .44, 0); T0.add(seat);
-    const lid = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .025, 28), mat('#f4f2ea')); lid.scale.set(1.25, 1, 1);   // lid up, resting on the tank
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .025, 16), mat('#f4f2ea')); lid.scale.set(1.25, 1, 1);   // lid up, resting on the tank
     lid.rotation.z = -1.35; lid.position.set(-.27, .66, 0); T0.add(lid);
     box(.14, .16, .26, por, -.25, .38, 0, T0);                                                             // back of the bowl under the tank
     box(.2, .38, .5, por, -.38, .64, 0, T0);                                                               // tank
@@ -1192,7 +1173,7 @@ solid(4.35, 1.2, 6.3, 1.9);
   const T = 1.012;
   // card terminal on a swivel stand by the register
   cyl(.06, .07, .02, rubber, 3.74, T + .01, 3.45, null, 14); cyl(.015, .015, .12, metal, 3.74, T + .08, 3.45, null, 8);
-  const tg = new THREE.Group(); tg.position.set(3.74, T + .17, 3.45); tg.rotation.z = -.45; scene.add(tg);   // tilted back, screen toward the customer
+  const tg = new THREE.Group(); tg.position.set(3.74, T + .17, 3.45); tg.rotation.z = -.45; scene.add(tg); tg.userData.static = true;   // tilted back, screen toward the customer
   box(.025, .17, .1, mat('#2b2d31'), 0, 0, 0, tg);
   const tf = new THREE.Mesh(new THREE.PlaneGeometry(.09, .15), PUMP.keypad); tf.position.x = -.0135; tf.rotation.y = -Math.PI / 2; tg.add(tf);
   // impulse rack hanging on the customer side: three wire shelves of candy and mints
@@ -1236,7 +1217,7 @@ solid(4.35, 1.2, 6.3, 1.9);
   box(.02, .3, .26, metal, 4.36, .65, 3.95); for (let i = 0; i < 5; i++) box(.03, .28, .24, mat('#f2f2ee'), 4.385 + i * .012, .62, 3.95);   // plastic bag rack
   for (let i = 0; i < 3; i++) cyl(.04, .04, .08, mat('#f7f7f2'), 4.42, .2 + i * .09, 4.6, null, 12);   // receipt paper rolls
 }
-const regG = new THREE.Group(); regG.position.set(4.05, 1.01, 3.0); scene.add(regG);
+const regG = new THREE.Group(); regG.position.set(4.05, 1.01, 3.0); scene.add(regG); regG.userData.static = true;
 box(.42, .12, .5, M.dark, 0, .06, 0, regG);
 box(.3, .04, .4, M.metal, -.05, .14, 0, regG);
 box(.03, .3, .03, M.dark, -.15, .15, .2, regG);
@@ -1514,7 +1495,7 @@ solid(5.55, 5.35, 6.25, 6.0);
   box(.02, BH, .5, M.box[1], BX - .29, BH / 2, BZ); box(.02, BH, .5, M.box[1], BX + .29, BH / 2, BZ);
   box(.56, .01, .46, cardIn, BX, .03, BZ);
   // flaps hinged on the top edges, standing open and leaning out (the front one was torn off)
-  const flap = (w, d, x, z, rx, rz) => { const h = new THREE.Group(); h.position.set(x, BH, z); h.rotation.set(rx, 0, rz); scene.add(h); box(w, d, .012, card, 0, d / 2, 0, h).rotation.y = rz ? Math.PI / 2 : 0; };
+  const flap = (w, d, x, z, rx, rz) => { const h = new THREE.Group(); h.position.set(x, BH, z); h.rotation.set(rx, 0, rz); scene.add(h); h.userData.static = true; box(w, d, .012, card, 0, d / 2, 0, h).rotation.y = rz ? Math.PI / 2 : 0; };
   flap(.6, .22, BX, BZ + .245, .45, 0);
   flap(.48, .2, BX - .295, BZ, 0, .55); flap(.48, .2, BX + .295, BZ, 0, -.6);
   box(.6, .025, .012, card, BX, BH + .01, BZ - .245);                                       // torn stub of the front flap
@@ -1584,7 +1565,7 @@ const mopRest = new THREE.Group(); scene.add(mopRest);
   const hx = 4.92, hy = .64, hz = 5.58;
   const handle = cyl(.022, .022, 1.42, M.wood, hx, hy + .69, hz + .17, mopRest, 10); handle.rotation.x = .24;
   cyl(.03, .03, .08, mat('#c92a2a'), hx, hy + 1.38, hz + .34, mopRest, 10).rotation.x = .24;   // red grip cap
-  cyl(.035, .035, .07, steel2(), hx, hy + .02, hz, mopRest, 10);                                 // clamp
+  cyl(.035, .035, .07, mat('#a4a9ae'), hx, hy + .02, hz, mopRest, 10);                                 // clamp
   const yarn = mat('#d8d0bd'), yarnD = mat('#a9a08b'), up = new THREE.Vector3(0, 1, 0);
   const seg = (a, b, m) => { const d = new THREE.Vector3().subVectors(b, a), s = cyl(.011, .011, d.length(), m, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, mopRest, 5); s.quaternion.setFromUnitVectors(up, d.normalize()); };
   const head = new THREE.Vector3(hx, hy, hz);
@@ -1594,7 +1575,6 @@ const mopRest = new THREE.Group(); scene.add(mopRest);
   for (let i = 0; i < 7; i++) { const x = hx - .12 + i * .035 + Math.sin(i * 2.3) * .01, rim = new THREE.Vector3(x, .57, 5.39 + Math.sin(i) * .01), end = new THREE.Vector3(x + Math.sin(i * 1.7) * .02, .4 - (i % 3) * .04, 5.355);
     seg(head, rim, yarn); seg(rim, end, i % 3 ? yarn : yarnD); }
 }
-function steel2() { return mat('#a4a9ae'); }
 // boxes stacked for decoration
 for (const [x, z, y] of [[2.5, -10.4, .3], [3.3, -10.4, .3], [2.9, -10.4, .9]]) { const b = box(.7, .6, .6, M.box[x > 3 ? 1 : 2], x, y, z); if (y > .5) b.rotation.y = .25; }   // the top one sits a bit crooked
 solid(2.1, -10.8, 3.7, -10.0);
@@ -1669,7 +1649,7 @@ solid(5.4, -15.9, 7.6, -14.6);
   for (const [dx, dz, y] of [[-.25, -.3, .33], [.25, -.3, .33], [-.25, .3, .33], [.25, .3, .33], [0, 0, .75]]) box(.45, .42, .55, M.box[(Math.round(dx * 4) + 3) % 3], 3.3 + dx, y, -8.6 + dz);
   box(1.02, .9, 1.2, new THREE.MeshLambertMaterial({ color: 0xd8e4ec, transparent: true, opacity: .22, depthWrite: false }), 3.3, .58, -8.6).renderOrder = 4;   // shrink wrap
   // hand truck leaning by the exit
-  { const h = new THREE.Group(); h.position.set(6.4, 0, -10.82); h.rotation.x = -.18; scene.add(h);
+  { const h = new THREE.Group(); h.position.set(6.4, 0, -10.82); h.rotation.x = -.18; scene.add(h); h.userData.static = true;
     for (const s of [-1, 1]) box(.03, 1.25, .03, red, s * .18, .62, 0, h); for (const y of [.35, .8, 1.2]) box(.36, .025, .025, red, 0, y, 0, h);
     box(.4, .02, .25, steel, 0, .02, .13, h); for (const s of [-1, 1]) { const w = cyl(.1, .1, .05, dark, s * .22, .1, -.05, h, 14); w.rotation.z = Math.PI / 2; } }
   solid(6.15, -11.0, 6.65, -10.6);
@@ -1707,7 +1687,7 @@ solid(5.4, -15.9, 7.6, -14.6);
   box(.06, .1, .03, dark, 5.3, 1.3, -11.21); cyl(.015, .015, .01, mat('#e0e0e0'), 5.3, 1.31, -11.235, null, 10).rotation.x = Math.PI / 2;
   // wheelie bins: a recycling cart (lid propped open, stuff poking out) and a trash cart
   const bin = (x, z, col, lidCol, ry, opts) => {
-    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; g.userData.static = true; scene.add(g);
     const m = mat(col), lm = mat(lidCol), ax = mat('#9aa0a6');
     const body = cyl(.43, .37, .9, m, 0, .53, .02, g, 4); body.rotation.y = Math.PI / 4; body.scale.set(1, 1, 1.16);   // tapered tub (square frustum)
     for (const dx of [-.16, 0, .16]) box(.05, .7, .03, m, dx, .52, .335, g);                                         // moulded ribs on the front
@@ -1899,7 +1879,7 @@ stopRing.rotation.x = -Math.PI / 2; stopRing.position.set(-13.2, .03, 22.20); st
   box(.12, .35, .25, mat('#9aa0a8'), 8.52, 1.5, 4.9); cyl(.09, .09, .06, new THREE.MeshLambertMaterial({ color: 0xe8f0f5, transparent: true, opacity: .7, depthWrite: false }), 8.6, 1.52, 4.9, null, 14).rotation.z = Math.PI / 2;
   cyl(.03, .03, 1.4, metal, 8.5, 2.4, 4.9, null, 8);
   box(.18, .25, .18, mat('#d4b25a'), 8.55, .55, 4.3); cyl(.025, .025, .45, mat('#d4b25a'), 8.55, .2, 4.3, null, 8); cyl(.025, .025, .3, mat('#d4b25a'), 8.48, .7, 4.3, null, 8).rotation.z = Math.PI / 2;   // gas meter
-  { const g = new THREE.Group(); g.position.set(8.75, 0, 2.6); g.rotation.z = .18; scene.add(g);
+  { const g = new THREE.Group(); g.position.set(8.75, 0, 2.6); g.rotation.z = .18; scene.add(g); g.userData.static = true;
     for (const s of [-1, 1]) box(.05, 3.0, .05, mat('#b8bcc0'), 0, 1.5, s * .22, g); for (let y = .3; y < 3; y += .3) box(.04, .04, .44, mat('#b8bcc0'), 0, y, 0, g); }
   const tyreM = mat('#1b1b1d');
   for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(.3, .12, 8, 18), tyreM); t.rotation.x = Math.PI / 2; t.position.set(9.4, .12 + i * .24, 4.8); t.rotation.z = i * .3; scene.add(t); }
@@ -3025,7 +3005,7 @@ const POS = { d: .46, w: .45, h: .3 };
 {
   const v = PCVIEW.reg, fwd = new THREE.Vector3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)), right = new THREE.Vector3(Math.cos(v.yaw), 0, -Math.sin(v.yaw));
   POS.c = v.pos.clone().addScaledVector(fwd, POS.d).addScaledVector(right, .175); POS.c.y = v.pos.y - .05 - POS.d * Math.sin(-v.pitch);
-  const g = new THREE.Group(); g.position.copy(POS.c); g.rotation.y = v.yaw; scene.add(g);
+  const g = new THREE.Group(); g.position.copy(POS.c); g.rotation.y = v.yaw; scene.add(g); g.userData.static = true;
   const shell = mat('#3a3d42'), dark = mat('#26282c');
   box(POS.w + .05, POS.h + .06, .045, shell, 0, 0, -.026, g);                                  // bezel
   box(POS.w - .05, POS.h - .04, .05, dark, 0, -.005, -.07, g);                               // back cover
@@ -3100,7 +3080,6 @@ function holdBox(ci, units) {
   G.box = ci; G.boxUnits = units;
   boxHand.material = [M.box[ci % 3], STOCK_LAB[ci]]; boxHand.visible = true;
 }
-function dropBox() { G.box = null; G.boxUnits = 0; boxHand.visible = false; }
 CATS.forEach((cat, ci) => INTER.push({
   at: () => STOCK_BOX[ci].position, r: .45,
   label() {
@@ -3783,6 +3762,8 @@ function updateCamera() {
 // one big mesh per material, so the store costs a few dozen draw calls instead of ~500 (Hellhall does the
 // same for its city). Anything that moves, hides, swaps or is see-through stays a separate object.
 function mergeStatic() {
+  // groups marked static (fixed props built from parts) are unpacked into the scene first, so they merge too
+  for (const grp of scene.children.filter(o => o.userData.static)) { grp.updateMatrixWorld(true); const parts = []; grp.traverse(o => { if (o.isMesh) parts.push(o); }); for (const p of parts) scene.attach(p); scene.remove(grp); }
   const keep = new Set([...STOCK_BOX, doorL, doorR, stopRing]);
   const groups = new Map();
   for (const m of [...scene.children]) {
