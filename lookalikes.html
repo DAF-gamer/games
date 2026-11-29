@@ -176,7 +176,7 @@
     <p>Something is wrong in town tonight. Some of your customers aren't who they say they are. They look human, but their IDs never quite add up.</p>
     <p><b>Check every customer's ID before you ring them up. Refuse the sale if:</b></p>
     <ul id="rulesStart"></ul>
-    <p>You work locked in the <b>clerk's room</b>. Customers pay at the <b>bulletproof window</b>: IDs, cash and change go through the tray under the glass. The glass stops bullets too, so to use the pistol you have to go out through the door at the back of your room.</p>
+    <p>You work <b>behind the counter</b>. Customers pay at the register, and you can use the pistol right from where you stand.</p>
     <p>Run IDs through the <b>register computer</b>, or pick up the <b>aura tablet</b> on the counter and point it at a customer: real people glow a calm blue-green, lookalikes flicker red. Its battery only holds <b>3 scans</b> and gets one back every hour, so save it for the customers you're unsure about. There's also a <b>pistol</b> under the counter. A lookalike you shoot falls apart: bag the pieces (trash bags are behind the counter), dump the bag out back, and mop up the blood before customers see it. Shoot a real person and it's over.</p>
     <p>Shelves run out as customers buy things. When nobody is at the register, use the <b>register computer</b> to buy boxes from the wholesaler with the store's money. The truck drops them in the <b>stockroom</b> out back half an hour later. Carry a box to its shelf to restock it. Customers who can't find what they want leave unhappy.</p>
     <p>Some customers want <b>lottery tickets</b>: tear the one they ask for (by number) from the dispenser on the register screen, or print a quick pick. Lottery is <b>18+ only</b>, so check their birth date.</p>
@@ -1141,7 +1141,7 @@ box(.25, .5, .6, mat(CATS[1].col), 3.4, 1.25, 4.6);
 solid(7.4, 1.4, 8, 5.6);
 box(.6, 2.2, 4.2, M.dark, 7.7, 1.1, 3.5);
 plane(2.6, .45, mat('#ffffff', { map: signTex('VALE LOTTERY · PHONE CARDS', '#ffd860', '#13204a', 1024, 160, '800 64px system-ui') }), 7.98, 2.4, 3.5, -Math.PI / 2);
-// ---------- lottery & phone cards display on the back wall of the clerk's room (face at x 7.4, facing the counter).
+// ---------- lottery & phone cards display behind the counter (face at x 7.4, facing the counter).
 // Made-up games and brands. Tickets and cards each come from one shared picture (an atlas), so after the
 // scenery merge the whole display is only a few draw calls.
 function atlasPlane(w, h, m, x, y, z, ry, col, row, cols, rows) {
@@ -1253,54 +1253,6 @@ plane(.9, .32, mat('#ffffff', { map: ctexText(400, 140, (g, W, Hh) => {
   g.fillStyle = '#1b3a6b'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#fff'; g.textAlign = 'center';
   g.font = '900 34px system-ui'; g.fillText('PHONE REFILLS', W / 2, 52); g.font = '600 20px system-ui'; g.fillText('ALL CARRIERS · ASK THE CLERK', W / 2, 96);
 }) }), LX - .005, .62, 2.05, FACE);
-// ---------- the clerk's room: x 3.58..8, z 1.15..6.1. Solid walls all round, one bulletproof window
-// over the counter at the register (IDs, cash and change go through a tray under it), steel door at the back.
-const BOOTH_GLASS = new THREE.MeshLambertMaterial({ color: 0xa8d4e6, transparent: true, opacity: .2, depthWrite: false });
-const ROOM_WALL = mat('#bdb6a4');
-const boothGlass = [];
-function bglass(w, h, d, x, y, z) { const g = box(w, h, d, BOOTH_GLASS, x, y, z); g.renderOrder = 5; g.userData.glass = true; boothGlass.push(g); return g; }
-const BX = 3.58, BZ0 = 1.15, BTOP = 3.2, WZ0 = 1.8, WZ1 = 4.2, WY0 = 1.11, WY1 = 2.3;   // window z WZ0..WZ1, y WY0..WY1
-const rwall = (x0, x1, y0, y1, z0, z1) => box(Math.max(.1, x1 - x0), y1 - y0, Math.max(.1, z1 - z0), ROOM_WALL, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-// wall over the counter, with the window in it
-rwall(BX, BX, 1.01, BTOP, BZ0, WZ0);
-rwall(BX, BX, 1.01, BTOP, WZ1, 5.25);
-rwall(BX, BX, WY1, BTOP, WZ0, WZ1);                                   // above the window
-rwall(BX, BX, 1.01, WY0, WZ0, 2.79); rwall(BX, BX, 1.01, WY0, 3.21, WZ1); // sill either side of the tray
-bglass(.03, WY1 - WY0, WZ1 - WZ0, BX, (WY0 + WY1) / 2, (WZ0 + WZ1) / 2);
-for (const z of [WZ0, WZ1]) box(.12, WY1 - WY0, .05, M.metal, BX, (WY0 + WY1) / 2, z);
-for (const y of [WY0, WY1]) box(.12, .05, WZ1 - WZ0, M.metal, BX, y, (WZ0 + WZ1) / 2);
-// from the end of the counter to the front wall, floor to ceiling
-rwall(BX, BX, 0, BTOP, 5.25, 6.05); solid(3.53, 5.2, 3.63, 6.05);
-// back wall, with a doorway at x 5.6..6.6
-rwall(BX, 5.6, 0, BTOP, BZ0, BZ0); solid(3.53, 1.1, 5.6, 1.2);
-rwall(6.6, 8, 0, BTOP, BZ0, BZ0); solid(6.6, 1.1, 8.2, 1.2);
-rwall(5.6, 6.6, 2.3, BTOP, BZ0, BZ0);                                 // over the door
-const boothDoor = box(1.0, 2.3, .05, mat('#5a6068'), 6.1, 1.15, BZ0 + .09);
-const boothDoorTop = box(.12, .04, .07, M.metal, 6.48, 1.05, BZ0 + .12);   // handle
-// sign on the store side, above the window
-plane(1.8, .22, mat('#ffffff', { map: signTex('PAY HERE · BULLETPROOF GLASS', '#13204a', '#ffd860', 1024, 128, '800 54px system-ui') }), BX - .07, 2.6, 3.0, -Math.PI / 2);
-// deal tray through the glass at the register, and a round talk-through speaker
-box(.55, .02, .42, M.metal, BX, 1.02, 3.0);
-box(.03, .05, .42, M.metal, BX - .27, 1.04, 3.0); box(.03, .05, .42, M.metal, BX + .27, 1.04, 3.0);
-cyl(.07, .07, .012, M.dark, BX, 1.5, 2.3, undefined, 16).rotation.z = Math.PI / 2;
-// bullet marks on the glass
-const CRACK_TEX = ctex(128, 128, (g, W, H) => {
-  g.clearRect(0, 0, W, H); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2;
-  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + Math.random() * .4; let x = 64, y = 64; g.beginPath(); g.moveTo(x, y);
-    for (let k = 0; k < 4; k++) { x += Math.cos(a + (Math.random() - .5) * .6) * 14; y += Math.sin(a + (Math.random() - .5) * .6) * 14; g.lineTo(x, y); } g.stroke(); }
-  g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.arc(64, 64, 6, 0, 7); g.fill();
-  g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1.5; g.beginPath(); g.arc(64, 64, 22, 0, 7); g.stroke();
-});
-const CRACK_M = new THREE.MeshBasicMaterial({ map: CRACK_TEX, transparent: true, depthWrite: false });
-const cracks = [];
-function crackGlass(hit) {
-  const n = Math.abs(hit.object.geometry.parameters.width) < .05 ? 'x' : 'z';   // thin along x or along z
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(.16, .16), CRACK_M);
-  m.position.copy(hit.point); m.renderOrder = 7;
-  if (n === 'x') { m.rotation.y = Math.PI / 2; m.position.x += P.x > hit.point.x ? .02 : -.02; } else m.position.z += P.z > hit.point.z ? .02 : -.02;
-  m.rotation.z = Math.random() * 6; scene.add(m); cracks.push(m);
-  if (cracks.length > 40) { const o = cracks.shift(); scene.remove(o); o.geometry.dispose(); }
-}
 
 // ---------- coffee station on the front-left wall: decent equipment, badly kept. Faces +x (into the store).
 // Stains and spills are cut-out textures (alphaTest, not see-through), so they merge with the scenery.
@@ -3031,13 +2983,7 @@ function fire() {
   if (!G.gun || gunCD > 0 || gunReach < .9 || BUSY || anyPanel() || G.dark) return;
   gunCD = .45; recoil = 1; muzzle.intensity = 3; snd('shot');
   scene.updateMatrixWorld(); ray.setFromCamera({ x: 0, y: 0 }, camera);
-  const hit = ray.intersectObjects(scene.children, true).find(h => h.object.isMesh && (h.object.userData.glass || !h.object.material.transparent) && !onCamera(h.object) && shown(h.object) && !h.object.userData.part);
-  if (hit && hit.object.userData.glass) {
-    crackGlass(hit);
-    if (AC) { const t = AC.currentTime; noise(t, .12, .3, 6000); tone(2600, t, .18, 'triangle', .07, 1700); }
-    if (!G.glassWarned) { G.glassWarned = true; toast('Bulletproof glass! Go out through the door at the back of your room to shoot.', 'bad'); }
-    return;
-  }
+  const hit = ray.intersectObjects(scene.children, true).find(h => h.object.isMesh && !h.object.material.transparent && !onCamera(h.object) && shown(h.object) && !h.object.userData.part);
   const c = hit && ownerOf(hit.object);
   if (c) shoot(c);
 }
@@ -3583,10 +3529,6 @@ function update(dt) {
   const near = [P, ...customers].some(p => Math.abs(p.x + 5) < 1.6 && Math.abs(p.z - 6.1) < 1.8);
   doorL.position.x += ((near ? -6.1 : -5.4) - doorL.position.x) * Math.min(1, dt * 6);
   doorR.position.x += ((near ? -3.9 : -4.6) - doorR.position.x) * Math.min(1, dt * 6);
-  // the clerk's room door slides open behind the wall when you're close
-  const nearB = Math.abs(P.x - 6.1) < 1.3 && Math.abs(P.z - BZ0) < 1.6;
-  boothDoor.position.x += ((nearB ? 7.05 : 6.1) - boothDoor.position.x) * Math.min(1, dt * 6);
-  boothDoorTop.position.x = boothDoor.position.x + .38;
   updateVehicles(dt);
   // sky gets lighter at dawn
   const dawn = clamp((G.time - 29 * 60) / 75, 0, 1);
@@ -3619,11 +3561,11 @@ function updateCamera() {
 // one big mesh per material, so the store costs a few dozen draw calls instead of ~500 (Hellhall does the
 // same for its city). Anything that moves, hides, swaps or is see-through stays a separate object.
 function mergeStatic() {
-  const keep = new Set([...STOCK_BOX, doorL, doorR, boothDoor, boothDoorTop, stopRing]);
+  const keep = new Set([...STOCK_BOX, doorL, doorR, stopRing]);
   const groups = new Map();
   for (const m of [...scene.children]) {
     if (!m.isMesh || m.isInstancedMesh || keep.has(m) || !m.visible) continue;
-    if (Array.isArray(m.material) || m.material.transparent || m.renderOrder !== 0 || m.userData.glass) continue;
+    if (Array.isArray(m.material) || m.material.transparent || m.renderOrder !== 0) continue;
     const g = m.geometry; if (!g || !g.attributes || !g.attributes.position || !g.attributes.normal) continue;
     const key = m.material.uuid + (g.attributes.uv ? '|uv' : '');
     if (!groups.has(key)) groups.set(key, { mat: m.material, uv: !!g.attributes.uv, list: [] });
