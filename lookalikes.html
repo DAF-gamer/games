@@ -385,6 +385,34 @@ const M = {
   shelf: mat('#c9ccd1'), shelfDark: mat('#4c5247'), cardboard: mat('#b68a55'), yellow: mat('#f2c230'),
   black: mat('#151515'), red: mat('#c8281e'), lamp: glow('#eef4d6'), counterFront: mat('#3d4b39'),
 };
+// shipping boxes: kraft cardboard with darker corrugated edges, packing tape and print; three looks so a stack
+// isn't all the same box (flaps and flattened sheets keep the plain M.cardboard)
+function boxTex(kind) {
+  return ctex(256, 256, (g, w, h) => {
+    g.fillStyle = '#b68a55'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '120,85,45' : '205,165,110'},${.05 + Math.random() * .08})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 18, 1); }   // fibres
+    const e = g.createLinearGradient(0, 0, 10, 0); e.addColorStop(0, 'rgba(90,60,30,.55)'); e.addColorStop(1, 'rgba(90,60,30,0)');
+    for (let k = 0; k < 4; k++) { g.save(); g.translate(w / 2, h / 2); g.rotate(k * Math.PI / 2); g.translate(-w / 2, -h / 2); g.fillStyle = e; g.fillRect(0, 0, 10, h); g.restore(); }   // edges
+    g.fillStyle = 'rgba(215,190,140,.75)'; g.fillRect(w / 2 - 24, 0, 48, h);                                                         // packing tape
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(w / 2 - 20, 0, 8, h);
+    g.strokeStyle = 'rgba(150,120,80,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(w / 2 - 24, 0); g.lineTo(w / 2 - 24, h); g.moveTo(w / 2 + 24, 0); g.lineTo(w / 2 + 24, h); g.stroke();
+    g.fillStyle = 'rgba(60,40,20,.75)'; g.strokeStyle = 'rgba(60,40,20,.75)'; g.lineWidth = 4;
+    if (kind === 0) {                                                                                                                  // label + this side up
+      g.fillStyle = '#f7f5ef'; g.fillRect(150, 150, 92, 70); g.fillStyle = '#222'; for (let x = 156; x < 236; x += 3) if (Math.random() < .6) g.fillRect(x, 192, 2, 22);
+      g.font = '700 9px system-ui'; g.fillText('SHIP TO: STORE 114', 156, 164); g.fillText('NORTH VALE WHOLESALE', 156, 178);
+      g.fillStyle = 'rgba(60,40,20,.75)'; for (const x of [22, 52]) { g.beginPath(); g.moveTo(x, 70); g.lineTo(x, 30); g.stroke(); g.beginPath(); g.moveTo(x - 9, 40); g.lineTo(x, 26); g.lineTo(x + 9, 40); g.fill(); }
+      g.font = '800 11px system-ui'; g.fillText('THIS SIDE UP', 14, 88);
+    } else if (kind === 1) {                                                                                                           // fragile + recycle stamp
+      g.save(); g.translate(60, 60); g.rotate(-.12); g.fillStyle = '#d9480f'; g.fillRect(-46, -16, 92, 32); g.fillStyle = '#fff'; g.font = '900 16px system-ui'; g.textAlign = 'center'; g.fillText('FRAGILE', 0, 6); g.restore();
+      g.beginPath(); g.arc(200, 200, 26, 0, 7); g.stroke(); g.font = '700 9px system-ui'; g.textAlign = 'center'; g.fillText('CORRUGATED', 200, 198); g.fillText('RECYCLABLE', 200, 210);
+    } else {                                                                                                                           // marker scrawl
+      g.strokeStyle = 'rgba(20,20,20,.8)'; g.fillStyle = 'rgba(20,20,20,.8)'; g.font = 'italic 700 26px "Marker Felt","Comic Sans MS",cursive'; g.save(); g.translate(30, 200); g.rotate(-.08); g.fillText('BACK', 0, 0); g.fillText('STOCK', 10, 28); g.restore();
+      g.font = 'italic 700 18px "Marker Felt","Comic Sans MS",cursive'; g.fillText('#3', 200, 50);
+    }
+    grime(g, w, h, 4, .12);
+  });
+}
+M.box = [0, 1, 2].map(k => mat('#ffffff', { map: boxTex(k) }));
 
 // ---------- floors & ceilings
 floor(-8, -6, 8, 6, M.floor);
@@ -856,7 +884,7 @@ function endcap(sx, z, dz, ci) {
   }) });
   const cz = z + dz * .32;
   // the six cases are one instanced mesh: 2-3 draw calls for the whole stack
-  const im = new THREE.InstancedMesh(regroup(new THREE.BoxGeometry(.42, .3, .42), dz > 0 ? 4 : 5), [M.cardboard, caseM], 6);
+  const im = new THREE.InstancedMesh(regroup(new THREE.BoxGeometry(.42, .3, .42), dz > 0 ? 4 : 5), [M.box[0], caseM], 6);
   let k = 0;
   for (let r = 0; r < 3; r++) for (const dx of [-.22, .22]) {
     placer.position.set(sx + dx + rnd(-.02, .02), .15 + r * .3, cz); placer.rotation.set(0, rnd(-.05, .05), 0); placer.updateMatrix(); im.setMatrixAt(k++, placer.matrix);
@@ -1376,13 +1404,20 @@ function crackGlass(hit) {
 solid(7.0, -10.7, 8, -6.6);
 for (const z of [-10.6, -6.7]) for (const x of [7.05, 7.9]) box(.05, 2.1, .05, M.metal, x, 1.05, z);
 for (const y of [.15, 1.05, 1.95]) box(.9, .04, 4, M.metal, 7.45, y, -8.65);
+const BOX_UNITS = 6;                                                // units in one wholesale box
 // one box per product on the stockroom shelves; it only shows while there's stock of that product back here
 const STOCK = CATS.map(() => 0), STOCK_BOX = [], STOCK_LAB = [];   // STOCK = units in the stockroom
 CATS.forEach((cat, i) => {
   const lv = i < 4 ? 0 : 1, z = -10.1 + (i % 4) * 1.0, y = (lv ? 1.07 : .17) + .25;
-  const lab = mat('#ffffff', { map: signTex(cat.name.toUpperCase(), cat.col, '#fff', 256, 128, '800 54px system-ui') });
+  const lab = mat('#ffffff', { map: ctexText(256, 160, (g, w, h) => {   // the box end: kraft cardboard with the product printed on it
+    g.fillStyle = '#b68a55'; g.fillRect(0, 0, w, h); for (let k = 0; k < 120; k++) { g.fillStyle = `rgba(120,85,45,${.05 + Math.random() * .07})`; g.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 14, 1); }
+    g.fillStyle = cat.col; g.beginPath(); g.roundRect ? g.roundRect(18, 26, w - 36, 78, 12) : g.rect(18, 26, w - 36, 78); g.fill();
+    g.fillStyle = '#fff'; g.font = '900 40px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(cat.name.toUpperCase(), w / 2, 66, w - 50);
+    g.fillStyle = 'rgba(50,35,20,.8)'; g.font = '700 15px system-ui'; g.fillText(`${BOX_UNITS} UNITS · KEEP DRY`, w / 2, 128);
+    grime(g, w, h, 3, .12);
+  }) });
   STOCK_LAB[i] = lab;
-  STOCK_BOX[i] = box(.7, .5, .8, [M.cardboard, lab], 7.45, y, z); regroup(STOCK_BOX[i].geometry, 1);
+  STOCK_BOX[i] = box(.7, .5, .8, [M.box[i % 3], lab], 7.45, y, z); regroup(STOCK_BOX[i].geometry, 1);
   STOCK_BOX[i].visible = false;
 });
 // box of trash bags next to the mop bucket: open carton, printed label, a roll inside with one bag pulled out
@@ -1477,7 +1512,7 @@ const mopRest = new THREE.Group(); scene.add(mopRest);
 }
 function steel2() { return mat('#a4a9ae'); }
 // boxes stacked for decoration
-for (const [x, z, y] of [[2.5, -10.4, .3], [3.3, -10.4, .3], [2.9, -10.4, .9]]) box(.7, .6, .6, M.cardboard, x, y, z);
+for (const [x, z, y] of [[2.5, -10.4, .3], [3.3, -10.4, .3], [2.9, -10.4, .9]]) { const b = box(.7, .6, .6, M.box[x > 3 ? 1 : 2], x, y, z); if (y > .5) b.rotation.y = .25; }   // the top one sits a bit crooked
 solid(2.1, -10.8, 3.7, -10.0);
 const dumpLid = new THREE.Group(); dumpLid.position.set(6.5, 1.34, -15.95); scene.add(dumpLid);   // hinged at the back
 // dumpster: worn green steel bin on skids and casters, ribbed two-piece lid (hinged at the back)
@@ -1540,14 +1575,14 @@ solid(5.4, -15.9, 7.6, -14.6);
   solid(2.0, -9.9, 2.65, -6.3);
   for (const z of [-9.85, -6.35]) for (const x of [2.05, 2.6]) box(.05, 2.1, .05, steel, x, 1.05, z);
   for (const y of [.15, .85, 1.55, 2.05]) box(.6, .04, 3.55, steel, 2.33, y, -8.1);
-  const sup = [[mat('#e8e2d0'), .45, .3], [mat('#d9e8f5'), .4, .25], [mat('#f5d9d9'), .35, .3], [card, .5, .35]];
+  const sup = [[mat('#e8e2d0'), .45, .3], [mat('#d9e8f5'), .4, .25], [mat('#f5d9d9'), .35, .3], [M.box[2], .5, .35]];
   [.17, .87, 1.57].forEach((y, r) => { let z = -9.75; let i = r; while (z < -6.6) { const [m, d, h] = sup[i++ % sup.length]; box(.5, h, d - .04, m, 2.33, y + h / 2 + .02, z + d / 2); z += d; } });
   for (let i = 0; i < 6; i++) cyl(.045, .05, .26, [blue, yel, red][i % 3], 2.25 + (i % 2) * .14, 2.07 + .13, -9.5 + i * .3, null, 8);   // cleaning bottles on top
   // pallet of shrink-wrapped cases
   solid(2.8, -9.2, 3.8, -8.0);
   for (const z of [-9.1, -8.6, -8.1]) box(1.0, .1, .1, mat('#9c7a4e'), 3.3, .05, z);
   box(1.0, .03, 1.2, mat('#a8865a'), 3.3, .115, -8.6);
-  for (const [dx, dz, y] of [[-.25, -.3, .33], [.25, -.3, .33], [-.25, .3, .33], [.25, .3, .33], [0, 0, .75]]) box(.45, .42, .55, card, 3.3 + dx, y, -8.6 + dz);
+  for (const [dx, dz, y] of [[-.25, -.3, .33], [.25, -.3, .33], [-.25, .3, .33], [.25, .3, .33], [0, 0, .75]]) box(.45, .42, .55, M.box[(Math.round(dx * 4) + 3) % 3], 3.3 + dx, y, -8.6 + dz);
   box(1.02, .9, 1.2, new THREE.MeshLambertMaterial({ color: 0xd8e4ec, transparent: true, opacity: .22, depthWrite: false }), 3.3, .58, -8.6).renderOrder = 4;   // shrink wrap
   // hand truck leaning by the exit
   { const h = new THREE.Group(); h.position.set(6.4, 0, -10.82); h.rotation.x = -.18; scene.add(h);
@@ -2774,7 +2809,6 @@ INTER.push({
 });
 
 // ---------- stock ordering (done on the register computer when nobody is waiting)
-const BOX_UNITS = 6;
 const boxCost = ci => Math.round(CATS[ci].price * BOX_UNITS * .5);       // wholesale: half the shelf price
 // ===================================================================== computers with real 3D screens
 // The register and ordering programs are HTML windows laid onto the 3D monitors with CSS 3D transforms
@@ -2886,10 +2920,10 @@ function updateDeliveries() {
 function refreshStockroom() { STOCK_BOX.forEach((b, ci) => b.visible = STOCK[ci] > 0); }
 
 // ---------- carrying a box and restocking a shelf
-const boxHand = new THREE.Mesh(regroup(new THREE.BoxGeometry(.42, .3, .34), 4), [M.cardboard, M.cardboard]); boxHand.position.set(0, -.34, -.55); boxHand.visible = false; camera.add(boxHand);
+const boxHand = new THREE.Mesh(regroup(new THREE.BoxGeometry(.42, .3, .34), 4), [M.box[0], M.box[0]]); boxHand.position.set(0, -.34, -.55); boxHand.visible = false; camera.add(boxHand);
 function holdBox(ci, units) {
   G.box = ci; G.boxUnits = units;
-  boxHand.material = [M.cardboard, STOCK_LAB[ci]]; boxHand.visible = true;
+  boxHand.material = [M.box[ci % 3], STOCK_LAB[ci]]; boxHand.visible = true;
 }
 function dropBox() { G.box = null; G.boxUnits = 0; boxHand.visible = false; }
 CATS.forEach((cat, ci) => INTER.push({
