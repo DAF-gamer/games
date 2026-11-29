@@ -54,6 +54,7 @@
   #ord, #reg { position:absolute; left:0; top:0; width:600px; pointer-events:auto; color:#000; backface-visibility:hidden; }
   #ord, #reg { height:400px; }
   body.atpc #hud { display:none; }
+  #clickHint { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); padding:6px 14px; background:rgba(0,0,0,.6); color:#fff; border-radius:8px; font:600 14px system-ui,sans-serif; pointer-events:none; z-index:15; }
   .pc .win { height:100%; display:flex; flex-direction:column; }
   #ordBody, #regBody { flex:1; overflow:auto; }
   .pc .idg { display:grid; grid-template-columns:292px 1fr; }
@@ -199,6 +200,7 @@
   </div>
 </div>
 
+<div id="clickHint" class="hide">Click to look around</div>
 <div id="pause" class="screen hide"><div class="card" style="text-align:center"><h1 style="font-size:34px">PAUSED</h1><p class="sub">Click to get back to work.</p><button id="resume" class="big">RESUME</button></div></div>
 <div id="end" class="screen hide"><div class="card"><h1 id="endT">HOME AT LAST</h1><div class="sub" id="endS"></div><div class="stats" id="endStats"></div><button class="big" onclick="location.reload()">TRY ANOTHER NIGHT</button><p class="cred">Sound effects from OpenGameArt.org, CC0 unless noted: gunshot by Tabasco / Vincent Sevedge (CC-BY 3.0), reload and click by SpringySpringo, zombie sounds by artisticdude and ianzazz (the same ones as in Hellhall), door bell by frosty ham, register by Spring Spring, coins by Vinrax, beeps and paper by rubberduck, keyboard by unicaegames, squishes by qubodup, fridge hum by Kresiek The Furry, electric buzz by themightyglider, light switch by FunnyDude, siren by aquinn, engine by GGBotNet.</p></div></div>
 <div id="fade"></div>
@@ -2958,7 +2960,7 @@ function closeOrd(relock) {
   ORD.open = false; $('ord').classList.add('hide');
   camera.fov = 70; camera.updateProjectionMatrix();
   if (relock) lockPointer();
-  if (!locked && G.started && !G.ended && !P.inBus) $('pause').classList.remove('hide');
+  keepPlaying();
 }
 $('ordX').onclick = () => closeOrd(true);
 function renderOrd() {
@@ -3238,7 +3240,7 @@ function closeReg(relock) {
   REG.open = false; REG.c = null; $('reg').classList.add('hide');
   camera.fov = 70; camera.updateProjectionMatrix();
   if (relock) lockPointer();
-  if (!locked && G.started && !G.ended && !P.inBus) $('pause').classList.remove('hide');
+  keepPlaying();
 }
 function choosePay(total) {
   const bills = [500, 1000, 2000].filter(b => b >= total);
@@ -3468,10 +3470,25 @@ function endGame(how) {
 }
 
 // ===================================================================== input
+// When a screen closes by itself (a customer gives up, the game moves on) the browser often won't give the
+// mouse back without a fresh click. That isn't a real pause: keep the game running and ask for a click.
+// Esc, switching windows or hiding the tab still pause.
+let FREE_RUN = false;
+function keepPlaying() {
+  if (locked || !G.started || G.ended || P.inBus) return;
+  FREE_RUN = true; $('pause').classList.add('hide');
+}
+function realPause() {
+  FREE_RUN = false;
+  if (G.started && !G.ended && !anyPanel() && !P.inBus && !locked) $('pause').classList.remove('hide');
+}
+addEventListener('blur', realPause);
+document.addEventListener('visibilitychange', () => { if (document.hidden) realPause(); });
 function lockPointer() { if (G.ended) return; try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === cv;
-  const showPause = !locked && G.started && !G.ended && !anyPanel() && !P.inBus;
+  if (locked) FREE_RUN = false;
+  const showPause = !locked && G.started && !G.ended && !anyPanel() && !P.inBus && !FREE_RUN;
   $('pause').classList.toggle('hide', !showPause);
 });
 document.addEventListener('mousemove', e => {
@@ -3759,7 +3776,8 @@ function loop(now) {
   requestAnimationFrame(loop);
   const pT = performance.now(); autoQ(now);
   const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (G.started && !G.ended && (locked || anyPanel() || FORCE || P.inBus || G.dark)) update(dt);
+  if (G.started && !G.ended && (locked || FREE_RUN || anyPanel() || FORCE || P.inBus || G.dark)) update(dt);
+  $('clickHint').classList.toggle('hide', !(FREE_RUN && !locked && !anyPanel()));
   updateCamera();
   renderer.render(scene, camera);
   css3Render();
