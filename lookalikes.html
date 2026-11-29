@@ -62,6 +62,12 @@
   #vid .vbar { display:flex; align-items:center; gap:6px; padding:5px 6px; } #vidT { flex:1; font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #vid .vscr { flex:1; position:relative; background:#000; margin:0 6px 6px; border:2px solid; border-color:#808080 #fff #fff #808080; }
   #vidF, #vidV { position:absolute; inset:0; width:100%; height:100%; border:0; background:#000; }
+  /* full screen video: the screen is tilted into the 3D scene with CSS transforms, and a video's own full-screen
+     button would only fill that tilted monitor. Instead the transforms are switched off and the player covers the window. */
+  #vidExit { display:none; position:absolute; top:10px; right:10px; z-index:2; opacity:.85; }
+  body.vidfull #css3, body.vidfull #css3 > div, body.vidfull #ord { transform:none !important; perspective:none !important; transform-style:flat !important; }
+  body.vidfull #vid .vscr { position:fixed; inset:0; z-index:60; margin:0; border:0; }
+  body.vidfull #vidExit { display:block; }
   .pc .idg { display:grid; grid-template-columns:292px 1fr; }
   .pc .idg .rules { font-size:10px; margin-top:12px; } .pc .idg .rules ol { padding-left:16px; }
   .pc .win { background:#d4d0c8; border:1px solid; border-color:#fff #404040 #404040 #fff; box-shadow:inset -1px -1px #808080, inset 1px 1px #dfdfdf; padding:2px; font:11px Tahoma,Verdana,"Segoe UI",sans-serif; color:#000; }
@@ -165,8 +171,8 @@
     <div class="menu"><span>File</span><span>Edit</span><span>View</span><span>Orders</span><span>Help</span><button id="vidBtn" class="vb">&#9654; Videos</button></div>
     <div id="ordBody"></div>
     <div id="vid" class="hide">
-      <div class="vbar"><span id="vidT"></span><button id="vidNext">Random video</button><button id="vidBack">Back to orders</button></div>
-      <div class="vscr"><video id="vidV" class="hide" controls playsinline></video><iframe id="vidF" class="hide" title="Video" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
+      <div class="vbar"><span id="vidT"></span><button id="vidFull">Full screen</button><button id="vidNext">Random video</button><button id="vidBack">Back to orders</button></div>
+      <div class="vscr"><video id="vidV" class="hide" controls controlslist="nofullscreen" disablepictureinpicture playsinline></video><iframe id="vidF" class="hide" title="Video" allow="autoplay; encrypted-media"></iframe><button id="vidExit">Exit full screen (Esc)</button></div>
     </div>
   </div>
 </div>
@@ -3095,11 +3101,20 @@ function stopVid() {                                              // stop and hi
   const f = $('vidF'), v = $('vidV');
   f.removeAttribute('src'); f.classList.add('hide'); v.pause(); v.removeAttribute('src'); v.load(); v.classList.add('hide');
 }
+function vidFull(on) {                                            // the player fills the whole window (and the real screen if allowed)
+  document.body.classList.toggle('vidfull', on);
+  if (on) { const r = document.documentElement.requestFullscreen; if (r && !document.fullscreenElement) r.call(document.documentElement).catch(() => {}); }
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (ORD.open) screenNow();                                       // put the monitor back in place right away
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('vidfull')) vidFull(false); });
 function showVid(on) {                                              // swap the order list for the player; leaving it stops the video
   $('vid').classList.toggle('hide', !on); $('ordBody').classList.toggle('hide', on);
-  if (on) { snd('key'); playVid(); } else stopVid();
+  if (on) { snd('key'); playVid(); } else { if (document.body.classList.contains('vidfull')) vidFull(false); stopVid(); }
 }
 $('vidBtn').onclick = () => showVid(true);
+$('vidFull').onclick = () => vidFull(true);
+$('vidExit').onclick = () => vidFull(false);
 $('vidNext').onclick = () => { snd('key'); playVid(); };
 $('vidBack').onclick = () => showVid(false);
 function renderOrd() {
