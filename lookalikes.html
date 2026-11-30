@@ -61,6 +61,20 @@
   .pc .menu .vb + .vb { margin-left:4px; }
   .pc .menu .vb.alert { animation: idblink 1s steps(2) infinite; font-weight:bold; }
   @keyframes idblink { 50% { background:#0a246a; color:#fff; } }
+  #web { flex:1; display:flex; flex-direction:column; min-height:0; }
+  #web .wbar { display:flex; align-items:center; gap:5px; padding:5px 6px; } #web .wlab { font-weight:bold; }
+  #webQ { flex:1; min-width:0; font:12px Tahoma,Verdana,sans-serif; padding:2px 4px; border:1px solid; border-color:#808080 #fff #fff #808080; box-shadow:inset 1px 1px #404040; background:#fff; color:#000; outline:none; }
+  #web .wpage { flex:1; overflow:auto; margin:0 6px; padding:8px 10px; background:#fff; color:#000; border:2px solid; border-color:#808080 #fff #fff #808080; font:12px/1.45 Verdana,Tahoma,sans-serif; }
+  #web .wpage h2 { font:bold 17px Georgia,'Times New Roman',serif; margin:0 0 6px; color:#000; border-bottom:1px solid #aaa; padding-bottom:3px; }
+  #web .wpage h4 { font:bold 13px Verdana,sans-serif; margin:12px 0 4px; color:#000; }
+  #web .wpage p { margin:0 0 7px; }
+  #web .wpage img { float:right; margin:0 0 6px 8px; border:1px solid #aaa; max-width:140px; }
+  #web .hit { margin:0 0 10px; } #web .hit a { color:#0000cc; text-decoration:underline; font-size:13px; cursor:pointer; } #web .hit a:visited { color:#551a8b; }
+  #web .hit .sn { color:#222; } #web .hit .sn b { color:#000; } #web .hit .url { color:#008000; font-size:11px; }
+  #web .logo { font:bold 26px Georgia,serif; letter-spacing:-1px; margin:18px 0 6px; text-align:center; }
+  #web .logo span:nth-child(1){color:#0a3bd1} #web .logo span:nth-child(2){color:#d12a0a} #web .logo span:nth-child(3){color:#e8a800} #web .logo span:nth-child(4){color:#0a8a2a}
+  #web .note { color:#555; font-size:11px; text-align:center; }
+  #web .wstat { display:flex; gap:2px; margin:4px 6px 6px; } #web .wstat span { flex:1; border:1px solid; border-color:#808080 #fff #fff #808080; padding:1px 5px; font-size:11px; } #web .wstat span:last-child { flex:0 0 150px; }
   #vid { flex:1; display:flex; flex-direction:column; min-height:0; }
   #vid .vbar { display:flex; align-items:center; gap:6px; padding:5px 6px; } #vidT { flex:1; font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #vid .vscr { flex:1; position:relative; background:#000; margin:0 6px 6px; border:2px solid; border-color:#808080 #fff #fff #808080; }
@@ -170,8 +184,13 @@
 <div id="ord" class="hide pc">
   <div class="win">
     <div class="ttl"><i class="ico"></i><span class="t">NV Wholesale Order Entry 2.3 - [Late Nite Mart #114]</span><button class="wb" tabindex="-1">_</button><button class="wb" tabindex="-1">□</button><button id="ordX" class="wb" title="Close (Esc)">×</button></div>
-    <div class="menu"><span>File</span><span>Edit</span><span>View</span><span>Orders</span><span>Help</span><button id="ordToReg" class="vb" title="Go to the ID check for the customer at the register">&#129706; ID check</button><button id="vidBtn" class="vb">&#9654; Videos</button></div>
+    <div class="menu"><span>File</span><span>Edit</span><span>View</span><span>Orders</span><span>Help</span><button id="ordToReg" class="vb" title="Go to the ID check for the customer at the register">&#129706; ID check</button><button id="webBtn" class="vb">&#128270; Search</button><button id="vidBtn" class="vb">&#9654; Videos</button></div>
     <div id="ordBody"></div>
+    <div id="web" class="hide">
+      <div class="wbar"><button id="webBack" title="Back to the results" disabled>&#9664; Back</button><span class="wlab">Search:</span><input id="webQ" type="text" placeholder="Type anything and press Enter" autocomplete="off" spellcheck="false"><button id="webGo">Search</button><button id="webClose">Back to orders</button></div>
+      <div id="webOut" class="wpage"></div>
+      <div class="wstat"><span id="webStat">Done</span><span>Results from Wikipedia</span></div>
+    </div>
     <div id="vid" class="hide">
       <div class="vbar"><span id="vidT"></span><button id="vidFull">Full screen</button><button id="vidNext">Random video</button><button id="vidBack">Back to orders</button></div>
       <div class="vscr"><canvas id="vidC" class="hide" width="320" height="180"></canvas><video id="vidV" class="hide" controls controlslist="nofullscreen" disablepictureinpicture playsinline></video><iframe id="vidF" class="hide" title="Video" allow="autoplay; encrypted-media"></iframe><button id="vidExit">Zoom out (Esc)</button></div>
@@ -3239,6 +3258,7 @@ function openOrd() {
   screenNow();
 }
 function closeOrd(relock) {
+  showWeb(false);
   ORD.open = false; $('ord').classList.add('hide'); showVid(false); VZ.k = 0;
   camera.fov = 70; camera.updateProjectionMatrix();
   if (relock) lockPointer();
@@ -3299,10 +3319,68 @@ function vidFull(on) {                                            // zoom in to 
 }
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('vidfull')) vidFull(false); });
 function showVid(on) {                                              // swap the order list for the player; leaving it stops the video
+  if (on) showWeb(false);
   $('vid').classList.toggle('hide', !on); $('ordBody').classList.toggle('hide', on);
   if (on) { snd('key'); playVid(); } else { if (document.body.classList.contains('vidfull')) vidFull(false); stopVid(); }
 }
 $('vidBtn').onclick = () => showVid(true);
+// ---------- web search on the order computer: real Wikipedia search, shown in a 2000s-style browser page
+// (Wikipedia's public API allows pages on any site to ask it; text is CC BY-SA, credited and linked on every article)
+const WEB = { results: null, q: '', busy: 0 };
+const API = 'https://en.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&';
+const escH = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function webStat(t) { $('webStat').textContent = t; }
+function webHome() {
+  $('webOut').innerHTML = '<div class="logo"><span>Fi</span><span>nd</span><span>It</span><span>!</span></div><p class="note">Search for anything. Results and articles come from Wikipedia.</p>';
+  $('webBack').disabled = true; webStat('Done');
+}
+function showWeb(on) {
+  if (on) { showVid(false); snd('key'); if (!WEB.results) webHome(); setTimeout(() => $('webQ').focus(), 0); }
+  $('web').classList.toggle('hide', !on); $('ordBody').classList.toggle('hide', on);
+}
+async function webSearch() {
+  const q = $('webQ').value.trim(); if (!q) return;
+  const my = ++WEB.busy; WEB.q = q; webStat('Searching for "' + q + '"…'); snd('key');
+  try {
+    const r = await fetch(API + 'action=query&list=search&srlimit=10&srprop=snippet&srsearch=' + encodeURIComponent(q));
+    const j = await r.json(); if (my !== WEB.busy) return;
+    WEB.results = (j.query && j.query.search) || []; renderHits();
+  } catch (e) { if (my === WEB.busy) { $('webOut').innerHTML = '<h2>Cannot display the page</h2><p>The search didn\'t go through. Check the internet connection and try again. (A school or work web filter can also block Wikipedia.)</p>'; webStat('Error'); } }
+}
+function snippet(html) {                                   // keep only the highlighted words from Wikipedia's snippet markup
+  const t = document.createElement('textarea');
+  t.innerHTML = html.replace(/<span class="searchmatch">/g, '\u0001').replace(/<\/span>/g, '\u0002').replace(/<[^>]*>/g, '');
+  return escH(t.value).replace(/\u0001/g, '<b>').replace(/\u0002/g, '</b>');
+}
+function renderHits() {
+  const R = WEB.results;
+  $('webOut').innerHTML = `<p class="note" style="text-align:left">Results for <b>${escH(WEB.q)}</b>:</p>` + (R.length ? R.map((h, i) =>
+    `<div class="hit"><a data-i="${i}">${escH(h.title)}</a><div class="sn">${snippet(h.snippet)}…</div><div class="url">en.wikipedia.org/wiki/${escH(h.title.replace(/ /g, '_'))}</div></div>`).join('')
+    : '<p>No pages matched your search. Try different words.</p>');
+  $('webOut').scrollTop = 0; $('webBack').disabled = true; webStat(R.length ? `Done (${R.length} results)` : 'Done');
+}
+async function webOpen(title) {
+  const my = ++WEB.busy; webStat('Opening "' + title + '"…'); snd('key');
+  try {
+    const r = await fetch(API + 'action=query&prop=extracts|pageimages&explaintext=1&exsectionformat=wiki&piprop=thumbnail&pithumbsize=160&redirects=1&titles=' + encodeURIComponent(title));
+    const j = await r.json(); if (my !== WEB.busy) return;
+    const p = j.query.pages[0], text = (p.extract || '').slice(0, 30000);
+    let h = `<h2>${escH(p.title)}</h2>` + (p.thumbnail ? `<img src="${escH(p.thumbnail.source)}" alt="">` : '');
+    for (const para of text.split('\n')) {
+      const m = para.match(/^(=+)\s*(.*?)\s*=+$/);
+      if (m) { if (/^(See also|References|External links|Notes|Further reading|Sources|Citations|Bibliography)$/i.test(m[2])) break; h += `<h4>${escH(m[2])}</h4>`; }
+      else if (para.trim()) h += `<p>${escH(para)}</p>`;
+    }
+    h += `<p class="note" style="text-align:left;clear:both">Text from the Wikipedia article "<a href="https://en.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, '_'))}" target="_blank" rel="noopener">${escH(p.title)}</a>", CC BY-SA 4.0.</p>`;
+    $('webOut').innerHTML = h; $('webOut').scrollTop = 0; $('webBack').disabled = !WEB.results; webStat('Done');
+  } catch (e) { if (my === WEB.busy) { webStat('Error: could not open the page'); } }
+}
+$('webBtn').onclick = () => showWeb(true);
+$('webClose').onclick = () => showWeb(false);
+$('webGo').onclick = webSearch;
+$('webQ').addEventListener('keydown', e => { if (e.key === 'Enter') webSearch(); });
+$('webBack').onclick = () => { if (WEB.results) renderHits(); };
+$('webOut').addEventListener('click', e => { const a = e.target.closest('a[data-i]'); if (a) webOpen(WEB.results[+a.dataset.i].title); });
 $('vidFull').onclick = () => vidFull(true);
 $('vidExit').onclick = () => vidFull(false);
 $('vidNext').onclick = () => { snd('key'); playVid(); };
@@ -3595,6 +3673,7 @@ function regToOrders() {
 function ordersToReg() {
   const c = queue[0];
   if (!c || c.state !== 'pay') { snd('err'); toast('Nobody is waiting at the register to ID right now.', ''); return; }
+  showWeb(false);
   ORD.open = false; $('ord').classList.add('hide'); showVid(false); VZ.k = 0;
   resumeReg(c);
 }
