@@ -58,6 +58,9 @@
   .pc .win { height:100%; display:flex; flex-direction:column; }
   #ordBody, #regBody { flex:1; overflow:auto; }
   .pc .menu .vb { margin-left:auto; padding:0 8px; }
+  .pc .menu .vb + .vb { margin-left:4px; }
+  .pc .menu .vb.alert { animation: idblink 1s steps(2) infinite; font-weight:bold; }
+  @keyframes idblink { 50% { background:#0a246a; color:#fff; } }
   #vid { flex:1; display:flex; flex-direction:column; min-height:0; }
   #vid .vbar { display:flex; align-items:center; gap:6px; padding:5px 6px; } #vidT { flex:1; font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #vid .vscr { flex:1; position:relative; background:#000; margin:0 6px 6px; border:2px solid; border-color:#808080 #fff #fff #808080; }
@@ -167,7 +170,7 @@
 <div id="ord" class="hide pc">
   <div class="win">
     <div class="ttl"><i class="ico"></i><span class="t">NV Wholesale Order Entry 2.3 - [Late Nite Mart #114]</span><button class="wb" tabindex="-1">_</button><button class="wb" tabindex="-1">□</button><button id="ordX" class="wb" title="Close (Esc)">×</button></div>
-    <div class="menu"><span>File</span><span>Edit</span><span>View</span><span>Orders</span><span>Help</span><button id="vidBtn" class="vb">&#9654; Videos</button></div>
+    <div class="menu"><span>File</span><span>Edit</span><span>View</span><span>Orders</span><span>Help</span><button id="ordToReg" class="vb" title="Go to the ID check for the customer at the register">&#129706; ID check</button><button id="vidBtn" class="vb">&#9654; Videos</button></div>
     <div id="ordBody"></div>
     <div id="vid" class="hide">
       <div class="vbar"><span id="vidT"></span><button id="vidFull">Full screen</button><button id="vidNext">Random video</button><button id="vidBack">Back to orders</button></div>
@@ -178,7 +181,7 @@
 <div id="reg" class="hide pc">
   <div class="win">
     <div class="ttl"><i class="ico"></i><span class="t">NV Point-of-Sale 4.1 - [Register 1]</span><button class="wb" tabindex="-1">_</button><button class="wb" tabindex="-1">□</button><button id="regX" class="wb" title="Close (Esc)">×</button></div>
-    <div class="menu"><span>File</span><span>Edit</span><span>Customer</span><span>Tools</span><span>Help</span></div>
+    <div class="menu"><span>File</span><span>Edit</span><span>Customer</span><span>Tools</span><span>Help</span><button id="regToOrd" class="vb" title="Order stock (the customer waits)">&#128230; Order stock</button></div>
     <div id="regBody"></div>
     <div class="status"><span id="regWho"></span><span>Drawer closed</span><span id="regTime"></span></div>
   </div>
@@ -2951,7 +2954,7 @@ INTER.push({
     if (c && c.state === 'pay') return 'Serve the customer (check their ID)';
     return 'Order stock on the register computer';
   },
-  act() { if (!PWR.on) return; if (queue[0] && queue[0].state === 'pay') openReg(queue[0]); else openOrd(); },
+  act() { if (!PWR.on) return; if (queue[0] && queue[0].state === 'pay') resumeReg(queue[0]); else openOrd(); },
 });
 INTER.push({
   at: () => v3.set(-11.9, 2.2, 23.2), r: .5,
@@ -3565,6 +3568,7 @@ const anyPanel = () => REG.open || ORD.open;
 const DENOMS = [1000, 500, 100, 25, 10, 5, 1];
 const dname = d => d >= 100 ? '$' + d / 100 : d + '¢';
 function openReg(c) {
+  REG.saved = null;
   REG.open = true; REG.c = c; REG.items = c.bought.map(ci => ({ ci, done: false }));
   REG.stage = 'id'; REG.look = 0; REG.total = 0; REG.paid = 0; REG.given = [];
   REG.lotto = c.lotto ? { ...c.lotto, torn: 0, wrong: 0, refused: false } : null;
@@ -3573,7 +3577,7 @@ function openReg(c) {
   P.x = 4.85; P.z = 3.6;
   const hy = 1.66 * c.spec.sc, dx = c.x - P.x, dz = c.z - P.z;
   P.yaw = Math.atan2(-dx, -dz) - .26; P.pitch = Math.atan2(hy - 1.6, Math.hypot(dx, dz));
-  $('reg').classList.remove('hide'); $('regWho').textContent = (c.bought.length ? `${c.bought.length} item${c.bought.length > 1 ? 's' : ''}` : '') + (c.lotto ? `${c.bought.length ? ' + ' : ''}lottery` : '');
+  $('reg').classList.remove('hide'); regWhoText(c);
   renderReg(); screenNow();
 }
 function closeReg(relock) {
@@ -3582,6 +3586,29 @@ function closeReg(relock) {
   if (relock) lockPointer();
   keepPlaying();
 }
+// ---------- switch the register computer between ID check and stock ordering without losing your place
+function regToOrders() {
+  REG.saved = { c: REG.c, items: REG.items, stage: REG.stage, look: REG.look, total: REG.total, paid: REG.paid, given: REG.given, lotto: REG.lotto };
+  REG.open = false; REG.c = null; $('reg').classList.add('hide');   // the customer keeps waiting (and their patience keeps running)
+  openOrd();
+}
+function ordersToReg() {
+  const c = queue[0];
+  if (!c || c.state !== 'pay') { snd('err'); toast('Nobody is waiting at the register to ID right now.', ''); return; }
+  ORD.open = false; $('ord').classList.add('hide'); showVid(false); VZ.k = 0;
+  resumeReg(c);
+}
+function resumeReg(c) {                                             // same customer as before: carry on where you left off
+  const s = REG.saved; REG.saved = null;
+  if (s && s.c === c) {
+    Object.assign(REG, s); REG.open = true;
+    if (document.pointerLockElement) document.exitPointerLock();
+    $('reg').classList.remove('hide'); regWhoText(c); renderReg(); screenNow();
+  } else openReg(c);
+}
+function regWhoText(c) { $('regWho').textContent = (c.bought.length ? `${c.bought.length} item${c.bought.length > 1 ? 's' : ''}` : '') + (c.lotto ? `${c.bought.length ? ' + ' : ''}lottery` : ''); }
+$('regToOrd').onclick = regToOrders;
+$('ordToReg').onclick = ordersToReg;
 function choosePay(total) {
   const bills = [500, 1000, 2000].filter(b => b >= total);
   const r = Math.random();
@@ -4178,6 +4205,7 @@ function updateScares(dt) {
 }
 
 function update(dt) {
+  if (ORD.open) $('ordToReg').classList.toggle('alert', !!(queue[0] && queue[0].state === 'pay'));   // a customer is waiting
   if (!G.dark) G.time += dt * RATE;
   if (!G.shiftOver && G.time >= SHIFT_END) endShift();
   if (!G.shiftOver && !G.dark && PWR.on && (spawnT -= dt) <= 0) {
