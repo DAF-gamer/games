@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>High Command</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="High Command">
 <style>
 :root{--panel:#1e2830;--panel2:#26323c;--line:#38464f;--text:#e6edf1;--muted:#93a4b0;--accent:#f2c94c;}
 html,body{margin:0;height:100%;overflow:hidden;background:#cfdfe7;font-family:system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--text);user-select:none}
@@ -115,7 +119,7 @@ body.touch #tbtns{display:flex}
   <button id="auto" title="When on, your cities automatically build units whenever their queue is empty">Auto-build: ON</button>
   <div id="standings"></div>
 </div>
-<div id="game"><canvas id="cv"></canvas><div id="tbtns"><button data-t="fit">⤢ Fit</button><button data-t="box">▭ Box</button><button data-t="stop">■ Stop</button><button data-t="esc">✕ Deselect</button></div></div>
+<div id="game"><canvas id="cv"></canvas><div id="tbtns"><button data-t="fit">⤢ Fit</button><button data-t="box">▭ Box</button><button data-t="stop">■ Stop</button><button data-t="esc">✕ Deselect</button><button data-t="fs">⛶ Full screen</button></div></div>
 <div id="side"><div id="sel"></div><div id="logWrap"><h3>DISPATCHES</h3><div id="log"></div></div></div>
 <div id="overlay"></div>
 <pre id="testout" style="display:none"></pre>
@@ -227,9 +231,19 @@ function meander(pts){const out=[pts[0]];// rivers: same idea, smaller wiggles
   (function d(A,B){const dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<16)return;const o=(rng()*2-1)*L*.18,M=[(A[0]+B[0])/2-dy/L*o,(A[1]+B[1])/2+dx/L*o];d(A,M);seg.push(M);d(M,B);})(P,Q);
   out.push(...seg,Q);}return out;}
 // shown on the start screen; update it with each feature or fix so testers know which build they have
-const VERSION='Phone controls · Dec 1, 2026';
+const VERSION='Phone controls + full screen · Dec 1, 2026';
 const touchDev=('ontouchstart' in window)||navigator.maxTouchPoints>0;// phone / tablet: show tap-style help and the on-map buttons
 if(touchDev)document.body.classList.add('touch');
+// Full screen on phones/tablets. Browsers only allow it from a tap, so go full screen on the player's first tap
+// (and on every tap while the game is still on its menus). iPhone Safari has no full screen for pages:
+// there the start screen tells the player to use Add to Home Screen instead (which opens with no browser bars).
+const fsEl=document.documentElement;
+const isFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+const canFull=!!(fsEl.requestFullscreen||fsEl.webkitRequestFullscreen);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function goFull(){if(isFull()||!canFull)return;try{const p=fsEl.requestFullscreen?fsEl.requestFullscreen({navigationUI:'hide'}):fsEl.webkitRequestFullscreen();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
+if(touchDev&&!standalone){let fsAsked=false;const tapFull=()=>{if(!started||!fsAsked){fsAsked=true;goFull();}};
+ document.addEventListener('touchend',tapFull,true);document.addEventListener('click',tapFull,true);}
 const RCLK=touchDev?'long-press':'right-click';
 const ORDERS_MOUSE='Left-click / drag: select units · double-click: all of that type<br>With units selected, click (or right-click): move / attack<br><kbd>Esc</kbd>: deselect · <kbd>Ctrl</kbd>+click: attack-move (stop to fight anything on the way)<br>Click a city you own to build units<br><kbd>Space</kbd> pause · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> speed · <kbd>X</kbd> stop · <kbd>F</kbd> fit map<br>Wheel: zoom · <kbd>WASD</kbd>/arrows or middle-drag: pan';
 const ORDERS_TOUCH='Tap a unit: select it · double-tap: all of that type on screen<br>▭ Box on: drag to box-select several units<br>With units selected, tap (or long-press): move / attack<br>Tap a city you own to build units<br>Drag: move the map · pinch: zoom · ⤢ Fit: whole map<br>■ Stop: halt selected units · ✕ Deselect: clear selection<br>❚❚ / 1× / 2× / 4× at the top: pause and speed';
@@ -1075,7 +1089,11 @@ cv.addEventListener('touchend',e=>touchEnd(e,false),{passive:false});
 cv.addEventListener('touchcancel',e=>touchEnd(e,true),{passive:false});
 document.getElementById('tbtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!started||gameOver)return;const k=b.dataset.t;
  if(k==='fit')fitCam();else if(k==='stop')stopSelected();else if(k==='esc')deselect();
- else if(k==='box'){boxMode=!boxMode;b.classList.toggle('on',boxMode);}});
+ else if(k==='box'){boxMode=!boxMode;b.classList.toggle('on',boxMode);}
+ else if(k==='fs')goFull();});
+// the Full screen button only shows when it can do something
+function fsBtn(){document.querySelector('[data-t=fs]').style.display=(canFull&&!isFull())?'':'none';}
+fsBtn();document.addEventListener('fullscreenchange',fsBtn);document.addEventListener('webkitfullscreenchange',fsBtn);
 cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;const w=toWorld(sx,sy);
  cam.z*=Math.exp(-e.deltaY*.0015);clampCam();cam.x=w.x-sx/cam.z;cam.y=w.y-sy/cam.z;clampCam();},{passive:false});
 window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(!started||gameOver)return;
@@ -1200,7 +1218,7 @@ function showStart(){sPick=3;sDk='normal';lob=null;
     <div class="note">One of you hosts and the other joins with the 5-digit code. You each command a different nation and the computer runs the rest. Every nation is at war with every other, so your friend is an enemy too.</div>`
    :lob.role==='host'?`<div class="sec">HOSTING AN ONLINE GAME</div><div class="mp-row">Your code: <span class="code">${lob.code||'…'}</span><button class="ghost" data-mp="leave">Cancel</button></div><div class="note">${lob.status}</div>`
    :`<div class="sec">JOINING GAME ${lob.code}</div><div class="mp-row"><button class="ghost" data-mp="leave">Leave</button></div><div class="note">${lob.status}</div>`;
-  overlay.innerHTML=`<div class="card"><h1>HIGH COMMAND</h1><div style="color:var(--muted);font-size:12px;margin:-6px 0 10px">Version: ${VERSION}</div><p>Four nations. One continent. You hold the office of supreme commander — choose your country. Your country's strengths (▲ ★) only work for human commanders – computer-run countries keep their weaknesses and limits, but not their strengths.</p>
+  overlay.innerHTML=`<div class="card"><h1>HIGH COMMAND</h1><div style="color:var(--muted);font-size:12px;margin:-6px 0 10px">Version: ${VERSION}</div>${touchDev&&!canFull&&!standalone?'<div style="background:#3a3320;border:1px solid var(--accent);border-radius:6px;padding:8px 10px;font-size:13px;margin:0 0 10px">📱 <b>Play full screen on iPhone:</b> tap the Share button <b>⬆</b>, then <b>Add to Home Screen</b>, and open High Command from your home screen.</div>':''}<p>Four nations. One continent. You hold the office of supreme commander — choose your country. Your country's strengths (▲ ★) only work for human commanders – computer-run countries keep their weaknesses and limits, but not their strengths.</p>
  <div class="nations">${NATIONS.filter(n=>!n.late).map(n=>`<button class="nbtn ${n.id===sPick?'on':''}" data-n="${n.id}" ${n.id===friend?'disabled':''} style="background:linear-gradient(90deg,${hexA(n.color,.35)},#26323c 70%)">${n.id===friend?'<span class="tag">YOUR FRIEND</span>':''}<b>${n.name}</b><div>${n.blurb}</div><div class="perk">▲ ${n.perk}</div><div class="flaw">▼ ${n.flaw}</div><div class="perk">★ ${specText(n)[0]}</div><div class="flaw">✖ ${specText(n)[1]}</div></button>`).join('')}</div>
  <div class="diff">Difficulty${guest?' (set by the host)':''}: ${Object.entries(DIFFS).map(([k,d])=>`<button data-d="${k}" class="${k===sDk?'on':''}" ${guest?'disabled':''}>${d.label}</button>`).join('')}</div>
  <button class="go" ${goOn?'':'disabled'}>${goTxt}</button>
