@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>High Command</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="High Command">
 <style>
 :root{--panel:#1e2830;--panel2:#26323c;--line:#38464f;--text:#e6edf1;--muted:#93a4b0;--accent:#f2c94c;}
 html,body{margin:0;height:100%;overflow:hidden;background:#cfdfe7;font-family:system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--text);user-select:none}
@@ -75,6 +79,33 @@ canvas{display:block}
 .mp input{background:#11181d;border:1px solid var(--line);color:var(--text);border-radius:5px;padding:7px 10px;font-size:14px;width:110px;letter-spacing:.2em;text-transform:uppercase}
 .code{font-size:22px;font-weight:800;letter-spacing:.3em;color:var(--accent);background:#11181d;border-radius:6px;padding:4px 12px}
 .mp .note{color:var(--muted);font-size:12px;margin-top:8px;line-height:1.5}
+/* phones & tablets: on-screen buttons over the map, and touch gestures on the canvas */
+body{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#cv{touch-action:none}
+#tbtns{display:none;position:absolute;left:8px;bottom:8px;z-index:3;gap:6px;flex-wrap:wrap}
+body.touch #tbtns{display:flex}
+#tbtns button{background:rgba(30,40,48,.9);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:14px;min-width:44px;font-family:inherit}
+#tbtns button.on{background:var(--accent);color:#222;border-color:var(--accent)}
+@media (max-width:760px){
+ #top{overflow-x:auto;gap:12px;padding:0 10px;font-size:13px}
+ #title{display:none}
+ #speed button,#auto{padding:7px 11px}
+ #game{right:0;bottom:44%}
+ #side{top:auto;left:0;width:auto;height:44%;border-left:0;border-top:1px solid var(--line)}
+ #logWrap{flex-basis:30%}
+ #overlay{align-items:flex-start;overflow:auto;padding:12px 0}
+ .card{padding:18px 16px}
+ .card h1{font-size:22px}
+ .nations{grid-template-columns:1fr}
+ .help{columns:1}
+}
+@media (max-height:500px) and (orientation:landscape){
+ #top{overflow-x:auto;gap:12px;padding:0 10px;font-size:13px}
+ #title{display:none}
+ #side{width:230px}
+ #game{right:230px}
+ #overlay{align-items:flex-start;overflow:auto;padding:10px 0}
+}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 </head>
@@ -88,7 +119,7 @@ canvas{display:block}
   <button id="auto" title="When on, your cities automatically build units whenever their queue is empty">Auto-build: ON</button>
   <div id="standings"></div>
 </div>
-<div id="game"><canvas id="cv"></canvas></div>
+<div id="game"><canvas id="cv"></canvas><div id="tbtns"><button data-t="fit">⤢ Fit</button><button data-t="box">▭ Box</button><button data-t="stop">■ Stop</button><button data-t="esc">✕ Deselect</button><button data-t="fs">⛶ Full screen</button></div></div>
 <div id="side"><div id="sel"></div><div id="logWrap"><h3>DISPATCHES</h3><div id="log"></div></div></div>
 <div id="overlay"></div>
 <pre id="testout" style="display:none"></pre>
@@ -200,7 +231,22 @@ function meander(pts){const out=[pts[0]];// rivers: same idea, smaller wiggles
   (function d(A,B){const dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<16)return;const o=(rng()*2-1)*L*.18,M=[(A[0]+B[0])/2-dy/L*o,(A[1]+B[1])/2+dx/L*o];d(A,M);seg.push(M);d(M,B);})(P,Q);
   out.push(...seg,Q);}return out;}
 // shown on the start screen; update it with each feature or fix so testers know which build they have
-const VERSION='Visit counter · Nov 29, 2026';
+const VERSION='Phone controls + full screen · Dec 1, 2026';
+const touchDev=('ontouchstart' in window)||navigator.maxTouchPoints>0;// phone / tablet: show tap-style help and the on-map buttons
+if(touchDev)document.body.classList.add('touch');
+// Full screen on phones/tablets. Browsers only allow it from a tap, so go full screen on the player's first tap
+// (and on every tap while the game is still on its menus). iPhone Safari has no full screen for pages:
+// there the start screen tells the player to use Add to Home Screen instead (which opens with no browser bars).
+const fsEl=document.documentElement;
+const isFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+const canFull=!!(fsEl.requestFullscreen||fsEl.webkitRequestFullscreen);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function goFull(){if(isFull()||!canFull)return;try{const p=fsEl.requestFullscreen?fsEl.requestFullscreen({navigationUI:'hide'}):fsEl.webkitRequestFullscreen();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
+if(touchDev&&!standalone){let fsAsked=false;const tapFull=()=>{if(!started||!fsAsked){fsAsked=true;goFull();}};
+ document.addEventListener('touchend',tapFull,true);document.addEventListener('click',tapFull,true);}
+const RCLK=touchDev?'long-press':'right-click';
+const ORDERS_MOUSE='Left-click / drag: select units · double-click: all of that type<br>With units selected, click (or right-click): move / attack<br><kbd>Esc</kbd>: deselect · <kbd>Ctrl</kbd>+click: attack-move (stop to fight anything on the way)<br>Click a city you own to build units<br><kbd>Space</kbd> pause · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> speed · <kbd>X</kbd> stop · <kbd>F</kbd> fit map<br>Wheel: zoom · <kbd>WASD</kbd>/arrows or middle-drag: pan';
+const ORDERS_TOUCH='Tap a unit: select it · double-tap: all of that type on screen<br>▭ Box on: drag to box-select several units<br>With units selected, tap (or long-press): move / attack<br>Tap a city you own to build units<br>Drag: move the map · pinch: zoom · ⤢ Fit: whole map<br>■ Stop: halt selected units · ✕ Deselect: clear selection<br>❚❚ / 1× / 2× / 4× at the top: pause and speed';
 const UT={
  inf:{name:'Infantry',dom:'land',hp:100,spd:20,atk:{land:9,air:2,sea:0},rng:28,cost:100,time:8,cap:1,desc:'Cheap. Captures cities. Strong in forests, mountains, hills & cities.'},
  tank:{name:'Armor',dom:'land',hp:170,spd:38,atk:{land:18,air:0,sea:0},rng:30,cost:260,time:14,cap:1,desc:'Fast and hard-hitting. Slowed & weakened in forest, mountains & swamp.'},
@@ -980,7 +1026,7 @@ function draw(){const dpr=window.devicePixelRatio||1;ctx.setTransform(dpr,0,0,dp
  if(nukeAim&&mouseW){ctx.strokeStyle='#ef5b5b';ctx.fillStyle='rgba(239,91,91,.15)';ctx.lineWidth=2*s;ctx.beginPath();ctx.arc(mouseW.x,mouseW.y,NUKE_R,0,7);ctx.fill();ctx.stroke();}
  ctx.restore();
  if(drag&&drag.box){ctx.strokeStyle='#ffe066';ctx.fillStyle='rgba(255,224,102,.1)';ctx.lineWidth=1;const x=Math.min(drag.sx,drag.cx),y=Math.min(drag.sy,drag.cy),w=Math.abs(drag.cx-drag.sx),h=Math.abs(drag.cy-drag.sy);ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);}
- if(nukeAim){ctx.fillStyle='rgba(120,20,20,.85)';ctx.fillRect(vw/2-150,44,300,26);ctx.fillStyle='#fff';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText('☢ Click a target for the ICBM  ·  Esc to cancel',vw/2,62);}
+ if(nukeAim){ctx.fillStyle='rgba(120,20,20,.85)';ctx.fillRect(vw/2-150,44,300,26);ctx.fillStyle='#fff';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText(touchDev?'☢ Tap a target for the ICBM  ·  ✕ Deselect cancels':'☢ Click a target for the ICBM  ·  Esc to cancel',vw/2,62);}
  if(speed===0&&started&&!gameOver){ctx.fillStyle='rgba(30,40,48,.75)';ctx.fillRect(vw/2-60,10,120,28);ctx.fillStyle='#f2c94c';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText('PAUSED',vw/2,29);}}
 
 // ================= INPUT =================
@@ -998,7 +1044,9 @@ let mouseW=null;
 window.addEventListener('mousemove',e=>{const r=cv.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;mouseW=toWorld(sx,sy);
  if(drag){drag.cx=sx;drag.cy=sy;if(Math.abs(sx-drag.sx)+Math.abs(sy-drag.sy)>6)drag.box=true;}
  if(panDrag){cam.x=panDrag.cx-(sx-panDrag.sx)/cam.z;cam.y=panDrag.cy-(sy-panDrag.sy)/cam.z;clampCam();}});
-window.addEventListener('mouseup',e=>{if(e.button===1)panDrag=null;if(e.button!==0||!drag)return;const d=drag;drag=null;
+window.addEventListener('mouseup',e=>{if(e.button===1)panDrag=null;if(e.button!==0||!drag)return;const d=drag;drag=null;release(d);});
+// a finished left click / drag-box (mouse or touch): select, or order the selected units
+function release(d){
  // click with units selected: order them (attack an enemy / move to ground), unless clicking one of your own units or cities
  if(!d.box&&!d.shift&&[...selection].some(u=>!u.dead&&u.nation===player)){const w=toWorld(d.sx,d.sy),c=cityAt(w.x,w.y);
   const own=unitAt(w.x,w.y,true);
@@ -1012,14 +1060,47 @@ window.addEventListener('mouseup',e=>{if(e.button===1)panDrag=null;if(e.button!=
   if(u){const now=performance.now();if(now-lastClick.t<350&&lastClick.u&&lastClick.u.type===u.type){const a=toWorld(0,0),b=toWorld(vw,vh);for(const x of units)if(x.nation===player&&x.type===u.type&&!x.inside&&x.x>=a.x&&x.x<=b.x&&x.y>=a.y&&x.y<=b.y)selection.add(x);}
    else{if(d.shift&&selection.has(u))selection.delete(u);else selection.add(u);}lastClick={t:now,u};selCity=null;}
   else{const c=cityAt(w.x,w.y);selCity=c||null;if(c)selection.clear();}}
- panelDirty=true;});
+ panelDirty=true;}
+// ---- touch: tap = click, drag = pan (or draw a box when Box is on), pinch = zoom, long-press = right-click ----
+let tch=null,boxMode=false;
+const tpos=t=>{const r=cv.getBoundingClientRect();return{sx:t.clientX-r.left,sy:t.clientY-r.top};};
+function deselect(){if(nukeAim)nukeAim=false;else{selection.clear();selCity=null;}panelDirty=true;}
+cv.addEventListener('touchstart',e=>{e.preventDefault();if(!started)return;const ts=e.touches;if(tch&&tch.lp)clearTimeout(tch.lp);
+ if(ts.length===1){const p=tpos(ts[0]);mouseW=toWorld(p.sx,p.sy);
+  tch={mode:'one',sx:p.sx,sy:p.sy,camx:cam.x,camy:cam.y,moved:false};
+  tch.lp=setTimeout(()=>{if(!tch||tch.mode!=='one'||tch.moved||nukeAim)return;tch.mode='done';
+   const w=toWorld(tch.sx,tch.sy);rightClick(w.x,w.y,false);panelDirty=true;if(navigator.vibrate)navigator.vibrate(20);},550);}
+ else if(ts.length===2){drag=null;const a=tpos(ts[0]),b=tpos(ts[1]);
+  tch={mode:'pinch',d:Math.hypot(a.sx-b.sx,a.sy-b.sy)||1,z:cam.z,w:toWorld((a.sx+b.sx)/2,(a.sy+b.sy)/2)};}},{passive:false});
+cv.addEventListener('touchmove',e=>{e.preventDefault();if(!tch)return;const ts=e.touches;
+ if(tch.mode==='one'&&ts.length===1){const p=tpos(ts[0]);mouseW=toWorld(p.sx,p.sy);
+  if(!tch.moved&&Math.abs(p.sx-tch.sx)+Math.abs(p.sy-tch.sy)>10){tch.moved=true;clearTimeout(tch.lp);
+   if(boxMode&&!nukeAim)drag={sx:tch.sx,sy:tch.sy,cx:p.sx,cy:p.sy,box:true,shift:false,force:false};}
+  if(tch.moved){if(drag){drag.cx=p.sx;drag.cy=p.sy;}else{cam.x=tch.camx-(p.sx-tch.sx)/cam.z;cam.y=tch.camy-(p.sy-tch.sy)/cam.z;clampCam();}}}
+ else if(tch.mode==='pinch'&&ts.length>=2){const a=tpos(ts[0]),b=tpos(ts[1]),mx=(a.sx+b.sx)/2,my=(a.sy+b.sy)/2;
+  cam.z=tch.z*Math.hypot(a.sx-b.sx,a.sy-b.sy)/tch.d;clampCam();cam.x=tch.w.x-mx/cam.z;cam.y=tch.w.y-my/cam.z;clampCam();}},{passive:false});
+function touchEnd(e,cancel){e.preventDefault();if(!tch||e.touches.length)return;const t=tch;tch=null;clearTimeout(t.lp);
+ if(t.mode!=='one'||cancel){drag=null;return;}
+ if(drag){const d=drag;drag=null;release(d);return;}
+ if(t.moved)return;
+ if(nukeAim){nukeAim=false;const w=toWorld(t.sx,t.sy);command({c:'nuke',x:w.x,y:w.y});panelDirty=true;return;}
+ release({sx:t.sx,sy:t.sy,cx:t.sx,cy:t.sy,box:false,shift:false,force:false});}
+cv.addEventListener('touchend',e=>touchEnd(e,false),{passive:false});
+cv.addEventListener('touchcancel',e=>touchEnd(e,true),{passive:false});
+document.getElementById('tbtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!started||gameOver)return;const k=b.dataset.t;
+ if(k==='fit')fitCam();else if(k==='stop')stopSelected();else if(k==='esc')deselect();
+ else if(k==='box'){boxMode=!boxMode;b.classList.toggle('on',boxMode);}
+ else if(k==='fs')goFull();});
+// the Full screen button only shows when it can do something
+function fsBtn(){document.querySelector('[data-t=fs]').style.display=(canFull&&!isFull())?'':'none';}
+fsBtn();document.addEventListener('fullscreenchange',fsBtn);document.addEventListener('webkitfullscreenchange',fsBtn);
 cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;const w=toWorld(sx,sy);
  cam.z*=Math.exp(-e.deltaY*.0015);clampCam();cam.x=w.x-sx/cam.z;cam.y=w.y-sy/cam.z;clampCam();},{passive:false});
 window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(!started||gameOver)return;
  if(e.target&&e.target.tagName==='INPUT')return;
  if(e.key===' '){e.preventDefault();askSpeed(speed===0?(setSpeed.last||1):0);}
  else if(e.key==='1')askSpeed(1);else if(e.key==='2')askSpeed(2);else if(e.key==='3')askSpeed(4);
- else if(e.key==='Escape'){if(nukeAim)nukeAim=false;else{selection.clear();selCity=null;}panelDirty=true;}
+ else if(e.key==='Escape')deselect();
  else if(e.key.toLowerCase()==='x'){stopSelected();}
  else if(e.key.toLowerCase()==='f'){fitCam();}});
 window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
@@ -1073,7 +1154,7 @@ function askSpeed(s){if(mp==='guest')send({t:'cmd',c:'speed',s});else setSpeed(s
 const selEl=document.getElementById('sel');let panelDirty=true,panelClock=0;
 function bar(lbl,v,m,col){return `<div class="row"><span>${lbl}</span><span>${Math.round(v)} / ${m}</span></div><div class="bar"><i style="width:${clamp(v/m*100,0,100)}%;${col?'background:'+col:''}"></i></div>`;}
 function renderPanel(){const n=nations[player];let h='';const sel=[...selection].filter(u=>!u.dead&&!u.inside);
- if(n.icbm>0)h+=`<button class="act nuke" data-act="nuke">${nukeAim?'☢ Pick a target… (Esc cancels)':`☢ Launch ICBM (${n.icbm} ready)`}</button>`;
+ if(n.icbm>0)h+=`<button class="act nuke" data-act="nuke">${nukeAim?(touchDev?'☢ Pick a target… (tap again to cancel)':'☢ Pick a target… (Esc cancels)'):`☢ Launch ICBM (${n.icbm} ready)`}</button>`;
  if(selCity){const c=selCity,own=c.owner===player,on=nations[c.owner];
   h+=`<div class="ph"><span class="sw" style="background:${on.color}"></span> ${c.name}${on.capital===c?' ★':''}</div>`;
   h+=`<div class="sub">${on.name}${on.capital===c?' · Capital':''}${c.port?' · Port':''}${c.industry?' · Industry':''}${c.highland?' · Highlands (poor land)':''}${c.farm?' · Farmland':''}${c.id===LUMAFORD?' · Luma headwaters':''} · +${cityIncome(c)}/h</div>`;
@@ -1099,7 +1180,7 @@ function renderPanel(){const n=nations[player];let h='';const sel=[...selection]
   h+=`<button class="act" data-act="stop">Stop (X)</button>`;
   if(sel.some(u=>u.type==='tr'))h+=`<div class="tip">Transport: select land units, then click the transport to board (keep it close to the shore). Then select the transport and click on land to sail there and unload.</div>`;
   if(sel.some(u=>u.type==='trh'))h+=`<div class="tip">Transport Helicopter: select up to 2 Armor, then click the helicopter (on its airfield or hovering) to board. Then select the helicopter and click on land to fly there and drop them off.</div>`;
-  if(sel.some(u=>UT[u.type].dom==='air'&&u.type!=='trh'))h+=`<div class="tip">Aircraft: right-click a spot to patrol it, an enemy to attack it. Bombers: right-click an enemy city to bomb it. Right-click one of your cities or Carriers to change home base.</div>`;
+  if(sel.some(u=>UT[u.type].dom==='air'&&u.type!=='trh'))h+=`<div class="tip">Aircraft: ${RCLK} a spot to patrol it, an enemy to attack it. Bombers: ${RCLK} an enemy city to bomb it. ${RCLK[0].toUpperCase()+RCLK.slice(1)} one of your cities or Carriers to change home base.</div>`;
   if(sel.some(u=>u.type==='para'))h+=`<div class="tip">Paratroopers: while they're in one of your cities, click a spot on land 150–${JUMP_R} away and they jump there. Anywhere else they walk like Infantry.</div>`;}
  else{const mine=units.filter(u=>u.nation===player);const g={};for(const u of mine)g[u.type]=(g[u.type]||0)+1;
   h+=`<div class="ph"><span class="sw" style="background:${n.color}"></span> ${n.name}</div><div class="sub">Office of the President · ${cities.filter(c=>c.owner===player).length} cities</div>`;
@@ -1108,7 +1189,7 @@ function renderPanel(){const n=nations[player];let h='';const sel=[...selection]
   if(st)h+=`<div class="row"><span>Status</span><span style="color:${st[1]}">${st[0]}</span></div>`;
   h+='<div class="sec">ARMED FORCES</div>';for(const k of BUILD_ORDER)if(g[k])h+=`<div class="row"><span>${UT[k].name}</span><span>${g[k]}</span></div>`;
   h+=`<div class="row"><span>Units lost</span><span>${n.lost}</span></div>`;
-  h+=`<div class="tip"><b>Orders</b><br>Left-click / drag: select units · double-click: all of that type<br>With units selected, click (or right-click): move / attack<br><kbd>Esc</kbd>: deselect · <kbd>Ctrl</kbd>+click: attack-move (stop to fight anything on the way)<br>Click a city you own to build units<br><kbd>Space</kbd> pause · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> speed · <kbd>X</kbd> stop · <kbd>F</kbd> fit map<br>Wheel: zoom · <kbd>WASD</kbd>/arrows or middle-drag: pan<br><br><b>Terrain</b><br>Roads: fast · Plains/desert: open ground<br>Forest, mountains, hills: slow, but give cover (best for infantry)<br>Swamp: very slow, bad for armor · Lakes: impassable<br><b>To capture a city</b>, knock its garrison to 0 then move Infantry or Armor onto it. Lose all your cities and your nation falls.</div>`;}
+  h+=`<div class="tip"><b>Orders</b><br>${touchDev?ORDERS_TOUCH:ORDERS_MOUSE}<br><br><b>Terrain</b><br>Roads: fast · Plains/desert: open ground<br>Forest, mountains, hills: slow, but give cover (best for infantry)<br>Swamp: very slow, bad for armor · Lakes: impassable<br><b>To capture a city</b>, knock its garrison to 0 then move Infantry or Armor onto it. Lose all your cities and your nation falls.</div>`;}
  selEl.innerHTML=h;panelDirty=false;}
 selEl.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-build]');const n=nations[player];
  if(b&&selCity&&selCity.owner===player){command({c:'build',city:selCity.id,k:b.dataset.build});panelDirty=true;return;}
@@ -1137,12 +1218,12 @@ function showStart(){sPick=3;sDk='normal';lob=null;
     <div class="note">One of you hosts and the other joins with the 5-digit code. You each command a different nation and the computer runs the rest. Every nation is at war with every other, so your friend is an enemy too.</div>`
    :lob.role==='host'?`<div class="sec">HOSTING AN ONLINE GAME</div><div class="mp-row">Your code: <span class="code">${lob.code||'…'}</span><button class="ghost" data-mp="leave">Cancel</button></div><div class="note">${lob.status}</div>`
    :`<div class="sec">JOINING GAME ${lob.code}</div><div class="mp-row"><button class="ghost" data-mp="leave">Leave</button></div><div class="note">${lob.status}</div>`;
-  overlay.innerHTML=`<div class="card"><h1>HIGH COMMAND</h1><div style="color:var(--muted);font-size:12px;margin:-6px 0 10px">Version: ${VERSION}</div><p>Four nations. One continent. You hold the office of supreme commander — choose your country. Your country's strengths (▲ ★) only work for human commanders – computer-run countries keep their weaknesses and limits, but not their strengths.</p>
+  overlay.innerHTML=`<div class="card"><h1>HIGH COMMAND</h1><div style="color:var(--muted);font-size:12px;margin:-6px 0 10px">Version: ${VERSION}</div>${touchDev&&!canFull&&!standalone?'<div style="background:#3a3320;border:1px solid var(--accent);border-radius:6px;padding:8px 10px;font-size:13px;margin:0 0 10px">📱 <b>Play full screen on iPhone:</b> tap the Share button <b>⬆</b>, then <b>Add to Home Screen</b>, and open High Command from your home screen.</div>':''}<p>Four nations. One continent. You hold the office of supreme commander — choose your country. Your country's strengths (▲ ★) only work for human commanders – computer-run countries keep their weaknesses and limits, but not their strengths.</p>
  <div class="nations">${NATIONS.filter(n=>!n.late).map(n=>`<button class="nbtn ${n.id===sPick?'on':''}" data-n="${n.id}" ${n.id===friend?'disabled':''} style="background:linear-gradient(90deg,${hexA(n.color,.35)},#26323c 70%)">${n.id===friend?'<span class="tag">YOUR FRIEND</span>':''}<b>${n.name}</b><div>${n.blurb}</div><div class="perk">▲ ${n.perk}</div><div class="flaw">▼ ${n.flaw}</div><div class="perk">★ ${specText(n)[0]}</div><div class="flaw">✖ ${specText(n)[1]}</div></button>`).join('')}</div>
  <div class="diff">Difficulty${guest?' (set by the host)':''}: ${Object.entries(DIFFS).map(([k,d])=>`<button data-d="${k}" class="${k===sDk?'on':''}" ${guest?'disabled':''}>${d.label}</button>`).join('')}</div>
  <button class="go" ${goOn?'':'disabled'}>${goTxt}</button>
  ${mpH}
- <div class="help">Left-click / drag to select units.<br>Select units, then click an enemy to attack or the ground to move.<br>Click your cities to build armies, fleets & air wings.<br>Knock a city's garrison to zero, then march infantry or armor in to capture it.<br>Planes patrol a spot and return to base to refuel.<br>Transports carry troops by sea — small ships can sail up rivers.<br>Mountains, forests & hills slow armies but protect infantry. Swamps bog down armor, deserts leave troops exposed, lakes block the way. Roads are fast.<br>Every nation is at war with everyone. Be the last nation standing and new enemies rise – the last one lies across the sea.</div></div>`;
+ <div class="help">${touchDev?"Tap units to select them (double-tap: all of that type; ▭ Box button: drag a box).<br>Select units, then tap an enemy to attack or the ground to move. Drag to move the map, pinch to zoom.<br>Tap your cities":"Left-click / drag to select units.<br>Select units, then click an enemy to attack or the ground to move.<br>Click your cities"} to build armies, fleets & air wings.<br>Knock a city's garrison to zero, then march infantry or armor in to capture it.<br>Planes patrol a spot and return to base to refuel.<br>Transports carry troops by sea — small ships can sail up rivers.<br>Mountains, forests & hills slow armies but protect infantry. Swamps bog down armor, deserts leave troops exposed, lakes block the way. Roads are fast.<br>Every nation is at war with everyone. Be the last nation standing and new enemies rise – the last one lies across the sea.</div></div>`;
   const ji=document.getElementById('joinCode');if(ji){ji.addEventListener('keydown',e=>{if(e.key==='Enter')startJoin(ji.value);});
    ji.addEventListener('input',()=>{const v=ji.value.replace(/\D/g,'');if(v!==ji.value)ji.value=v;});}};
  lobRender=render;render();overlay.style.display='flex';
