@@ -92,6 +92,7 @@ function saveSel(){try{localStorage.setItem('starClash',JSON.stringify({nat:selN
 const SPEED=95,BOOST=190,TURN_P=1.75,TURN_Y=1.2,ROLL=2.8;
 const LASER_V=680,LASER_LIFE=1.45,LASER_DMG=9;
 const SHIP_R=3.6,CAR_HALF=74,CAR_R=21,ARENA=2600;
+const ENEMY_MISS=2.5; // enemy shots at your side spread this much wider
 const MATCH=12*60,CAR_HP=5000,FIGHTERS=6,RESPAWN=7,PLAYER_RESPAWN=4;
 
 // ---------- renderer & world ----------
@@ -363,7 +364,7 @@ function aiUpdate(s,dt){
   _aim.copy(_lead);const dist=s.pos.distanceTo(isCar?_lead:t.pos);
   fwdOf(s.q,_f);_l.subVectors(_lead,s.pos).normalize();const ang=Math.acos(clamp(_f.dot(_l),-1,1));
   if(ang<d.cone&&dist<(isCar?700:820)&&s.cd<=0){s.cd=d.cd*rnd(.85,1.25);s.gun^=1;const gp=_c.set(s.gun?2.9:-2.9,-.1,-1.5).applyQuaternion(s.q).add(s.pos);
-   const dir=_l.clone().add(new V3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(d.aim*(isCar?.4:1))).normalize();fireLaser(s,dir,false,gp)}
+   const dir=_l.clone().add(new V3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(d.aim*(isCar?.4:1)*(t.nat.isPlayer&&!s.nat.isPlayer?ENEMY_MISS:1))).normalize();fireLaser(s,dir,false,gp)}
   if(dist<(isCar?90:42)){s.mode='evade';s.modeT=rnd(1.6,3);_r.set(rnd(-1,1),rnd(-.6,.6),rnd(-1,1)).normalize();s.evade.copy(s.pos).addScaledVector(_f,isCar?380:260).addScaledVector(_r,300)}
   if(dist>650&&!isCar)s.boosting=s.boost>.4;
   if(!isCar&&dist<200)s.thr=.75}
@@ -379,7 +380,7 @@ function aiUpdate(s,dt){
 function updTurrets(c,dt){
  for(const t of c.turrets){t.cd-=dt;if(t.cd>0)continue;let best=null,bd=650*650;for(const s of ships){if(!s.alive||s.nat===c.nat)continue;const dd=s.pos.distanceToSquared(t.world);if(dd<bd){bd=dd;best=s}}
   if(!best){t.cd=.4;continue}t.cd=rnd(.45,.75);leadPoint(t.world,best,560,_lead);t.head.lookAt(_lead);t.head.rotateY(Math.PI);
-  const dir=_lead.sub(t.world).normalize().add(new V3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(.014)).normalize();fireLaser(c,dir,true,t.world)}}
+  const dir=_lead.sub(t.world).normalize().add(new V3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(.014*(best.nat.isPlayer?ENEMY_MISS:1))).normalize();fireLaser(c,dir,true,t.world)}}
 
 // ---------- player ----------
 function playerTargets(){return ships.filter(o=>o.alive&&o.nat!==player.nat).concat(carriers.filter(c=>c.alive&&c.nat!==player.nat))}
