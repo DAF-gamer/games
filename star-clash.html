@@ -96,6 +96,7 @@ const ASSIST_ANG=.09;// aim assist: lasers bend onto an enemy fighter's lead poi
 const LASER_V=680,LASER_LIFE=1.45,LASER_DMG=9;
 const SHIP_R=3.6,CAR_HALF=74,CAR_R=21,ARENA=2600;
 const ENEMY_MISS=2.5; // enemy shots at your side spread this much wider
+const WING_AIM=.5,WING_CD=.85;// your wingmen: shot spread and time between shots, compared with other AI pilots
 const MATCH=12*60,CAR_HP=5000,FIGHTERS=6,RESPAWN=7,PLAYER_RESPAWN=4;
 
 // ---------- renderer & world ----------
@@ -343,14 +344,21 @@ function steer(s,aim,dt,urgency){
 
 // ---------- AI ----------
 const DIFF=()=>DIFFS[selDiff];
+const isWing=s=>s.nat.isPlayer&&s!==player;// a computer pilot on your team
 function enemiesOf(s){return ships.filter(o=>o.alive&&o.nat!==s.nat)}
 function chooseTarget(s){
  const d=DIFF();let best=null,bs=1e9;fwdOf(s.q,_f);
  if(s.lastHit&&s.lastHit.alive&&s.lastHitT>0&&Math.random()<.6){s.target=s.lastHit;return}
  if(s.bomber){let bc=null,bd=1e9;for(const c of carriers)if(c.alive&&c.nat!==s.nat){const dd=c.pos.distanceTo(s.pos);if(dd<bd){bd=dd;bc=c}}if(bc){s.target=bc;return}}
- for(const o of ships){if(!o.alive||o.nat===s.nat)continue;let sc=o.pos.distanceTo(s.pos);if(sc>1600)continue;
-  _l.subVectors(o.pos,s.pos).normalize();sc*=1.4-_f.dot(_l)*.5;if(o===player)sc*=1.25-d.hunt*.45;if(sc<bs){bs=sc;best=o}}
- if(!best){let bc=null,bd=1e9;for(const c of carriers)if(c.alive&&c.nat!==s.nat){const dd=c.pos.distanceTo(s.pos);if(dd<bd){bd=dd;bc=c}}best=bc}
+ const wing=isWing(s)&&player.alive;
+ for(const o of ships){if(!o.alive||o.nat===s.nat)continue;let sc=o.pos.distanceTo(s.pos);if(sc>1600&&!(wing&&o.pos.distanceTo(player.pos)<1200))continue;
+  _l.subVectors(o.pos,s.pos).normalize();sc*=1.4-_f.dot(_l)*.5;if(o===player)sc*=1.25-d.hunt*.45;
+  // wingmen: protect you first, then your carrier, and help with whatever you are shooting at
+  if(wing){if(o.target===player)sc*=.35;else if(o.target===s.nat.carrier)sc*=.4;if(o===player.target)sc*=.6}
+  if(sc<bs){bs=sc;best=o}}
+ // no fighter nearby: wingmen join your carrier attack if you are making one, otherwise escort you (target null)
+ if(!best&&wing){const pt=player.target;best=pt&&pt.alive&&pt.turrets?pt:null}
+ else if(!best){let bc=null,bd=1e9;for(const c of carriers)if(c.alive&&c.nat!==s.nat){const dd=c.pos.distanceTo(s.pos);if(dd<bd){bd=dd;bc=c}}best=bc}
  s.target=best}
 const _aim=new V3(),_lead=new V3();
 function aiUpdate(s,dt){
@@ -366,11 +374,14 @@ function aiUpdate(s,dt){
   if(isCar){closestOnSeg(s.pos,t.a,t.b,_lead);_lead.y+=(s.id>.5?1:-1)*4}else leadPoint(s.pos,t,LASER_V+s.speed,_lead);
   _aim.copy(_lead);const dist=s.pos.distanceTo(isCar?_lead:t.pos);
   fwdOf(s.q,_f);_l.subVectors(_lead,s.pos).normalize();const ang=Math.acos(clamp(_f.dot(_l),-1,1));
-  if(ang<d.cone&&dist<(isCar?700:820)&&s.cd<=0){s.cd=d.cd*rnd(.85,1.25);s.gun^=1;const gp=_c.set(s.gun?2.9:-2.9,-.1,-1.5).applyQuaternion(s.q).add(s.pos);
-   const dir=_l.clone().add(new V3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(d.aim*(isCar?.4:1)*(t.nat.isPlayer&&!s.nat.isPlayer?ENEMY_MISS:1))).normalize();fireLaser(s,dir,false,gp)}
+  if(ang<d.cone&&dist<(isCar?700:820)&&s.cd<=0){s.cd=d.cd*rnd(.85,1.25)*(isWing(s)?WING_CD:1);s.gun^=1;const gp=_c.set(s.gun?2.9:-2.9,-.1,-1.5).applyQuaternion(s.q).add(s.pos);
+   const dir=_l.clone().add(new V3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(d.aim*(isCar?.4:1)*(t.nat.isPlayer&&!s.nat.isPlayer?ENEMY_MISS:1)*(isWing(s)?WING_AIM:1))).normalize();fireLaser(s,dir,false,gp)}
   if(dist<(isCar?90:42)){s.mode='evade';s.modeT=rnd(1.6,3);_r.set(rnd(-1,1),rnd(-.6,.6),rnd(-1,1)).normalize();s.evade.copy(s.pos).addScaledVector(_f,isCar?380:260).addScaledVector(_r,300)}
   if(dist>650&&!isCar)s.boosting=s.boost>.4;
   if(!isCar&&dist<200)s.thr=.75}
+ else if(isWing(s)&&player.alive){// nothing to fight: escort you, flying a loose formation behind and beside you
+  fwdOf(player.q,_f);_r.set(s.id>.5?1:-1,0,0).applyQuaternion(player.q);_aim.copy(player.pos).addScaledVector(_f,-60).addScaledVector(_r,40+s.id*50);
+  if(s.pos.distanceTo(player.pos)>500)s.boosting=s.boost>.3;else s.thr=.85}
  else{_aim.set(Math.sin(s.id*40+matchT*.05)*600,0,Math.cos(s.id*40+matchT*.05)*600)}
  // avoid carriers and rocks ahead, stay inside the arena
  fwdOf(s.q,_f);
