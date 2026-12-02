@@ -63,7 +63,7 @@ h1{font-size:clamp(40px,7vw,78px);margin:0;letter-spacing:.08em;font-weight:900;
   <div class="row"><button class="go" id="again">FLY AGAIN &#9654;</button><button class="opt" id="toMenu">Menu</button></div>
 </div></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
 <script>
 'use strict';
 // ---------- test hooks: ?selftest=SECONDS&report (autopilot flies your ship), &speed=N runs the sim N times faster, &shot=SECONDS posts a screenshot ----------
@@ -90,6 +90,7 @@ try{const s=JSON.parse(localStorage.getItem('starClash')||'{}');if(s.nat>=0&&s.n
 function saveSel(){try{localStorage.setItem('starClash',JSON.stringify({nat:selNat,diff:selDiff}))}catch(e){}}
 
 const SPEED=95,BOOST=190,TURN_P=1.75,TURN_Y=1.2,ROLL=2.8;
+const MOUSE_SENS=.0045,PLAYER_TURN=1.5;// your ship only: how far a mouse move pushes the stick, and how much faster than the AI you can turn
 const LASER_V=680,LASER_LIFE=1.45,LASER_DMG=9;
 const SHIP_R=3.6,CAR_HALF=74,CAR_R=21,ARENA=2600;
 const ENEMY_MISS=2.5; // enemy shots at your side spread this much wider
@@ -396,7 +397,7 @@ function playerControl(dt){
  let sx=stick.x,sy=stick.y;const m=Math.hypot(sx,sy);if(m<.05){sx=0;sy=0}
  if(keys.ArrowLeft)sx=-1;if(keys.ArrowRight)sx=1;if(keys.ArrowUp)sy=-1;if(keys.ArrowDown)sy=1;
  const roll=((keys.KeyA?1:0)-(keys.KeyD?1:0))*ROLL;
- rotateShip(s,-sy*TURN_P*N.turn,-sx*TURN_Y*N.turn,roll,dt);
+ rotateShip(s,-sy*TURN_P*N.turn*PLAYER_TURN,-sx*TURN_Y*N.turn*PLAYER_TURN,roll,dt);
  if(keys.KeyW)s.thr=Math.min(1,s.thr+dt*.6);if(keys.KeyS)s.thr=Math.max(.3,s.thr-dt*.6);
  s.boosting=(keys.ShiftLeft||keys.ShiftRight)&&s.boost>.02;
  s.cd-=dt;
@@ -526,7 +527,7 @@ addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouseL=mouseR=fal
 cv.addEventListener('mousedown',e=>{audioInit();if(state!=='play')return;if(!locked){requestLock();return}if(e.button===0)mouseL=true;if(e.button===2)mouseR=true});
 addEventListener('mouseup',e=>{if(e.button===0)mouseL=false;if(e.button===2)mouseR=false});
 addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('mousemove',e=>{if(state!=='play')return;if(locked){stick.x=clamp(stick.x+e.movementX*.0026,-1,1);stick.y=clamp(stick.y+e.movementY*.0026,-1,1);const m=Math.hypot(stick.x,stick.y);if(m>1){stick.x/=m;stick.y/=m}}});
+addEventListener('mousemove',e=>{if(state!=='play')return;if(locked){stick.x=clamp(stick.x+e.movementX*MOUSE_SENS,-1,1);stick.y=clamp(stick.y+e.movementY*MOUSE_SENS,-1,1);const m=Math.hypot(stick.x,stick.y);if(m>1){stick.x/=m;stick.y/=m}}});
 function requestLock(){wantLock=true;try{const r=cv.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}}
 document.addEventListener('pointerlockchange',()=>{const was=locked;locked=document.pointerLockElement===cv;document.getElementById('clickHint').classList.toggle('hide',locked||state!=='play');if(was&&!locked&&state==='play')setPause(true)});
 function setPause(p){if(p){state='paused';mouseL=mouseR=false;document.getElementById('pause').classList.remove('hide')}}
