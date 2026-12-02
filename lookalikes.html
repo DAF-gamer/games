@@ -163,6 +163,87 @@
   #fade { position:fixed; inset:0; background:#000; opacity:0; pointer-events:none; transition:opacity 1.2s; }
   @media (max-width:700px) { #goal { max-width:90vw; top:auto; bottom:64px; } #tasks { top:auto; bottom:70px; right:8px; min-width:0; font-size:13px; } .card h1 { font-size:32px; } }
 </style>
+<!--fsa--><script data-game="lookalikes">
+(function(){
+var HERE=(document.currentScript&&document.currentScript.getAttribute('data-game'))||'home';
+var GAMES=[
+ {id:'hellhall',name:'Hellhall',genre:'Zombie shooter',c:'#d8452a',d:'Survive three waves of zombies in a sealed-off town.'},
+ {id:'lookalikes',name:'Watchers',genre:'Night shift horror',c:'#7fd6b0',d:'Work the midnight shift and refuse the customers who only look human.'},
+ {id:'prop-pilot',name:'Prop Pilot',genre:'Flight combat',c:'#e8a33d',d:'Defend your runway and unlock the F-16 and F-22.'},
+ {id:'high-command',name:'High Command',genre:'Real-time strategy',c:'#5fa8e8',d:'Lead a nation to war and conquer the map.'},
+ {id:'fourth-and-goal',name:'Fourth & Goal',genre:'Football',c:'#ffcc33',d:'Quarterback a team through a season and the playoffs.'}];
+var MEDALS=[
+ {id:'hh-wave3',g:'hellhall',n:'Still Standing',h:'Reach wave 3'},
+ {id:'hh-clear',g:'hellhall',n:'Quarantine Lifted',h:'Clear all three waves'},
+ {id:'hh-shotgun',g:'hellhall',n:'Boomstick',h:'Clear all three waves with the shotgun'},
+ {id:'wl-home',g:'lookalikes',n:'Morning Bus',h:'Survive the night and ride the bus home'},
+ {id:'wl-catch5',g:'lookalikes',n:'Sharp Eyes',h:'Catch 5 lookalikes at the register in one night'},
+ {id:'wl-a',g:'lookalikes',n:'Employee of the Month',h:'Make it home with a store rating of A or better'},
+ {id:'pp-wave1',g:'prop-pilot',n:'First Sortie',h:'Clear a wave'},
+ {id:'pp-wave5',g:'prop-pilot',n:'Ace',h:'Clear 5 waves in one flight'},
+ {id:'pp-jet',g:'prop-pilot',n:'Jet Age',h:'Buy a jet in the hangar'},
+ {id:'hc-win',g:'high-command',n:'Conqueror',h:'Win a war'},
+ {id:'hc-hard',g:'high-command',n:'Iron Will',h:'Win a war on Hard'},
+ {id:'fg-win',g:'fourth-and-goal',n:'In the Win Column',h:'Win a game you play'},
+ {id:'fg-playoff',g:'fourth-and-goal',n:'Playoff Football',h:'Win a playoff game you play'},
+ {id:'fg-champ',g:'fourth-and-goal',n:'Grand Bowl Champions',h:'Win the Grand Bowl'}];
+var REWARDS=[
+ {g:'prop-pilot',need:1,t:'+500 hangar points for every medal you earn in another game'},
+ {g:'hellhall',need:3,t:'Start every run with an extra magazine'},
+ {g:'high-command',need:3,t:'Start every war with +250 funds'}];
+function get(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v&&typeof v==='object'?v:d}catch(e){return d}}
+function put(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+var FILE=location.protocol==='file:';
+function href(id){return id==='home'?(FILE?'index.html':'/'):(FILE?id+'.html':'/'+id)}
+function game(id){for(var i=0;i<GAMES.length;i++)if(GAMES[i].id===id)return GAMES[i];return null}
+function medals(){return get('fsMedals',{})}
+function bonus(g){g=g||HERE;var m=medals(),n=0;MEDALS.forEach(function(x){if(m[x.id]&&x.g!==g)n++});return n}
+
+var css='.fsa-strip{box-sizing:border-box;width:100%;max-width:600px;margin:16px auto 0;padding:14px 16px 12px;border-radius:14px;background:#11151c;border:1px solid #2a313c;color:#e8ebf0;text-align:left;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;cursor:default}'
++'.fsa-strip .fsa-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 10px;font-weight:800;letter-spacing:.08em;font-size:12px;color:#9aa4b2;text-transform:uppercase}'
++'.fsa-strip .fsa-h a{color:#e8a33d;text-decoration:none;letter-spacing:0;text-transform:none;font-size:13px;font-weight:700}'
++'.fsa-strip .fsa-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}'
++'.fsa-strip a.fsa-c{display:block;padding:10px 12px;border-radius:10px;background:#171b22;border:1px solid #2a313c;border-left:4px solid var(--fc);color:#e8ebf0;text-decoration:none;transition:transform .12s,border-color .12s}'
++'.fsa-strip a.fsa-c:hover,.fsa-strip a.fsa-c:focus-visible{transform:translateY(-2px);border-color:var(--fc);outline:none}'
++'.fsa-strip .fsa-n{font-weight:800;font-size:15px;color:#fff}.fsa-strip .fsa-k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--fc);font-weight:700}'
++'.fsa-strip .fsa-d{font-size:12.5px;color:#9aa4b2;margin-top:3px}.fsa-strip .fsa-new{font-size:10px;font-weight:800;color:#111;background:var(--fc);border-radius:4px;padding:0 4px;margin-left:6px;vertical-align:2px}'
++'.fsa-strip .fsa-m{margin-top:10px;font-size:12.5px;color:#9aa4b2}.fsa-strip .fsa-m em{font-style:normal;color:#ffd54a;font-weight:700}'
++'#fsa-toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-140%);z-index:2147483000;background:#11151c;color:#e8ebf0;border:1px solid #ffd54a;border-radius:12px;padding:10px 16px;box-shadow:0 8px 30px rgba(0,0,0,.5);font:14px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;transition:transform .35s;pointer-events:none;max-width:92vw;text-align:center}'
++'#fsa-toast.on{transform:translate(-50%,0)}#fsa-toast div{font-weight:800;color:#ffd54a;font-size:15px}';
+function addCss(){if(document.getElementById('fsa-css'))return;var s=document.createElement('style');s.id='fsa-css';s.textContent=css;(document.head||document.documentElement).appendChild(s)}
+addCss();
+
+var tq=[],tOn=false;
+function toast(title,sub){tq.push([title,sub]);if(!tOn)nextToast()}
+function nextToast(){var x=tq.shift();if(!x){tOn=false;return}tOn=true;
+ var t=document.getElementById('fsa-toast');if(!t){if(!document.body){tq.unshift(x);tOn=false;return}t=document.createElement('div');t.id='fsa-toast';document.body.appendChild(t)}
+ t.innerHTML='<div>'+esc(x[0])+'</div>'+esc(x[1]);void t.offsetWidth;t.className='on';
+ setTimeout(function(){t.className='';setTimeout(nextToast,400)},3600)}
+
+function award(id){var m=medals();if(m[id])return false;var x=null;MEDALS.forEach(function(q){if(q.id===id)x=q});if(!x)return false;
+ m[id]=new Date().toISOString().slice(0,10);put('fsMedals',m);
+ var have=0;for(var k in m)have++;
+ toast('🏅 Medal: '+x.n,x.h+' · '+have+' of '+MEDALS.length+' medals. Medals unlock bonuses in the other games.');
+ return true}
+
+function picks(){var p=get('fsPlayed',{});return GAMES.filter(function(g){return g.id!==HERE}).map(function(g){return{g:g,t:p[g.id]||0,r:Math.random()}})
+ .sort(function(a,b){return a.t-b.t||a.r-b.r}).slice(0,3)}
+function strip(){var m=medals(),have=0;for(var k in m)have++;
+ var mine=MEDALS.filter(function(x){return x.g===HERE}),gotHere=mine.filter(function(x){return m[x.id]}).length;
+ var next=mine.filter(function(x){return!m[x.id]})[0];
+ var rw=REWARDS.filter(function(r){return r.g===HERE})[0];
+ var line='Medals: <em>'+have+' / '+MEDALS.length+'</em>'+(mine.length?' · this game '+gotHere+' / '+mine.length:'')+(next?' · next: '+esc(next.h):'');
+ if(rw)line+='<br>Bonus here from medals in other games: '+esc(rw.t)+(bonus()>=rw.need?' <em>(active)</em>':' (needs '+rw.need+')');
+ else line+='<br>Medals from this game unlock bonuses in Prop Pilot, Hellhall and High Command.';
+ return '<div class="fsa-strip" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()"><div class="fsa-h">Keep playing at Fight Scramble<a href="'+href('home')+'">All games &amp; medals →</a></div><div class="fsa-g">'
+ +picks().map(function(x){var g=x.g;return '<a class="fsa-c" style="--fc:'+g.c+'" href="'+href(g.id)+'"><div class="fsa-k">'+esc(g.genre)+'</div><div class="fsa-n">'+esc(g.name)+(x.t?'':'<i class="fsa-new">NEW</i>')+'</div><div class="fsa-d">'+esc(g.d)+'</div></a>'}).join('')
+ +'</div><div class="fsa-m">'+line+'</div></div>'}
+
+if(HERE!=='home'){var p=get('fsPlayed',{});p[HERE]=Date.now();put('fsPlayed',p);try{localStorage.setItem('fsLast',HERE)}catch(e){}}
+window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award,strip:strip,bonus:bonus,medals:medals,href:href,game:game,played:function(){return get('fsPlayed',{})},toast:toast};
+})();
+</script><!--/fsa-->
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -3914,6 +3995,13 @@ function endGame(how) {
     ['Change mistakes', G.mistakes + (G.drawerOff ? ` (drawer ${G.drawerOff > 0 ? 'short' : 'over'} ${money(Math.abs(G.drawerOff))})` : '')],
   ];
   $('endStats').innerHTML = rows.map(r => `<span>${r[0]}</span><span>${r[1]}</span>`).join('');
+  if (window.FSArcade) {
+    if (how === "home") FSArcade.award("wl-home");
+    if (G.caught >= 5) FSArcade.award("wl-catch5");
+    if (how === "home" && G.rating >= 80) FSArcade.award("wl-a");
+    const old = document.querySelector("#end .fsa-strip"); if (old) old.remove();
+    $("end").querySelector(".card button.big").insertAdjacentHTML("afterend", FSArcade.strip());
+  }
   $('end').classList.remove('hide');
   $('fade').style.opacity = 0;
 }
