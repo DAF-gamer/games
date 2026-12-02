@@ -1,0 +1,12 @@
+# Security headers for every page (Cloudflare Pages reads this file; it is not served).
+# Content-Security-Policy: the only outside code allowed is the 3D library from cdnjs / jsDelivr;
+# the only outside connections are the visitor counter (abacus) and Wikipedia (Watchers' in-game search);
+# the only frame allowed inside a page is YouTube (Watchers' TV); no other site may put our pages in a frame.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src 'self' data:; font-src 'self' data:; connect-src 'self' https://abacus.jasoncameron.dev https://en.wikipedia.org; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests
+  X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000
+  Cross-Origin-Opener-Policy: same-origin
