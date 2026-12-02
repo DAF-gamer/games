@@ -92,6 +92,7 @@ function saveSel(){try{localStorage.setItem('starClash',JSON.stringify({nat:selN
 const SPEED=95,BOOST=190,TURN_P=1.75,TURN_Y=1.2,ROLL=2.8;
 const MOUSE_SENS=.0045,PLAYER_TURN=1.5;// your ship only: how far a mouse move pushes the stick, and how much faster than the AI you can turn
 const LEAD_RANGE=1200;// enemy fighters closer than this (about laser reach) show a lead marker
+const ASSIST_ANG=.09;// aim assist: lasers bend onto an enemy fighter's lead point if it is within this angle (~5°) of your nose
 const LASER_V=680,LASER_LIFE=1.45,LASER_DMG=9;
 const SHIP_R=3.6,CAR_HALF=74,CAR_R=21,ARENA=2600;
 const ENEMY_MISS=2.5; // enemy shots at your side spread this much wider
@@ -391,6 +392,10 @@ function pickTarget(mode){if(!player||!player.alive)return;const list=playerTarg
  const sc=o=>{_l.subVectors(o.pos,player.pos);const d=_l.length();return d*(2.2-_f.dot(_l.normalize()))};
  list.sort((a,b)=>sc(a)-sc(b));
  if(mode==='next'){const i=list.indexOf(player.target);player.target=list[(i+1)%list.length]}else player.target=list[0];player.lockT=0}
+// aim assist: the direction to the lead point of the enemy fighter nearest your nose (within ASSIST_ANG and laser range), or null
+function assistDir(s){fwdOf(s.q,_f);let best=null,bestA=ASSIST_ANG;
+ for(const e of ships){if(!e.alive||e.nat===s.nat||e.pos.distanceTo(s.pos)>LEAD_RANGE)continue;leadPoint(s.pos,e,LASER_V+s.speed,_lead);_l.subVectors(_lead,s.pos);const a=_f.angleTo(_l);if(a<bestA){bestA=a;best=_l.clone().normalize()}}
+ return best}
 function playerControl(dt){
  const s=player,N=NATIONS[s.nat.i];
  if(AUTOPILOT){const keepT=s.target;aiUpdate(s,dt);if(Math.random()<.004&&s.missiles>0&&s.target&&s.lockT>.8){fireMissile(s,s.target);s.missiles--;s.lockT=0}updLock(dt);return}
@@ -405,7 +410,7 @@ function playerControl(dt){
  if(!s.target||!s.target.alive)pickTarget();
  updLock(dt);
  if((mouseL||keys.Space)&&s.cd<=0){s.cd=.1;s.gun^=1;const gp=_c.set(s.gun?2.9:-2.9,-.1,-1.5).applyQuaternion(s.q).add(s.pos).clone();fwdOf(s.q,_f);let dir=_f.clone();
-  const t=s.target;if(t&&!t.turrets){leadPoint(s.pos,t,LASER_V+s.speed,_lead);_l.subVectors(_lead,s.pos);if(_l.length()<900&&_f.angleTo(_l)<.06)dir=_l.normalize()}
+  const a=assistDir(s);if(a)dir=a;
   fireLaser(s,dir,false,gp)}
  if((mouseR||keys.KeyF)&&s.lockT>=.8&&s.missiles>0&&s.mslCD<=0){fireMissile(s,s.target);s.missiles--;s.lockT=.35;s.mslCD=.6}
  s.mslCD=(s.mslCD||0)-dt;
@@ -489,7 +494,7 @@ function drawHUD(){
     if(player.lockT>0){const f=Math.min(1,player.lockT/.8),r=sz*(1.6-f*.7);hx.strokeStyle=f>=1?'#ff4040':'#ffd27a';hx.lineWidth=2;hx.beginPath();hx.arc(p.x,p.y,r,0,7);hx.stroke();if(f>=1){hx.fillStyle='#ff4040';hx.textAlign='center';hx.fillText('LOCKED',p.x,p.y+r+12)}}
     if(!isCar){leadPoint(player.pos,t,LASER_V+player.speed,_lead);const lp=toScreen(_lead);if(!lp.behind){hx.strokeStyle='#fff';hx.lineWidth=1.5;hx.beginPath();hx.arc(lp.x,lp.y,5,0,7);hx.stroke();hx.globalAlpha=.35;hx.beginPath();hx.moveTo(p.x,p.y);hx.lineTo(lp.x,lp.y);hx.stroke();hx.globalAlpha=1}}}}
   // crosshair at aim point ahead
-  const aim=toScreen(_c.copy(fwdOf(player.q,_f)).multiplyScalar(400).add(player.pos));hx.strokeStyle='rgba(180,230,255,.9)';hx.lineWidth=1.5;
+  const aim=toScreen(_c.copy(fwdOf(player.q,_f)).multiplyScalar(400).add(player.pos));hx.strokeStyle=assistDir(player)?'#6dff8a':'rgba(180,230,255,.9)';hx.lineWidth=1.5;// green: shots will be aim-assisted
   hx.beginPath();hx.arc(aim.x,aim.y,11,0,7);hx.moveTo(aim.x-22,aim.y);hx.lineTo(aim.x-14,aim.y);hx.moveTo(aim.x+14,aim.y);hx.lineTo(aim.x+22,aim.y);hx.moveTo(aim.x,aim.y+14);hx.lineTo(aim.x,aim.y+20);hx.stroke();
   // mouse stick
   if(!AUTOPILOT){const R=Math.min(W,H)*.16;hx.globalAlpha=.25;hx.strokeStyle='#bfe3ff';hx.beginPath();hx.arc(W/2,H/2,R,0,7);hx.stroke();hx.globalAlpha=.8;hx.fillStyle='#bfe3ff';hx.beginPath();hx.arc(W/2+stick.x*R,H/2+stick.y*R,3.5,0,7);hx.fill();hx.globalAlpha=1}
