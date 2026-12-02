@@ -91,6 +91,7 @@ function saveSel(){try{localStorage.setItem('starClash',JSON.stringify({nat:selN
 
 const SPEED=95,BOOST=190,TURN_P=1.75,TURN_Y=1.2,ROLL=2.8;
 const MOUSE_SENS=.0045,PLAYER_TURN=1.5;// your ship only: how far a mouse move pushes the stick, and how much faster than the AI you can turn
+const LEAD_RANGE=1200;// enemy fighters closer than this (about laser reach) show a lead marker
 const LASER_V=680,LASER_LIFE=1.45,LASER_DMG=9;
 const SHIP_R=3.6,CAR_HALF=74,CAR_R=21,ARENA=2600;
 const ENEMY_MISS=2.5; // enemy shots at your side spread this much wider
@@ -472,7 +473,10 @@ function drawHUD(){
  // markers on ships and carriers
  for(const s of ships){if(!s.alive||s===player)continue;const d=s.pos.distanceTo(camera.position);if(d>2200)continue;const p=toScreen(s.pos);if(p.behind||p.x<0||p.x>W||p.y<0||p.y>H)continue;
   const sz=clamp(900/d,6,22),col=NATIONS[s.nat.i].css;hx.strokeStyle=col;hx.lineWidth=1.5;
-  if(s.nat===me){hx.globalAlpha=.7;hx.beginPath();hx.arc(p.x,p.y,sz*.6,0,7);hx.stroke();hx.globalAlpha=1}else{hx.strokeRect(p.x-sz/2,p.y-sz/2,sz,sz)}}
+  if(s.nat===me){hx.globalAlpha=.7;hx.beginPath();hx.arc(p.x,p.y,sz*.6,0,7);hx.stroke();hx.globalAlpha=1}else{hx.strokeRect(p.x-sz/2,p.y-sz/2,sz,sz);
+   // lead marker on every enemy fighter in laser range: aim here to hit it (your target gets the bigger white one below)
+   if(player.alive&&s!==player.target&&s.pos.distanceTo(player.pos)<LEAD_RANGE){leadPoint(player.pos,s,LASER_V+player.speed,_lead);const lp=toScreen(_lead);
+    if(!lp.behind){hx.beginPath();hx.arc(lp.x,lp.y,4,0,7);hx.stroke();hx.globalAlpha=.3;hx.beginPath();hx.moveTo(p.x,p.y);hx.lineTo(lp.x,lp.y);hx.stroke();hx.globalAlpha=1}}}}
  for(const c of carriers){if(!c.alive)continue;const p=toScreen(_c.set(c.pos.x,c.pos.y+34,c.pos.z));if(p.behind)continue;const w=70;hx.fillStyle=NATIONS[c.nat.i].css;hx.textAlign='center';hx.fillText(c.nat.short+' CARRIER',p.x,p.y-12);bar(p.x-w/2,p.y-2,w,5,c.hp/c.max,NATIONS[c.nat.i].css)}
  if(player.alive){
   // target box, lead, lock
