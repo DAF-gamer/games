@@ -68,17 +68,6 @@ canvas{display:block}
 .diff button.on{background:var(--accent);color:#222}
 .go{background:var(--accent);color:#222;font-weight:800;letter-spacing:.15em;border:0;border-radius:6px;padding:11px 26px;cursor:pointer;font-size:14px}
 .help{font-size:12px;color:var(--muted);line-height:1.6;margin-top:16px;columns:2}
-.nbtn:disabled{opacity:.45;cursor:default}
-.nbtn .tag{float:right;font-size:11px;font-weight:700;background:var(--accent);color:#222;border-radius:4px;padding:1px 6px}
-.go:disabled{opacity:.45;cursor:default}
-.mp{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:13px}
-.mp .sec{margin-top:0}
-.mp-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.mp button.ghost{background:#26323c;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:7px 14px;cursor:pointer;font-size:13px}
-.mp button.ghost:hover{border-color:var(--accent)}
-.mp input{background:#11181d;border:1px solid var(--line);color:var(--text);border-radius:5px;padding:7px 10px;font-size:14px;width:110px;letter-spacing:.2em;text-transform:uppercase}
-.code{font-size:22px;font-weight:800;letter-spacing:.3em;color:var(--accent);background:#11181d;border-radius:6px;padding:4px 12px}
-.mp .note{color:var(--muted);font-size:12px;margin-top:8px;line-height:1.5}
 /* phones & tablets: on-screen buttons over the map, and touch gestures on the canvas */
 body{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #cv{touch-action:none}
@@ -107,7 +96,6 @@ body.touch #tbtns{display:flex}
  #overlay{align-items:flex-start;overflow:auto;padding:10px 0}
 }
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 </head>
 <body>
 <div id="top">
@@ -130,7 +118,7 @@ window.addEventListener('error',e=>{window.__errors.push(e.message+' @'+e.lineno
 
 // ================= WORLD DATA =================
 // The world is 1.5x the original continent. Polygons are written with straight edges here and
-// roughened into natural coastlines/borders at load (see roughen) – deterministically, so host and guest match.
+// roughened into natural coastlines/borders at load (see roughen) – deterministically, so the map is the same every game.
 const W=2400,H=1590,CS=10,GW=240,GH=159,SC=1.5;// SC: how much bigger than the original map (scales AI distances)
 const NATIONS=[
  {id:0,name:'Demeris',color:'#3d7a58',light:'#dbe9df',poly:[[646.5,52.5],[1908,52.5],[2169,216],[1995,772.5],[1297.5,732],[775.5,648]],label:[1140,190],
@@ -205,7 +193,7 @@ const TERRAIN=[
  {x:1560,y:1185,rx:60,ry:34,lake:1,name:'Silverlake',lx:1560,ly:1189},
  {x:2318,y:330,rx:44,ry:30,lake:1,name:'Frost Lake',lx:2318,ly:334},
 ];
-// ---- deterministic randomness for the map (Math.random would make host and guest maps differ) ----
+// ---- deterministic randomness for the map (seeded, so the map is the same every game) ----
 function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 // wiggly blob edge: radius multiplier at a given angle, fixed per feature
 function blobR(e,a){const s=e.x*.37+e.y*.71;return 1+.16*Math.sin(3*a+s)+.09*Math.sin(5*a+s*1.7)+.05*Math.sin(9*a+s*2.3);}
@@ -231,7 +219,7 @@ function meander(pts){const out=[pts[0]];// rivers: same idea, smaller wiggles
   (function d(A,B){const dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<16)return;const o=(rng()*2-1)*L*.18,M=[(A[0]+B[0])/2-dy/L*o,(A[1]+B[1])/2+dx/L*o];d(A,M);seg.push(M);d(M,B);})(P,Q);
   out.push(...seg,Q);}return out;}
 // shown on the start screen; update it with each feature or fix so testers know which build they have
-const VERSION='Phone controls + full screen · Dec 1, 2026';
+const VERSION='Solo only (online play removed) · Dec 1, 2026';
 const touchDev=('ontouchstart' in window)||navigator.maxTouchPoints>0;// phone / tablet: show tap-style help and the on-map buttons
 if(touchDev)document.body.classList.add('touch');
 // Full screen on phones/tablets. Browsers only allow it from a tap, so go full screen on the player's first tap
@@ -406,19 +394,18 @@ function astar(sx,sy,tx,ty,cf){
 let nations=[],cities=[],units=[],fx=[],time=0,player=3,diff=DIFFS.normal,speed=0,started=false,gameOver=false,uid=1;
 let selection=new Set(),selCity=null,mapDirty=true,aiClock=0,endClock=0,testMode=false;
 let profile=null;// what the player tended to build in past games (localStorage), see saveProfile
-// humans: the nations controlled by people. `player` is the nation of whoever sits at THIS screen.
-// Multiplayer (mp): 'host' runs the real simulation; 'guest' only mirrors snapshots and sends orders.
-let humans=[],mp=null,peer=null,conn=null,guestNation=-1,winner=-1,lostShown=new Set();
+// humans: the nations controlled by a person ([player] in a game, empty in the AI-only self-test)
+let humans=[];
 const isHuman=n=>humans.includes(n);
 // peace: nobody can fire or capture until peaceUntil (start of game, and briefly when a new nation rises)
 let peaceUntil=0,peaceOver=true;const atPeace=()=>time<peaceUntil;
 function borderCheck(){// marching into enemy territory during the peace starts the war
  for(const u of units){if(!isHuman(u.nation)||u.dead||u.inside||u.state==='landed')continue;
   for(const c of cities)if(c.owner!==u.nation&&nations[c.owner].alive&&pip(u.x,u.y,c.region)){peaceUntil=time;peaceOver=true;
-   logFor(u.nation,`<b>Your forces crossed into ${nations[c.owner].name}'s territory – war has begun!</b>`,`<b>${nations[u.nation].name}'s forces crossed into ${nations[c.owner].name}'s territory – war has begun!</b>`,'#e66');return;}}}
+   log(`<b>Your forces crossed into ${nations[c.owner].name}'s territory – war has begun!</b>`,'#e66',u.nation);return;}}}
 function initState(){
  nations=NATIONS.map(n=>({...n,funds:500,income:0,alive:!n.late,dormant:!!n.late,capital:null,target:null,targetT:-999,lost:0,built:0,blockade:false,mem:newMem(),wave:null,auto:true}));
- profile=mp?null:loadProfile();winner=-1;lostShown=new Set();
+ profile=loadProfile();
  buildGrid();
  cities=[];CITY_DEFS.forEach((d,i)=>{if(!NATIONS[d.n].late)cities[i]=makeCity(d,i);});
  for(const n of nations)n.capital=cities.find(c=>c.owner===n.id&&CITY_DEFS[c.id].cap)||null;
@@ -438,7 +425,7 @@ function cityGeo(c){// region = voronoi cell within its original nation; seaPt =
  const s=nearestPass(cellOf(c.x,c.y),CF.sea,14);if(s>=0){c.seaPt={x:cellX(s),y:cellY(s)};c.seaD=dist(c,c.seaPt);}}
 const LATE_FORCES={4:{cap:['inf','inf','inf','inf','inf','tank','tank','tank','art','art','aa','aa','ftr','ftr','bmb'],city:['inf','inf','tank'],port:['dd']},
  5:{cap:['inf','inf','inf','inf','art','art','aa','aa','ftr','ftr','bmb','bb','dd'],city:['inf','inf','aa'],port:['dd']}};
-function activateGeo(id){// map side of a nation rising: land, cities, regions (also run by the guest's mirror)
+function activateGeo(id){// map side of a nation rising: land, cities, regions
  const n=nations[id];n.dormant=false;n.alive=true;buildGrid();
  const fresh=[];CITY_DEFS.forEach((d,i)=>{if(d.n===id){cities[i]=makeCity(d,i);fresh.push(cities[i]);}});
  for(const c of fresh)cityGeo(c);
@@ -472,12 +459,9 @@ function isBlockaded(n){const ports=cities.filter(c=>c.owner===n&&c.seaPt);
  for(const e of units){if(e.dead||e.nation===n||UT[e.type].dom!=='sea'||e.type==='tr')continue;for(const c of ports)if(dist(e,c.seaPt)<110)return true;}return false;}
 const farmTown=c=>c.farm&&nations[c.owner].capital!==c;// farm towns are not military bases: infantry only
 const canBuild=(c,k)=>k==='icbm'?icbmOn(c.owner)&&nations[c.owner].capital===c:farmTown(c)?k==='inf':UT[k].dom==='sea'?c.port&&!!c.seaPt:true;
-function showLog(msg,col,ds){const el=document.getElementById('log');const d=document.createElement('div');d.innerHTML=`<span class="t">${ds||dateStr(true)}</span>`+(col?`<span style="color:${col}">●</span> `:'')+msg;el.prepend(d);while(el.children.length>80)el.lastChild.remove();}
-// log(msg,col)  -> everyone;  log(msg,col,n) -> only the human commanding nation n
-function log(msg,col,to){if(mp==='guest')return;// the guest only shows dispatches the host sends
- if(to==null||to===player)showLog(msg,col);
- if(mp==='host'&&(to==null||to===guestNation))send({t:'log',m:msg,c:col,d:dateStr(true)});}
-function logFor(n,you,other,col){log(you,col,n);if(other)for(const h of humans)if(h!==n)log(other,col,h);}
+function showLog(msg,col){const el=document.getElementById('log');const d=document.createElement('div');d.innerHTML=`<span class="t">${dateStr(true)}</span>`+(col?`<span style="color:${col}">●</span> `:'')+msg;el.prepend(d);while(el.children.length>80)el.lastChild.remove();}
+// log(msg,col)  -> always shown;  log(msg,col,n) -> only shown if you command nation n
+function log(msg,col,to){if(to==null||to===player)showLog(msg,col);}
 function dateStr(short){const h=Math.floor(time),d=Math.floor(h/24)+1;return short?`D${d} ${String(h%24).padStart(2,'0')}h`:`Day ${d}, ${String(h%24).padStart(2,'0')}:00`;}
 
 // ================= ORDERS =================
@@ -696,7 +680,7 @@ function newMem(){return {dealt:{},lost:{},built:{},fails:{},waveAdd:0};}
 const PKEY='highCommand.playerProfile';
 function loadProfile(){try{const p=JSON.parse(localStorage.getItem(PKEY));if(p&&p.mix)return p;}catch(e){}return null;}
 function saveProfile(){// blends this game's build mix into the profile loaded at game start, so repeat saves are safe
- if(testMode||mp||!started||!nations[player])return;const b=nations[player].mem.built;let tot=0;for(const k in b)tot+=b[k];if(tot<5)return;
+ if(testMode||!started||!nations[player])return;const b=nations[player].mem.built;let tot=0;for(const k in b)tot+=b[k];if(tot<5)return;
  const old=profile?profile.mix:{},w=profile?.6:0,mix={};for(const k in UT)mix[k]=(old[k]||0)*w+(b[k]||0)/tot*(1-w);
  try{localStorage.setItem(PKEY,JSON.stringify({mix,games:(profile?profile.games:0)+1}));}catch(e){}}
 function enemyMix(n,my){// cost-weighted share of each enemy unit type; units near our cities count double
@@ -809,17 +793,14 @@ function aiThink(n){
   else{let tg=null;if(threats.length&&threats[0].near)tg=threats[0].near;else if(tgt&&tgt.gar>0)tg=tgt;
    if(tg&&ok(tg)){if(!u.order||u.order.target!==tg)u.order={type:'attack',target:tg};}else if(u.state==='landed')u.order=null;}}
 }
-// Every nation is at war with every other, humans included. When only one nation is left and it is human,
-// the late nations rise one by one; beat the last of them to win. A human knocked out early can keep watching.
+// Every nation is at war with every other. When only your nation is left, the late nations rise one by one;
+// beat the last of them to win.
 function checkEnd(){if(gameOver||testMode||!started)return;
- for(const h of humans)if(!nations[h].alive&&!lostShown.has(h)){lostShown.add(h);
-  if(humans.some(o=>nations[o].alive)){log(`<b>${nations[h].name}'s commander has been defeated.</b>`,nations[h].color);
-   if(h===player)showOut();else if(h===guestNation)send({t:'ev',k:'out'});}}
  const alive=nations.filter(n=>n.alive);
- if(!humans.some(h=>nations[h].alive))endGame(-1);
- else if(alive.length===1&&isHuman(alive[0].id)){const next=nations.find(n=>n.dormant);
-  if(next){activateNation(next.id);setSpeed(0);showPhase(next);send({t:'ev',k:'phase',id:next.id});}else endGame(alive[0].id);}}
-function endGame(w){gameOver=true;winner=w;setSpeed(0);showEnd(w===player);send({t:'ev',k:'end',w});}
+ if(!nations[player].alive)endGame(false);
+ else if(alive.length===1){const next=nations.find(n=>n.dormant);
+  if(next){activateNation(next.id);setSpeed(0);showPhase(next);}else endGame(true);}}
+function endGame(win){gameOver=true;setSpeed(0);showEnd(win);}
 
 // ================= RENDER =================
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),gameEl=document.getElementById('game');
@@ -1036,7 +1017,7 @@ function unitAt(wx,wy,ownOnly){const s=iconS();let best=null,bd=1e9;
 function cityAt(wx,wy){const s=iconS();for(const c of cities)if(Math.hypot(c.x-wx,c.y-wy)<11*s)return c;return null;}
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('mousedown',e=>{if(!started)return;const r=cv.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
- if(nukeAim&&(e.button===0||e.button===2)){nukeAim=false;if(e.button===0){const w=toWorld(sx,sy);command({c:'nuke',x:w.x,y:w.y});}panelDirty=true;return;}
+ if(nukeAim&&(e.button===0||e.button===2)){nukeAim=false;if(e.button===0){const w=toWorld(sx,sy);runCmd(player,{c:'nuke',x:w.x,y:w.y});}panelDirty=true;return;}
  if(e.button===0)drag={sx,sy,cx:sx,cy:sy,box:false,shift:e.shiftKey,force:e.ctrlKey||e.altKey||e.metaKey};
  else if(e.button===1){e.preventDefault();panDrag={sx,sy,cx:cam.x,cy:cam.y};}
  else if(e.button===2){const w=toWorld(sx,sy);rightClick(w.x,w.y,e.ctrlKey||e.altKey||e.metaKey);}});
@@ -1083,7 +1064,7 @@ function touchEnd(e,cancel){e.preventDefault();if(!tch||e.touches.length)return;
  if(t.mode!=='one'||cancel){drag=null;return;}
  if(drag){const d=drag;drag=null;release(d);return;}
  if(t.moved)return;
- if(nukeAim){nukeAim=false;const w=toWorld(t.sx,t.sy);command({c:'nuke',x:w.x,y:w.y});panelDirty=true;return;}
+ if(nukeAim){nukeAim=false;const w=toWorld(t.sx,t.sy);runCmd(player,{c:'nuke',x:w.x,y:w.y});panelDirty=true;return;}
  release({sx:t.sx,sy:t.sy,cx:t.sx,cy:t.sy,box:false,shift:false,force:false});}
 cv.addEventListener('touchend',e=>touchEnd(e,false),{passive:false});
 cv.addEventListener('touchcancel',e=>touchEnd(e,true),{passive:false});
@@ -1098,21 +1079,21 @@ cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientR
  cam.z*=Math.exp(-e.deltaY*.0015);clampCam();cam.x=w.x-sx/cam.z;cam.y=w.y-sy/cam.z;clampCam();},{passive:false});
 window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(!started||gameOver)return;
  if(e.target&&e.target.tagName==='INPUT')return;
- if(e.key===' '){e.preventDefault();askSpeed(speed===0?(setSpeed.last||1):0);}
- else if(e.key==='1')askSpeed(1);else if(e.key==='2')askSpeed(2);else if(e.key==='3')askSpeed(4);
+ if(e.key===' '){e.preventDefault();setSpeed(speed===0?(setSpeed.last||1):0);}
+ else if(e.key==='1')setSpeed(1);else if(e.key==='2')setSpeed(2);else if(e.key==='3')setSpeed(4);
  else if(e.key==='Escape')deselect();
  else if(e.key.toLowerCase()==='x'){stopSelected();}
  else if(e.key.toLowerCase()==='f'){fitCam();}});
 window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
-function stopSelected(){const ids=[...selection].filter(u=>u.nation===player).map(u=>u.id);if(ids.length)command({c:'stop',ids});}
+function stopSelected(){const ids=[...selection].filter(u=>u.nation===player).map(u=>u.id);if(ids.length)runCmd(player,{c:'stop',ids});}
 function rightClick(wx,wy,force){const sel=[...selection].filter(u=>!u.dead&&!u.inside&&u.nation===player);if(!sel.length)return;
  const hu=unitAt(wx,wy,false),hc=cityAt(wx,wy);
- // click marker colour, worked out here so the guest sees it instantly
+ // click marker colour
  const mc=hu&&hu.nation!==player&&hu.state!=='landed'&&sel.some(u=>canHit(u,hu))?'#ef5b5b':hu&&hu.nation===player&&(hu.type==='tr'||hu.type==='trh')?'#7fc4ff':
   hc&&hc.owner!==player&&sel.some(u=>u.type==='bmb')?'#ef5b5b':'#7fd48f';
- command({c:'ord',ids:sel.map(u=>u.id),x:wx,y:wy,force:!!force,hu:hu?hu.id:null,hc:hc?hc.id:null});
+ runCmd(player,{c:'ord',ids:sel.map(u=>u.id),x:wx,y:wy,force:!!force,hu:hu?hu.id:null,hc:hc?hc.id:null});
  fx.push({k:'mark',x:wx,y:wy,t:.5,m:.5,c:mc});}
-// The actual order logic. Runs on the host (or in solo) for nation `me`, whatever screen the click came from.
+// The actual order logic for nation `me`.
 function issueOrders(me,sel,wx,wy,force,hu,hc){
  const groundSel=sel.filter(u=>UT[u.type].dom!=='air');
  const cols=Math.ceil(Math.sqrt(groundSel.length));let gi=0;
@@ -1132,8 +1113,7 @@ function issueOrders(me,sel,wx,wy,force,hu,hc){
   if(u.type==='tr'&&gType[cellOf(wx,wy)]===1&&!gRiver[cellOf(wx,wy)]){if(orderMove(u,wx,wy,true)){u.order={type:'unload',x:wx,y:wy};}continue;}
   // a plain click marches there without stopping (still shooting on the move); Ctrl+click is attack-move
   orderMove(u,wx+(groundSel.length>1?ox:0),wy+(groundSel.length>1?oy:0),!force);}}
-// Every player action goes through command(): the guest sends it to the host, everyone else runs it directly.
-function command(cmd){if(mp==='guest'){send({t:'cmd',...cmd});return;}runCmd(player,cmd);}
+// Every player action goes through runCmd(player,…), which checks it is a legal order for that nation.
 function runCmd(me,cmd){const n=nations[me];if(!n||!n.alive||gameOver)return;
  const mine=ids=>(ids||[]).map(id=>units.find(u=>u.id===id)).filter(u=>u&&!u.dead&&!u.inside&&u.nation===me);
  const city=id=>cities.find(c=>c&&c.id===id);
@@ -1145,10 +1125,8 @@ function runCmd(me,cmd){const n=nations[me];if(!n||!n.alive||gameOver)return;
    if(n.funds>=cost&&c.queue.length<5&&!atLimit(me,k)){n.funds-=cost;c.queue.push({type:k,t:0,cost});}break;}
   case 'cancel':{const c=city(cmd.city);if(!c||c.owner!==me)return;const i=+cmd.i,it=c.queue[i];if(it){n.funds+=it.cost*(i===0?.5:1);c.queue.splice(i,1);}break;}
   case 'nuke':launchNuke(me,+cmd.x,+cmd.y);break;
-  case 'auto':n.auto=!!cmd.on;break;
-  case 'speed':if([0,1,2,4].includes(cmd.s))setSpeed(cmd.s);break;}
+  case 'auto':n.auto=!!cmd.on;break;}
  panelDirty=true;}
-function askSpeed(s){if(mp==='guest')send({t:'cmd',c:'speed',s});else setSpeed(s);}
 
 // ================= UI =================
 const selEl=document.getElementById('sel');let panelDirty=true,panelClock=0;
@@ -1192,174 +1170,58 @@ function renderPanel(){const n=nations[player];let h='';const sel=[...selection]
   h+=`<div class="tip"><b>Orders</b><br>${touchDev?ORDERS_TOUCH:ORDERS_MOUSE}<br><br><b>Terrain</b><br>Roads: fast · Plains/desert: open ground<br>Forest, mountains, hills: slow, but give cover (best for infantry)<br>Swamp: very slow, bad for armor · Lakes: impassable<br><b>To capture a city</b>, knock its garrison to 0 then move Infantry or Armor onto it. Lose all your cities and your nation falls.</div>`;}
  selEl.innerHTML=h;panelDirty=false;}
 selEl.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-build]');const n=nations[player];
- if(b&&selCity&&selCity.owner===player){command({c:'build',city:selCity.id,k:b.dataset.build});panelDirty=true;return;}
- const q=e.target.closest('[data-cancel]');if(q&&selCity&&selCity.owner===player){command({c:'cancel',city:selCity.id,i:+q.dataset.cancel});panelDirty=true;return;}
+ if(b&&selCity&&selCity.owner===player){runCmd(player,{c:'build',city:selCity.id,k:b.dataset.build});panelDirty=true;return;}
+ const q=e.target.closest('[data-cancel]');if(q&&selCity&&selCity.owner===player){runCmd(player,{c:'cancel',city:selCity.id,i:+q.dataset.cancel});panelDirty=true;return;}
  const a=e.target.closest('[data-act]');if(a&&a.dataset.act==='stop'){stopSelected();panelDirty=true;}
  if(a&&a.dataset.act==='nuke'&&n.icbm>0){nukeAim=!nukeAim;panelDirty=true;}});
 function setSpeed(s){if(s>0)setSpeed.last=s;speed=s;for(const b of document.querySelectorAll('#speed button'))b.classList.toggle('on',+b.dataset.s===s);}
-document.getElementById('speed').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&started&&!gameOver)askSpeed(+b.dataset.s);});
+document.getElementById('speed').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&started&&!gameOver)setSpeed(+b.dataset.s);});
 const autoBtn=document.getElementById('auto');function showAuto(on){autoBtn.textContent='Auto-build: '+(on?'ON':'OFF');autoBtn.classList.toggle('off',!on);}
-autoBtn.addEventListener('click',()=>{const n=nations[player];if(started&&!gameOver&&n&&n.alive){const on=!n.auto;n.auto=on;command({c:'auto',on});showAuto(on);
+autoBtn.addEventListener('click',()=>{const n=nations[player];if(started&&!gameOver&&n&&n.alive){const on=!n.auto;n.auto=on;runCmd(player,{c:'auto',on});showAuto(on);
  showLog(on?'Auto-build ON – your cities will keep building units.':'Auto-build OFF – you choose what to build.');}});
 function renderTop(){const n=nations[player];showAuto(n.auto!==false);document.getElementById('nat').innerHTML=`<span class="sw" style="background:${n.color}"></span> <b>${n.name}</b>`;
  document.getElementById('funds').textContent='$'+Math.floor(n.funds);document.getElementById('inc').textContent=`+${n.income.toFixed(0)}/h`;
  document.getElementById('date').textContent=dateStr()+(atPeace()?` · Peace: ${Math.ceil(peaceUntil-time)}h left`:'');
  document.getElementById('standings').innerHTML=nations.filter(x=>x.alive).map(x=>`<span class="chip"><span class="sw" style="background:${x.color}"></span>${x.name} ${cities.filter(c=>c.owner===x.id).length}</span>`).join('');}
 const overlay=document.getElementById('overlay');
-// ---- start screen & online lobby ----
-// lob: null (solo) | {role:'host',code,status,gpick} | {role:'guest',code,status,hn,ok}
-let lob=null,sPick=3,sDk='normal',lobRender=()=>{};
-function showStart(){sPick=3;sDk='normal';lob=null;
+// ---- start screen ----
+let sPick=3,sDk='normal';
+function showStart(){sPick=3;sDk='normal';started=false;
  const render=()=>{if(started)return;
-  const friend=!lob?-1:lob.role==='host'?lob.gpick:lob.hn,guest=lob&&lob.role==='guest';
-  const goOn=!lob||(lob.role==='host'&&lob.gpick>=0&&lob.gpick!==sPick);
-  const goTxt=!lob?'TAKE COMMAND':lob.role==='host'?(lob.gpick>=0?'START GAME':'WAITING FOR FRIEND…'):(lob.ok?'WAITING FOR HOST TO START…':'CONNECTING…');
-  const mpH=!lob?`<div class="sec">PLAY WITH A FRIEND · ONLINE</div><div class="mp-row"><button class="ghost" data-mp="host">Host a game</button><span style="color:var(--muted)">or join with a code:</span><input id="joinCode" maxlength="5" placeholder="12345" inputmode="numeric" pattern="[0-9]*" autocomplete="off"><button class="ghost" data-mp="join">Join</button></div>
-    <div class="note">One of you hosts and the other joins with the 5-digit code. You each command a different nation and the computer runs the rest. Every nation is at war with every other, so your friend is an enemy too.</div>`
-   :lob.role==='host'?`<div class="sec">HOSTING AN ONLINE GAME</div><div class="mp-row">Your code: <span class="code">${lob.code||'…'}</span><button class="ghost" data-mp="leave">Cancel</button></div><div class="note">${lob.status}</div>`
-   :`<div class="sec">JOINING GAME ${lob.code}</div><div class="mp-row"><button class="ghost" data-mp="leave">Leave</button></div><div class="note">${lob.status}</div>`;
   overlay.innerHTML=`<div class="card"><h1>HIGH COMMAND</h1><div style="color:var(--muted);font-size:12px;margin:-6px 0 10px">Version: ${VERSION}</div>${touchDev&&!canFull&&!standalone?'<div style="background:#3a3320;border:1px solid var(--accent);border-radius:6px;padding:8px 10px;font-size:13px;margin:0 0 10px">📱 <b>Play full screen on iPhone:</b> tap the Share button <b>⬆</b>, then <b>Add to Home Screen</b>, and open High Command from your home screen.</div>':''}<p>Four nations. One continent. You hold the office of supreme commander — choose your country. Your country's strengths (▲ ★) only work for human commanders – computer-run countries keep their weaknesses and limits, but not their strengths.</p>
- <div class="nations">${NATIONS.filter(n=>!n.late).map(n=>`<button class="nbtn ${n.id===sPick?'on':''}" data-n="${n.id}" ${n.id===friend?'disabled':''} style="background:linear-gradient(90deg,${hexA(n.color,.35)},#26323c 70%)">${n.id===friend?'<span class="tag">YOUR FRIEND</span>':''}<b>${n.name}</b><div>${n.blurb}</div><div class="perk">▲ ${n.perk}</div><div class="flaw">▼ ${n.flaw}</div><div class="perk">★ ${specText(n)[0]}</div><div class="flaw">✖ ${specText(n)[1]}</div></button>`).join('')}</div>
- <div class="diff">Difficulty${guest?' (set by the host)':''}: ${Object.entries(DIFFS).map(([k,d])=>`<button data-d="${k}" class="${k===sDk?'on':''}" ${guest?'disabled':''}>${d.label}</button>`).join('')}</div>
- <button class="go" ${goOn?'':'disabled'}>${goTxt}</button>
- ${mpH}
- <div class="help">${touchDev?"Tap units to select them (double-tap: all of that type; ▭ Box button: drag a box).<br>Select units, then tap an enemy to attack or the ground to move. Drag to move the map, pinch to zoom.<br>Tap your cities":"Left-click / drag to select units.<br>Select units, then click an enemy to attack or the ground to move.<br>Click your cities"} to build armies, fleets & air wings.<br>Knock a city's garrison to zero, then march infantry or armor in to capture it.<br>Planes patrol a spot and return to base to refuel.<br>Transports carry troops by sea — small ships can sail up rivers.<br>Mountains, forests & hills slow armies but protect infantry. Swamps bog down armor, deserts leave troops exposed, lakes block the way. Roads are fast.<br>Every nation is at war with everyone. Be the last nation standing and new enemies rise – the last one lies across the sea.</div></div>`;
-  const ji=document.getElementById('joinCode');if(ji){ji.addEventListener('keydown',e=>{if(e.key==='Enter')startJoin(ji.value);});
-   ji.addEventListener('input',()=>{const v=ji.value.replace(/\D/g,'');if(v!==ji.value)ji.value=v;});}};
- lobRender=render;render();overlay.style.display='flex';
- overlay.onclick=e=>{const nb=e.target.closest('[data-n]');if(nb&&!nb.disabled){sPick=+nb.dataset.n;if(lob&&lob.role==='guest')send({t:'pick',n:sPick});if(lob&&lob.role==='host')sendLobby();render();return;}
-  const db=e.target.closest('[data-d]');if(db&&!db.disabled){sDk=db.dataset.d;if(lob)sendLobby();render();return;}
-  const mb=e.target.closest('[data-mp]');if(mb){const a=mb.dataset.mp;if(a==='host')startHost();else if(a==='join')startJoin(document.getElementById('joinCode').value);else leaveMp();return;}
-  const go=e.target.closest('.go');if(go&&!go.disabled){if(!lob)startGame(sPick,sDk);else if(lob.role==='host')startMpGame();}};}
-function startGame(p,dk){player=p;humans=mp==='host'?[p,guestNation]:[p];diff=DIFFS[dk];initState();started=true;gameOver=false;selection.clear();selCity=null;mapDirty=true;overlay.style.display='none';
+ <div class="nations">${NATIONS.filter(n=>!n.late).map(n=>`<button class="nbtn ${n.id===sPick?'on':''}" data-n="${n.id}" style="background:linear-gradient(90deg,${hexA(n.color,.35)},#26323c 70%)"><b>${n.name}</b><div>${n.blurb}</div><div class="perk">▲ ${n.perk}</div><div class="flaw">▼ ${n.flaw}</div><div class="perk">★ ${specText(n)[0]}</div><div class="flaw">✖ ${specText(n)[1]}</div></button>`).join('')}</div>
+ <div class="diff">Difficulty: ${Object.entries(DIFFS).map(([k,d])=>`<button data-d="${k}" class="${k===sDk?'on':''}">${d.label}</button>`).join('')}</div>
+ <button class="go">TAKE COMMAND</button>
+ <div class="help">${touchDev?"Tap units to select them (double-tap: all of that type; ▭ Box button: drag a box).<br>Select units, then tap an enemy to attack or the ground to move. Drag to move the map, pinch to zoom.<br>Tap your cities":"Left-click / drag to select units.<br>Select units, then click an enemy to attack or the ground to move.<br>Click your cities"} to build armies, fleets & air wings.<br>Knock a city's garrison to zero, then march infantry or armor in to capture it.<br>Planes patrol a spot and return to base to refuel.<br>Transports carry troops by sea — small ships can sail up rivers.<br>Mountains, forests & hills slow armies but protect infantry. Swamps bog down armor, deserts leave troops exposed, lakes block the way. Roads are fast.<br>Every nation is at war with everyone. Be the last nation standing and new enemies rise – the last one lies across the sea.</div></div>`;};
+ render();overlay.style.display='flex';
+ overlay.onclick=e=>{const nb=e.target.closest('[data-n]');if(nb){sPick=+nb.dataset.n;render();return;}
+  const db=e.target.closest('[data-d]');if(db){sDk=db.dataset.d;render();return;}
+  if(e.target.closest('.go'))startGame(sPick,sDk);};}
+function startGame(p,dk){player=p;humans=[p];diff=DIFFS[dk];initState();started=true;gameOver=false;selection.clear();selCity=null;mapDirty=true;overlay.style.display='none';
  document.getElementById('log').innerHTML='';const n=nations[player];
  showLog(`You have taken command of <b style="color:${n.color}">${n.name}</b>. You have 3 days of peace to build your army – war begins on Day 4, or as soon as your forces cross into enemy territory.`,n.color);
- if(mp==='host'){const g=nations[guestNation];showLog(`Your friend commands <b style="color:${g.color}">${g.name}</b>. They are an enemy like everyone else.`,g.color);}
  showLog(`Auto-build is ON – your cities build units automatically. Turn it off in the top bar to choose yourself.`);showLog(`Click ${n.capital.name} to start building forces.`);
  focusOn(n.capital.x,n.capital.y,1);
  if(profile)showLog(`Enemy staffs have studied your ${profile.games} past campaign${profile.games>1?"s":""} and will plan against your habits.`,"#e9a");setSpeed(1);panelDirty=true;}
 function showPhase(n){setSpeed(0);if(!nations[player].alive)return;overlay.style.display='flex';
- overlay.innerHTML=`<div class="card"><h1 style="color:${n.color}">${n.name.toUpperCase()}</h1><p>${humans.length>1?'You are the last commander standing':'The four nations have fallen to you'} – but a new enemy rises. <b>${n.name}</b>, ${n.blurb.toLowerCase().replace(/\.$/,'')}, has declared war.</p>
+ overlay.innerHTML=`<div class="card"><h1 style="color:${n.color}">${n.name.toUpperCase()}</h1><p>The four nations have fallen to you – but a new enemy rises. <b>${n.name}</b>, ${n.blurb.toLowerCase().replace(/\.$/,'')}, has declared war.</p>
  ${n.id===5?'<p>Kestria lies across the sea. Your armies cannot march there – build <b>Transports</b> at a port city, load Infantry and Armor, and land them on the island. Warships and bombers can soften its defences first.</p>':'<p>Its armies will pour in from the Eastern Lands. Hold your border, then take the fight to them.</p>'}
  ${icbmOn(player)?'<p><b>☢ ICBMs are online.</b> Build them at your capital and launch from the side panel – the blast zone stays uninhabitable for a minute.</p>':''}
  <p>You have <b>2 days</b> to prepare before the fighting starts.</p>
  <button class="go">TO WAR</button></div>`;
- overlay.onclick=e=>{if(e.target.closest('.go')){overlay.style.display='none';askSpeed(1);}};}
+ overlay.onclick=e=>{if(e.target.closest('.go')){overlay.style.display='none';setSpeed(1);}};}
 function showEnd(win){saveProfile();const n=nations[player];overlay.style.display='flex';
- const w=nations[winner],other=!win&&w&&isHuman(winner)?` ${w.name} – your friend – won the war.`:'';
- overlay.innerHTML=`<div class="card"><h1>${win?'VICTORY':'DEFEAT'}</h1><p>${win?`${n.name} rules every land and island after ${Math.floor(time/24)+1} days of war.`:`${n.name} has fallen.${other}`}</p>
+ overlay.innerHTML=`<div class="card"><h1>${win?'VICTORY':'DEFEAT'}</h1><p>${win?`${n.name} rules every land and island after ${Math.floor(time/24)+1} days of war.`:`${n.name} has fallen.`}</p>
  <div class="row"><span>Units built</span><span>${n.built}</span></div><div class="row"><span>Units lost</span><span>${n.lost}</span></div><br><button class="go">NEW GAME</button></div>`;
- overlay.onclick=e=>{if(e.target.closest('.go')){if(mp)location.reload();else showStart();}};}
-function showOut(){selection.clear();selCity=null;const n=nations[player];overlay.style.display='flex';
- overlay.innerHTML=`<div class="card"><h1>DEFEAT</h1><p>${n.name} has fallen on ${dateStr()}. The war goes on without you – you can keep watching.</p><button class="go">KEEP WATCHING</button></div>`;
- overlay.onclick=e=>{if(e.target.closest('.go'))overlay.style.display='none';};}
+ overlay.onclick=e=>{if(e.target.closest('.go'))showStart();};}
 
-// ================= NETWORK (PeerJS, browser to browser) =================
-// The host runs the whole simulation and sends a snapshot of the world ~8 times a second.
-// The guest draws those snapshots (smoothing movement in between) and sends its orders back as commands.
-const CODE_CH='0123456789',peerId=code=>'high-command-war-sim-'+code;
-const TYPES=Object.keys(UT),ORD=['move','attack','board','unload'],STATES=[null,'landed','fly','rtb'];
-const r1=v=>Math.round(v*10)/10;
-function send(o){if(conn&&conn.open)try{conn.send(o);}catch(e){}}
-function noLib(){if(typeof Peer!=='undefined')return false;lob.status='Could not load the online-play library. Check your internet connection and reload the page.';lobRender();return true;}
-function startHost(){lob={role:'host',code:'',status:'Getting a game code…',gpick:-1};lobRender();if(noLib())return;
- const code=Array.from({length:5},()=>CODE_CH[Math.random()*CODE_CH.length|0]).join('');
- peer=new Peer(peerId(code));
- peer.on('open',()=>{if(!lob)return;lob.code=code;lob.status='Waiting for your friend to join. Send them this code.';lobRender();});
- peer.on('connection',c=>{if(conn&&conn.open||started){c.on('open',()=>{c.send({t:'full'});setTimeout(()=>c.close(),500);});return;}
-  conn=c;c.on('open',()=>{if(!lob)return;lob.status='Your friend connected and is picking a nation…';lobRender();sendLobby();});
-  c.on('data',onData);c.on('close',()=>onClose(c));c.on('error',()=>onClose(c));});
- peer.on('error',e=>{if(e.type==='unavailable-id'&&lob){peer.destroy();peer=null;startHost();return;}
-  if(lob&&!started){lob.status='Connection problem ('+e.type+'). Try again.';lobRender();}});}
-function startJoin(raw){const code=String(raw||'').replace(/\D/g,'');
- if(code.length!==5){const ji=document.getElementById('joinCode');if(ji){ji.value='';ji.placeholder='5 digits';ji.focus();ji.style.borderColor='#ef5b5b';}return;}
- lob={role:'guest',code,status:'Reaching the matchmaking server…',hn:-1,ok:false};lobRender();if(noLib())return;
- const me=lob;peer=new Peer();
- // if nothing has happened after 10s, say so instead of "Connecting…" forever
- setTimeout(()=>{if(lob===me&&!me.ok&&!started){me.status=`Still can't reach the host after 10 seconds.<br>• Check the code is exactly <b>${code}</b> and the host window still shows it.<br>• Reload <b>both</b> windows (Cmd+R) so they run the same version, then host again for a new code.<br>• A VPN or an ad-blocker setting that blocks WebRTC can stop the connection – try turning it off.`;lobRender();}},10000);
- peer.on('open',()=>{if(lob!==me)return;me.status='Found the server – connecting to the host…';lobRender();
-  conn=peer.connect(peerId(code),{reliable:true,serialization:'json'});const c=conn;
-  c.on('open',()=>{if(!lob)return;lob.ok=true;lob.status='Connected! Pick your nation, then wait for the host to start the game.';send({t:'hello'});lobRender();});
-  c.on('data',onData);c.on('close',()=>onClose(c));c.on('error',()=>onClose(c));});
- peer.on('error',e=>{if(lob!==me||started)return;me.ok=false;
-  me.status=e.type==='peer-unavailable'?`No game found with code <b>${code}</b>. Check the code, and make sure the host window still shows it (reload both windows and host again if unsure).`
-   :e.type==='network'||e.type==='server-error'||e.type==='socket-error'?'Could not reach the matchmaking server. Check your internet connection.'
-   :e.type==='browser-incompatible'||e.type==='webrtc'?'This browser blocked the peer-to-peer connection (WebRTC). Turn off any VPN or WebRTC-blocking extension and try again.'
-   :'Connection problem ('+e.type+'). Press Leave and try again.';lobRender();});}
-function leaveMp(){const c=conn;conn=null;if(c)c.close();if(peer)peer.destroy();peer=null;lob=null;mp=null;lobRender();}
-function sendLobby(){send({t:'lobby',hn:sPick,dk:sDk});}
-function onData(m){if(!m||typeof m!=='object')return;
- switch(m.t){
-  case 'hello':if(lob&&lob.role==='host')sendLobby();break;
-  case 'lobby':if(lob&&lob.role==='guest'&&!started){lob.hn=m.hn;if(DIFFS[m.dk])sDk=m.dk;
-   if(sPick===m.hn)sPick=NATIONS.find(n=>!n.late&&n.id!==m.hn).id;send({t:'pick',n:sPick});lobRender();}break;
-  case 'pick':if(lob&&lob.role==='host'&&!started){const ok=Number.isInteger(m.n)&&m.n>=0&&m.n<4&&m.n!==sPick;lob.gpick=ok?m.n:-1;
-   lob.status=ok?`Your friend picked <b>${NATIONS[m.n].name}</b>. Press START GAME when you're ready.`:'Your friend is picking a nation…';lobRender();}break;
-  case 'full':if(lob){lob.ok=false;lob.status='That game already has two players.';lobRender();}break;
-  case 'start':if(lob&&lob.role==='guest'&&!started)startGuest(m);break;
-  case 'snap':if(mp==='guest'&&started)applySnap(m);break;
-  case 'log':if(mp==='guest')showLog(m.m,m.c,m.d);break;
-  case 'ev':if(mp==='guest')onEvent(m);break;
-  case 'cmd':if(mp==='host'&&started&&isHuman(guestNation))runCmd(guestNation,m);break;}}
-function onClose(c){if(c!==conn)return;conn=null;
- if(started&&!gameOver){
-  if(mp==='host'){humans=humans.filter(h=>h!==guestNation);log(`<b>Your friend disconnected.</b> The computer takes over ${nations[guestNation].name}.`,'#e66');}
-  else if(mp==='guest'){setSpeed(0);overlay.style.display='flex';
-   overlay.innerHTML=`<div class="card"><h1>DISCONNECTED</h1><p>The connection to the host was lost.</p><button class="go">BACK TO MENU</button></div>`;
-   overlay.onclick=e=>{if(e.target.closest('.go'))location.reload();};}}
- else if(lob&&!started){if(lob.role==='host'){lob.gpick=-1;lob.status='Your friend left. Waiting for someone to join with your code.';}else{lob.ok=false;lob.status='The host closed the game.';}lobRender();}}
-function startMpGame(){mp='host';guestNation=lob.gpick;lob=null;startGame(sPick,sDk);
- send({t:'start',you:guestNation,host:player,dk:sDk});sendSnap();}
-function startGuest(m){mp='guest';lob=null;player=m.you;guestNation=m.you;humans=[m.host,m.you];diff=DIFFS[m.dk]||DIFFS.normal;
- initState();units=[];fx=[];started=true;gameOver=false;selection.clear();selCity=null;mapDirty=true;overlay.style.display='none';
- document.getElementById('log').innerHTML='';const n=nations[player],h=nations[m.host];
- showLog(`You have taken command of <b style="color:${n.color}">${n.name}</b>. You have 3 days of peace to build your army – war begins on Day 4, or as soon as your forces cross into enemy territory.`,n.color);
- showLog(`Your friend (the host) commands <b style="color:${h.color}">${h.name}</b>. They are an enemy like everyone else.`,h.color);
- showLog(`Auto-build is ON – your cities build units automatically. Turn it off in the top bar to choose yourself.`);showLog(`Click ${n.capital.name} to start building forces.`);focusOn(n.capital.x,n.capital.y,1);panelDirty=true;}
-function onEvent(m){if(m.k==='phase')showPhase(nations[m.id]);
- else if(m.k==='end'){gameOver=true;winner=m.w;showEnd(m.w===player);}
- else if(m.k==='out')showOut();}
-const ref=t=>t?(t.isCity?-1-t.id:t.id):0;// unit ids start at 1: >0 unit, <0 city, 0 none
-function encUnit(u){const o=u.order;
- return [u.id,TYPES.indexOf(u.type),u.nation,r1(u.x),r1(u.y),Math.ceil(u.hp),Math.round(u.ang*100)/100,r1(u.fuel),u.ammo,STATES.indexOf(u.state),u.inside?u.inside.id:0,ref(u.base),
-  u.cargo.length?u.cargo.map(c=>c.id):0,o?[ORD.indexOf(o.type),o.x!=null?r1(o.x):null,o.y!=null?r1(o.y):null,ref(o.target)]:0,
-  u.tgt&&!u.tgt.dead?ref(u.tgt):0,u.nation===guestNation&&u.path.length?u.path.map(p=>[p[0]|0,p[1]|0]):0,u.jump?1:0,u.seen||0];}
-function sendSnap(){if(!conn||!conn.open)return;
- send({t:'snap',time:Math.round(time*1000)/1000,pu:peaceUntil,po:peaceOver,sp:speed,go:gameOver,
-  N:nations.map(n=>[Math.floor(n.funds),r1(n.income),n.alive?1:0,n.dormant?1:0,n.capital?n.capital.id:-1,n.icbm||0,n.icbmTech?1:0,n.blockade?1:0,n.lost,n.built,n.auto?1:0]),
-  C:cities.map(c=>[c.id,c.owner,Math.round(c.gar),c.garMax,c.capN,r1(c.capT),c.queue.map(q=>[TYPES.indexOf(q.type),r1(q.t),q.cost])]),
-  U:units.filter(u=>!u.dead).map(encUnit),
-  F:fallout.map(z=>[r1(z.x),r1(z.y),z.n,r1(z.until)]),
-  X:fx.filter(f=>f.k!=='mark')});}
-function applySnap(m){time=m.time;peaceUntil=m.pu;peaceOver=m.po;gameOver=m.go;if(m.sp!==speed)setSpeed(m.sp);
- m.N.forEach((a,i)=>{const n=nations[i];if(n.dormant&&!a[3])activateGeo(i);
-  n.funds=a[0];n.income=a[1];n.alive=!!a[2];n.dormant=!!a[3];n.capital=a[4]>=0?cities[a[4]]||null:null;n.icbm=a[5];n.icbmTech=!!a[6];n.blockade=!!a[7];n.lost=a[8];n.built=a[9];n.auto=!!a[10];});
- for(const a of m.C){const c=cities[a[0]];if(!c)continue;if(c.owner!==a[1]){c.owner=a[1];mapDirty=true;}
-  c.gar=a[2];c.garMax=a[3];c.capN=a[4];c.capT=a[5];c.queue=a[6].map(q=>({type:TYPES[q[0]],t:q[1],cost:q[2]}));}
- const old=new Map(units.map(u=>[u.id,u])),next=[];
- for(const a of m.U){let u=old.get(a[0]);if(!u)u={id:a[0],x:a[3],y:a[4],path:[],cargo:[],order:null};
-  u.type=TYPES[a[1]];u.nation=a[2];u.tx=a[3];u.ty=a[4];if(Math.hypot(u.x-a[3],u.y-a[4])>150){u.x=a[3];u.y=a[4];}
-  u.hp=a[5];u.ang=a[6];u.fuel=a[7];u.ammo=a[8];u.state=STATES[a[9]]||null;u._in=a[10];u._b=a[11];u.jump=a[16]?{}:null;u.seen=a[17]||0;
-  u._cargo=a[12]||[];u._o=a[13];u._tg=a[14];u.path=a[15]||[];u.dead=false;next.push(u);}
- const byId=new Map(next.map(u=>[u.id,u])),deref=r=>r>0?byId.get(r)||null:r<0?cities[-1-r]||null:null;
- for(const u of next){u.inside=u._in?byId.get(u._in)||null:null;u.cargo=u._cargo.map(id=>byId.get(id)).filter(Boolean);
-  const o=u._o;u.order=o?{type:ORD[o[0]],x:o[1],y:o[2],target:deref(o[3])}:null;if(u.order&&u.order.type==='attack'&&!u.order.target)u.order=null;
-  u.tgt=deref(u._tg);u.base=deref(u._b);if(u.inside)selection.delete(u);}
- for(const u of units)if(!byId.has(u.id)){u.dead=true;selection.delete(u);}
- units=next;
- fallout=m.F.map(a=>({x:a[0],y:a[1],n:a[2],until:a[3]}));
- fx=m.X.concat(fx.filter(f=>f.k==='mark'));}
 
 // ================= MAIN LOOP =================
-let last=performance.now(),acc=0,netClock=0;
+let last=performance.now(),acc=0;
 function frame(now){const real=Math.min(.1,(now-last)/1000);last=now;
- if(mp==='host'&&started){netClock+=real;if(netClock>=.125){netClock=0;sendSnap();}}
- if(mp==='guest'&&started){const k=Math.min(1,real*12);// glide units toward the latest snapshot
-  for(const u of units)if(u.tx!=null){u.x+=(u.tx-u.x)*k;u.y+=(u.ty-u.y)*k;}
-  for(const f of fx)f.t-=f.k==='mark'?real:real*speed;fx=fx.filter(f=>f.t>0);}
  const pan=500/cam.z*real;if(keys['a']||keys['arrowleft'])cam.x-=pan;if(keys['d']||keys['arrowright'])cam.x+=pan;if(keys['w']||keys['arrowup'])cam.y-=pan;if(keys['s']||keys['arrowdown'])cam.y+=pan;
  if(keys['a']||keys['d']||keys['w']||keys['s']||keys['arrowleft']||keys['arrowright']||keys['arrowup']||keys['arrowdown'])clampCam();
- if(started&&!gameOver&&speed>0&&mp!=='guest'){acc+=real*speed;let n=0;while(acc>=.05&&n<20){update(.05);acc-=.05;n++;}if(n>=20)acc=0;}
+ if(started&&!gameOver&&speed>0){acc+=real*speed;let n=0;while(acc>=.05&&n<20){update(.05);acc-=.05;n++;}if(n>=20)acc=0;}
  draw();panelClock+=real;if(started&&(panelDirty||panelClock>.4)){panelClock=0;renderPanel();renderTop();}
  requestAnimationFrame(frame);}
 
