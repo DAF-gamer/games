@@ -17,7 +17,7 @@ canvas#c{width:100%;aspect-ratio:8/5;display:block;background:#000;border:3px so
 body.game-active,body.game-active *{user-select:none!important}
 body.pointer-locked,body.pointer-locked *{cursor:none!important}
 #hud{display:flex;justify-content:space-between;gap:12px;font:700 1.1rem "Courier New",monospace;padding:8px 4px}
-#msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(10,5,4,.72);padding:16px;cursor:pointer;z-index:6}#msg{overflow-y:auto;justify-content:safe center}
+#msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(10,5,4,.72);padding:16px;cursor:pointer;z-index:6}#msg{overflow-y:auto;justify-content:safe center}#hhAuto{margin-top:16px;font:700 1.35rem "Impact","Arial Black",sans-serif;letter-spacing:.03em;color:var(--fg)}#hhAuto em{font-style:normal;color:var(--accent);font-size:1.7rem}
 #msg b{font:700 2rem "Impact","Arial Black",sans-serif;color:var(--accent);margin-bottom:8px}
 #msg span{color:var(--fg);max-width:34em;line-height:1.5}
 #cred{margin-top:14px;max-width:40em;font-size:11px;line-height:1.4;color:rgba(240,215,187,.55)}
@@ -1032,7 +1032,7 @@ document.getElementById('kl').textContent='Wave '+wave+'/'+WAVE_COUNTS.length+' 
 if(P.hp<=0)end('You died','You were overwhelmed. Click to play again.');
 // Out of ammo is not game over: the gun stays empty until you walk over an ammo crate.
 else if(P.mag<=0&&P.reserve<=0&&!reloadActive&&(!HM||HM.tm<=0||HM.t===NOAMMO))HM={t:NOAMMO,tm:.3};}
-function end(t,s){state='over';if(window.FSArcade&&t==="All waves cleared"){FSArcade.award("hh-clear");if(wp==="shotgun")FSArcade.award("hh-shotgun")}musicStop();waveBanner.style.display='none';document.body.classList.remove('game-active');md=false;msg.innerHTML='<b>'+t+'</b><span>'+s.replace(/\s*Click to (try|play) again\./,'')+' Pick a weapon to go again.</span>'+PICK+gfxHTML()+(window.FSArcade?FSArcade.strip():"")+CRED;msg.style.display='flex';if(document.pointerLockElement)document.exitPointerLock()}
+function end(t,s){state='over';if(window.FSArcade&&t==="All waves cleared"){FSArcade.award("hh-clear");if(wp==="shotgun")FSArcade.award("hh-shotgun")}musicStop();waveBanner.style.display='none';document.body.classList.remove('game-active');md=false;autoStart(t,s);msg.style.display='flex';if(document.pointerLockElement)document.exitPointerLock()}
 
 // ---------- drawing ----------
 var gv=new THREE.Vector3(),gv2=new THREE.Vector3(),gv3=new THREE.Vector3();
@@ -1124,9 +1124,18 @@ var lastDraw=0;
 function loop(t){if(QL===QMAX&&lastDraw&&t-lastDraw<28){requestAnimationFrame(loop);return}lastDraw=t;var pT=performance.now();autoQ(t);var dt=Math.min(.05,(t-last)/1000||0);last=t;if(state==="play")update(dt);else P.a+=dt*.06;render(dt);fpsTick(t,performance.now()-pT);requestAnimationFrame(loop)}
 
 // ---------- input ----------
+// after a run ends the next one starts by itself after AUTO_SECS with the same weapon; STOP (or Escape) cancels it and shows the
+// full end screen (weapon pick, graphics, more games). Picking a weapon there starts a run straight away, as before.
+var AUTO_SECS=5,autoT=null,autoLeft=0,lastEnd=null;
+function autoCancel(){if(autoT){clearInterval(autoT);autoT=null}}
+function autoStart(t,s){lastEnd=[t,s.replace(/\s*Click to (try|play) again\./,'')];autoCancel();autoLeft=AUTO_SECS;
+ msg.innerHTML='<b>'+t+'</b><span>'+lastEnd[1]+'</span><div id="hhAuto">Next run starts in <em id="hhAutoN">'+autoLeft+'</em> with the '+(wp==='shotgun'?'shotgun':'assault rifle')+'</div><div class="pick"><button id="hhStop"><strong>STOP</strong>Esc \u00B7 see results, pick a weapon</button></div>';
+ autoT=setInterval(function(){if(document.hidden||state!=='over')return;autoLeft--;var n=document.getElementById('hhAutoN');if(n)n.textContent=autoLeft;if(autoLeft<=0){autoCancel();start();setTimeout(function(){if(state==='play'&&!document.pointerLockElement)HM={t:'CLICK TO AIM WITH THE MOUSE',tm:3}},400)}},1000)}
+function autoStop(){autoCancel();if(state!=='over'||!lastEnd)return;msg.innerHTML='<b>'+lastEnd[0]+'</b><span>'+lastEnd[1]+' Pick a weapon to go again.</span>'+PICK+gfxHTML()+(window.FSArcade?FSArcade.strip():"")+CRED}
+document.addEventListener('keydown',function(e){if(e.code==='Escape'&&autoT)autoStop()});
 function lockMouse(){try{if(cv.requestPointerLock){var r=cv.requestPointerLock();if(r&&r.catch)r.catch(function(){});}}catch(e){}}
-function start(){sndInit();musicStart();if(state==='over'||state==='menu'){reset();}state='play';document.body.classList.add('game-active');msg.style.display='none';cv.focus();lockMouse()}
-msg.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button');if(!b)return;if(b.hasAttribute('data-g')){pickGfx(b.getAttribute('data-g'));return}wp=b.getAttribute('data-w');start()});
+function start(){autoCancel();sndInit();musicStart();if(state==='over'||state==='menu'){reset();}state='play';document.body.classList.add('game-active');msg.style.display='none';cv.focus();lockMouse()}
+msg.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button');if(!b)return;if(b.id==='hhStop'){autoStop();return}if(b.hasAttribute('data-g')){pickGfx(b.getAttribute('data-g'));return}wp=b.getAttribute('data-w');start()});
 cv.addEventListener('click',function(){if(state==='play'&&!document.pointerLockElement)lockMouse()});
 cv.addEventListener('mousedown',function(){if(state==='play'){if(!document.pointerLockElement)lockMouse();md=true}});
 document.addEventListener('mouseup',function(){md=false});
