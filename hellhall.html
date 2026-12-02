@@ -63,15 +63,15 @@ body.fullscreen-mode #hud{width:min(100vw,160vh,160dvh);margin:0;padding:5px 8px
 (function(){
 var HERE=(document.currentScript&&document.currentScript.getAttribute('data-game'))||'home';
 var GAMES=[
- {id:'hellhall',name:'Hellhall',genre:'Zombie shooter',c:'#d8452a',d:'Survive three waves of zombies in a sealed-off town.'},
+ {id:'hellhall',name:'Hellhall',genre:'Zombie shooter',c:'#d8452a',d:'Survive ten waves of zombies in a sealed-off town.'},
  {id:'lookalikes',name:'Watchers',genre:'Night shift horror',c:'#7fd6b0',d:'Work the midnight shift and refuse the customers who only look human.'},
  {id:'prop-pilot',name:'Prop Pilot',genre:'Flight combat',c:'#e8a33d',d:'Defend your runway and unlock the F-16 and F-22.'},
  {id:'high-command',name:'High Command',genre:'Real-time strategy',c:'#5fa8e8',d:'Lead a nation to war and conquer the map.'},
  {id:'fourth-and-goal',name:'Fourth & Goal',genre:'Football',c:'#ffcc33',d:'Quarterback a team through a season and the playoffs.'}];
 var MEDALS=[
- {id:'hh-wave3',g:'hellhall',n:'Still Standing',h:'Reach wave 3'},
- {id:'hh-clear',g:'hellhall',n:'Quarantine Lifted',h:'Clear all three waves'},
- {id:'hh-shotgun',g:'hellhall',n:'Boomstick',h:'Clear all three waves with the shotgun'},
+ {id:'hh-wave5',g:'hellhall',n:'Still Standing',h:'Reach wave 5'},
+ {id:'hh-clear',g:'hellhall',n:'Quarantine Lifted',h:'Clear all ten waves'},
+ {id:'hh-shotgun',g:'hellhall',n:'Boomstick',h:'Clear all ten waves with the shotgun'},
  {id:'wl-home',g:'lookalikes',n:'Morning Bus',h:'Survive the night and ride the bus home'},
  {id:'wl-catch5',g:'lookalikes',n:'Sharp Eyes',h:'Catch 5 lookalikes at the register in one night'},
  {id:'wl-a',g:'lookalikes',n:'Employee of the Month',h:'Make it home with a store rating of A or better'},
@@ -153,9 +153,9 @@ window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award
 <div id="stat"><div class="row"><span class="ic">&#10010;</span><div id="hpBar"><i id="hpTrail"></i><i id="hpFill"></i></div><span class="n" id="hpN">100</span></div><div class="row"><span class="ic" id="wpN">&#9646;</span><div id="mag"></div><span class="n" id="amN"></span></div><div id="spare"></div></div>
 <div id="fps"></div>
 <div id="waveBanner" aria-live="polite"></div>
-<div id="msg"><b>Survive the waves</b><span>Fight through three waves of demons: 12 in wave 1, 18 in wave 2, and 24 in wave 3. Clear each wave to bring on the next. Fight through an abandoned small town: Main Street, crashed cars, a strip mall, the housing district, and the big town square, all sealed inside a quarantine fence. WASD to move, mouse or arrow keys to turn, hold click or Space to fire. M mutes all sound, N turns the music on or off. Ammo is short: grab the glowing ammo crates on car hoods and out in the open (yellow on the minimap). Choose your weapon:</span><div class="pick"><button data-w="rifle"><strong>Assault rifle</strong>Full auto · 32-round magazine · 96 total rounds</button><button data-w="shotgun"><strong>Shotgun</strong>15-pellet blast · 5-shell tube · 15 total shells</button></div><small id="cred">Sound effects from OpenGameArt.org: gunshots by Tabasco / Vincent Sevedge (CC-BY 3.0), reloads by SpringySpringo, zombies by artisticdude and ianzazz (CC0). Music: "rocky musicloop" by johndekale (CC0).</small></div>
+<div id="msg"><b>Survive the waves</b><span>Fight through ten waves of demons: 12 in wave 1, 18 in wave 2, then 24 in every wave after that. From wave 4 on they hit harder every wave, so each new wave patches you up with 40 health. Clear each wave to bring on the next. Fight through an abandoned small town: Main Street, crashed cars, a strip mall, the housing district, and the big town square, all sealed inside a quarantine fence. WASD to move, mouse or arrow keys to turn, hold click or Space to fire. M mutes all sound, N turns the music on or off. Ammo is short: grab the glowing ammo crates on car hoods and out in the open (yellow on the minimap). Choose your weapon:</span><div class="pick"><button data-w="rifle"><strong>Assault rifle</strong>Full auto · 32-round magazine · 96 total rounds</button><button data-w="shotgun"><strong>Shotgun</strong>15-pellet blast · 5-shell tube · 15 total shells</button></div><small id="cred">Sound effects from OpenGameArt.org: gunshots by Tabasco / Vincent Sevedge (CC-BY 3.0), reloads by SpringySpringo, zombies by artisticdude and ianzazz (CC0). Music: "rocky musicloop" by johndekale (CC0).</small></div>
 </div>
-<div id="hud"><div id="kl">Wave 1/3 · 12 left</div></div>
+<div id="hud"><div id="kl">Wave 1/10 · 12 left</div></div>
 <p class="help">W/A/S/D move · mouse, trackpad or arrow keys look · hold click or Space to fire · press R to reload. Escape releases the cursor.</p>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 <script>
@@ -251,7 +251,9 @@ var isMed=function(x,y){return x>=HWY.med&&x<=HWY.med+1&&x<HWY.rail},isRail=func
 var WC={1:[70,68,66],2:[120,112,100],3:[60,100,50],4:[96,100,110],5:[160,140,110],6:[170,120,90],7:[190,50,40],8:[140,110,70],9:[150,155,165]};
 var P,E=[],wp='rifle',PEL=[],GB=[],pitch=0,HM=null,md=false,keys={},flash=0,hurt=0,state='menu',last=0,bob=0,cool=0,camKick=0;
 var MAG_SIZE={rifle:32,shotgun:5},TOTAL_AMMO={rifle:96,shotgun:15};
-var wave=1,waveDelay=-1,waveNotice=0,waveBanner=document.getElementById('waveBanner'),WAVE_COUNTS=[12,18,24];
+var wave=1,waveDelay=-1,waveNotice=0,waveBanner=document.getElementById('waveBanner'),WAVE_COUNTS=[12,18,24,24,24,24,24,24,24,24];
+// ten waves: the horde stops growing after wave 3; instead every wave from 4 on hits harder (see hitDmg) and each new wave heals 40
+function hitDmg(){return Math.round(8*(1+.25*Math.max(0,wave-3)))}
 var reloadActive=false,reloadElapsed=0,reloadDuration=0,reloadTarget=0,reloadLoaded=0,reloadCommitted=false;
 var msg=document.getElementById('msg');var PICK=msg.querySelector('.pick').outerHTML;var CRED=document.getElementById("cred").outerHTML;
 // ---------- sound ----------
@@ -1020,13 +1022,13 @@ var dx=P.x-e.x,dy=P.y-e.y,d=Math.hypot(dx,dy),ox=e.x,oy=e.y;
 var vis=true,ang=Math.atan2(dy,dx),steps=Math.floor(d*4);for(var i=1;i<steps;i++){if(wall(e.x+Math.cos(ang)*i/4,e.y+Math.sin(ang)*i/4)){vis=false;break}}
 if(d>.55){var tx=P.x,ty=P.y;if(!vis){var cx=Math.floor(e.x),cy=Math.floor(e.y),bv=FD[cy*MW+cx],bx2=cx,by=cy;[[1,0],[-1,0],[0,1],[0,-1]].forEach(function(n){var X=cx+n[0],Y=cy+n[1];if(X<0||Y<0||X>=MW||Y>=MH)return;var v=FD[Y*MW+X];if(v<bv){bv=v;bx2=X;by=Y}});tx=bx2+.5;ty=by+.5}var ex=tx-e.x,ey=ty-e.y,el=Math.hypot(ex,ey)||1,sp=(e.cr?.3:1.1)*dt,nx=e.x+ex/el*sp,ny=e.y+ey/el*sp;if(!wallNear(nx,e.y,.19))e.x=nx;if(!wallNear(e.x,ny,.19))e.y=ny}
 e.ph+=Math.hypot(e.x-ox,e.y-oy)*(e.cr?9:7.5)+dt*.4;
-if(vis&&d<.75&&e.cd<=0){e.cd=1;P.hp-=8;hurt=.25;sfx("attack",{at:e,rate:rv(.9,1.1)})}});
+if(vis&&d<.75&&e.cd<=0){e.cd=1;P.hp-=hitDmg();hurt=.25;sfx("attack",{at:e,rate:rv(.9,1.1)})}});
 hudStat();
 // When the last enemy falls, start a short break before the next wave.
-if(left===0&&state==='play'){if(wave<WAVE_COUNTS.length){if(waveDelay<0)waveDelay=3.0;waveDelay-=dt;if(waveDelay<=0){wave++;if(wave>=3&&window.FSArcade)FSArcade.award("hh-wave3");makeWaveEnemies(WAVE_COUNTS[wave-1]);restockAmmo();waveDelay=-1;waveNotice=1.8;waveBanner.textContent='WAVE '+wave;}}else{end('All waves cleared','You survived all three waves. Click to play again.');}}
+if(left===0&&state==='play'){if(wave<WAVE_COUNTS.length){if(waveDelay<0)waveDelay=3.0;waveDelay-=dt;if(waveDelay<=0){wave++;if(wave>=5&&window.FSArcade)FSArcade.award("hh-wave5");var heal=Math.min(40,100-P.hp);P.hp+=heal;HM={t:(heal>0?"+"+heal+" HEALTH \u00B7 ":"")+(wave>3?"ZOMBIES HIT HARDER: "+hitDmg()+" PER HIT":"WAVE "+wave),tm:2.5};hudStat();makeWaveEnemies(WAVE_COUNTS[wave-1]);restockAmmo();waveDelay=-1;waveNotice=1.8;waveBanner.textContent='WAVE '+wave;}}else{end('All waves cleared','You survived all ten waves. Click to play again.');}}
 if(waveDelay>=0){waveBanner.textContent='WAVE '+(wave+1)+' INCOMING';waveBanner.style.display='block';}else if(waveNotice>0&&state==='play'){waveNotice-=dt;waveBanner.textContent='WAVE '+wave;waveBanner.style.display='block';}else if(state==='play'){waveBanner.style.display='none';}
 var currentLeft=E.reduce(function(n,e){return n+(e.alive?1:0)},0);
-document.getElementById('kl').textContent='Wave '+wave+'/3 · '+(waveDelay>=0?0:currentLeft)+' left';
+document.getElementById('kl').textContent='Wave '+wave+'/'+WAVE_COUNTS.length+' · '+(waveDelay>=0?0:currentLeft)+' left';
 if(P.hp<=0)end('You died','You were overwhelmed. Click to play again.');
 // Out of ammo is not game over: the gun stays empty until you walk over an ammo crate.
 else if(P.mag<=0&&P.reserve<=0&&!reloadActive&&(!HM||HM.tm<=0||HM.t===NOAMMO))HM={t:NOAMMO,tm:.3};}
