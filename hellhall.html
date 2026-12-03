@@ -87,6 +87,31 @@ var REWARDS=[
  {g:'prop-pilot',need:1,t:'+500 hangar points for every medal you earn in another game'},
  {g:'hellhall',need:3,t:'Start every run with an extra magazine'},
  {g:'high-command',need:3,t:'Start every war with +250 funds'}];
+var SHARED=/^(fsPlayers|fsActive|fsDay|fsMode|hhMute|hhGfx|hhMusic|hhQL|laFPS|laQL\d*|ppQL)$/;
+var LS=null;try{LS=window.localStorage}catch(e){}
+var SP=window.Storage&&Storage.prototype,rawGet=SP&&SP.getItem,rawSet=SP&&SP.setItem,rawDel=SP&&SP.removeItem;
+function rget(k){try{return rawGet.call(LS,k)}catch(e){return null}}
+function rset(k,v){try{rawSet.call(LS,k,v)}catch(e){}}
+function players(){var p=null;try{p=JSON.parse(rget('fsPlayers')||'null')}catch(e){}
+ p=Array.isArray(p)?p.filter(function(x){return x&&typeof x.id==='string'}):[];return p.length?p:[{id:'1',name:'Player 1'}]}
+function active(){var a=rget('fsActive'),ps=players();for(var i=0;i<ps.length;i++)if(ps[i].id===a)return ps[i];return ps[0]}
+var ME=active(),PFX=ME.id==='1'?'':'p'+ME.id+':';
+function pkey(s,k){k=String(k);return s===LS&&PFX&&!SHARED.test(k)?PFX+k:k}
+if(SP&&LS&&rawGet&&!SP.__fsPlayers){SP.__fsPlayers=1;
+ SP.getItem=function(k){return rawGet.call(this,pkey(this,k))};
+ SP.setItem=function(k,v){return rawSet.call(this,pkey(this,k),v)};
+ SP.removeItem=function(k){return rawDel.call(this,pkey(this,k))};}
+function cleanName(n){return String(n||'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,20)}
+function savePlayers(ps){rset('fsPlayers',JSON.stringify(ps))}
+function setActive(id){rset('fsActive',id)}
+function addPlayer(name){name=cleanName(name);if(!name)return null;var ps=players(),id=Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+ ps.push({id:id,name:name});savePlayers(ps);setActive(id);return id}
+function renamePlayer(id,name){name=cleanName(name);if(!name)return false;var ps=players();ps.forEach(function(p){if(p.id===id)p.name=name});savePlayers(ps);return true}
+function removePlayer(id){if(id==='1')return false;var ps=players().filter(function(p){return p.id!==id});savePlayers(ps);
+ var pre='p'+id+':',gone=[];try{for(var i=0;i<LS.length;i++){var k=LS.key(i);if(k&&k.indexOf(pre)===0)gone.push(k)}}catch(e){}
+ gone.forEach(function(k){try{rawDel.call(LS,k)}catch(e){}});if(rget('fsActive')===id)setActive(ps[0].id);return true}
+function many(){return players().length>1}
+
 function get(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v&&typeof v==='object'?v:d}catch(e){return d}}
 function put(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -123,7 +148,7 @@ function nextToast(){var x=tq.shift();if(!x){tOn=false;return}tOn=true;
 function award(id){var m=medals();if(m[id])return false;var x=null;MEDALS.forEach(function(q){if(q.id===id)x=q});if(!x)return false;
  m[id]=new Date().toISOString().slice(0,10);put('fsMedals',m);
  var have=0;for(var k in m)have++;
- toast('🏅 Medal: '+x.n,x.h+' · '+have+' of '+MEDALS.length+' medals. Medals unlock bonuses in the other games.');
+ toast('🏅 Medal'+(many()?' for '+ME.name:'')+': '+x.n,x.h+' · '+have+' of '+MEDALS.length+' medals. Medals unlock bonuses in the other games.');
  return true}
 
 function picks(){var p=get('fsPlayed',{});return GAMES.filter(function(g){return g.id!==HERE}).map(function(g){return{g:g,t:p[g.id]||0,r:Math.random()}})
@@ -135,7 +160,7 @@ function strip(){var m=medals(),have=0;for(var k in m)have++;
  var line='Medals: <em>'+have+' / '+MEDALS.length+'</em>'+(mine.length?' · this game '+gotHere+' / '+mine.length:'')+(next?' · next: '+esc(next.h):'');
  if(rw)line+='<br>Bonus here from medals in other games: '+esc(rw.t)+(bonus()>=rw.need?' <em>(active)</em>':' (needs '+rw.need+')');
  else line+='<br>Medals from this game unlock bonuses in Prop Pilot, Hellhall and High Command.';
- return '<div class="fsa-strip" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()"><div class="fsa-h">Keep playing at Fight Scramble<a href="'+href('home')+'">All games &amp; medals →</a></div><div class="fsa-g">'
+ return '<div class="fsa-strip" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()"><div class="fsa-h">Keep playing at Fight Scramble'+(many()?' · '+esc(ME.name):'')+'<a href="'+href('home')+'">All games &amp; medals →</a></div><div class="fsa-g">'
  +picks().map(function(x){var g=x.g;return '<a class="fsa-c" style="--fc:'+g.c+'" href="'+href(g.id)+'"><div class="fsa-k">'+esc(g.genre)+'</div><div class="fsa-n">'+esc(g.name)+(x.t?'':'<i class="fsa-new">NEW</i>')+'</div><div class="fsa-d">'+esc(g.d)+'</div></a>'}).join('')
  +'</div><div class="fsa-m">'+line+'</div></div>'}
 
@@ -150,7 +175,8 @@ function countdown(host,label,secs,go,onStop,after){cancelCountdown();if(!host)r
 window.addEventListener('keydown',function(e){if(cd&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();cd.stop()}},true);
 
 if(HERE!=='home'){var p=get('fsPlayed',{});p[HERE]=Date.now();put('fsPlayed',p);try{localStorage.setItem('fsLast',HERE)}catch(e){}}
-window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award,strip:strip,bonus:bonus,medals:medals,href:href,game:game,played:function(){return get('fsPlayed',{})},toast:toast,countdown:countdown,cancelCountdown:cancelCountdown};
+window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award,strip:strip,bonus:bonus,medals:medals,href:href,game:game,played:function(){return get('fsPlayed',{})},
+ players:players,player:function(){return ME},many:many,setActive:setActive,addPlayer:addPlayer,renamePlayer:renamePlayer,removePlayer:removePlayer,toast:toast,countdown:countdown,cancelCountdown:cancelCountdown};
 })();
 </script><!--/fsa-->
 </head>

@@ -39,6 +39,15 @@ h2{margin:0 0 6px;font-size:24px}
 .dl{position:relative;z-index:1;color:var(--text);border:1px solid var(--line);background:transparent}
 .dl:hover,.dl:focus-visible{border-color:var(--c);color:var(--c);outline:none}
 footer{text-align:center;color:var(--dim);font-size:14px;margin-top:48px}
+.who{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:-24px 0 32px;font-size:14px}
+.who .wl{color:var(--dim);font-weight:800;letter-spacing:.08em;font-size:12px;text-transform:uppercase;margin-right:4px}
+.who button{font:inherit;font-weight:700;font-size:14px;line-height:1;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 16px;cursor:pointer}
+.who button:hover,.who button:focus-visible{border-color:var(--accent);outline:none}
+.who button.on{background:var(--accent);border-color:var(--accent);color:#111;cursor:default}
+.who button.lnk{background:none;border:0;color:var(--dim);font-weight:600;padding:9px 6px;text-decoration:underline}
+.who button.lnk:hover,.who button.lnk:focus-visible{color:var(--text)}
+.who input{font:inherit;font-size:15px;color:var(--text);background:#0b0e13;border:1px solid var(--accent);border-radius:999px;padding:8px 14px;width:12em;outline:none}
+.who .wr{flex-basis:100%;text-align:center;color:var(--dim);font-size:13px}
 .cont{display:flex;justify-content:center;margin:-24px 0 32px}
 .cont a{display:inline-flex;align-items:center;gap:10px;padding:10px 22px;border-radius:999px;background:var(--panel);border:1px solid var(--c);color:var(--text);text-decoration:none;font-weight:700}
 .cont a:hover,.cont a:focus-visible{background:#1d232c;outline:none}.cont a b{color:var(--c)}
@@ -82,6 +91,31 @@ var REWARDS=[
  {g:'prop-pilot',need:1,t:'+500 hangar points for every medal you earn in another game'},
  {g:'hellhall',need:3,t:'Start every run with an extra magazine'},
  {g:'high-command',need:3,t:'Start every war with +250 funds'}];
+var SHARED=/^(fsPlayers|fsActive|fsDay|fsMode|hhMute|hhGfx|hhMusic|hhQL|laFPS|laQL\d*|ppQL)$/;
+var LS=null;try{LS=window.localStorage}catch(e){}
+var SP=window.Storage&&Storage.prototype,rawGet=SP&&SP.getItem,rawSet=SP&&SP.setItem,rawDel=SP&&SP.removeItem;
+function rget(k){try{return rawGet.call(LS,k)}catch(e){return null}}
+function rset(k,v){try{rawSet.call(LS,k,v)}catch(e){}}
+function players(){var p=null;try{p=JSON.parse(rget('fsPlayers')||'null')}catch(e){}
+ p=Array.isArray(p)?p.filter(function(x){return x&&typeof x.id==='string'}):[];return p.length?p:[{id:'1',name:'Player 1'}]}
+function active(){var a=rget('fsActive'),ps=players();for(var i=0;i<ps.length;i++)if(ps[i].id===a)return ps[i];return ps[0]}
+var ME=active(),PFX=ME.id==='1'?'':'p'+ME.id+':';
+function pkey(s,k){k=String(k);return s===LS&&PFX&&!SHARED.test(k)?PFX+k:k}
+if(SP&&LS&&rawGet&&!SP.__fsPlayers){SP.__fsPlayers=1;
+ SP.getItem=function(k){return rawGet.call(this,pkey(this,k))};
+ SP.setItem=function(k,v){return rawSet.call(this,pkey(this,k),v)};
+ SP.removeItem=function(k){return rawDel.call(this,pkey(this,k))};}
+function cleanName(n){return String(n||'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,20)}
+function savePlayers(ps){rset('fsPlayers',JSON.stringify(ps))}
+function setActive(id){rset('fsActive',id)}
+function addPlayer(name){name=cleanName(name);if(!name)return null;var ps=players(),id=Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+ ps.push({id:id,name:name});savePlayers(ps);setActive(id);return id}
+function renamePlayer(id,name){name=cleanName(name);if(!name)return false;var ps=players();ps.forEach(function(p){if(p.id===id)p.name=name});savePlayers(ps);return true}
+function removePlayer(id){if(id==='1')return false;var ps=players().filter(function(p){return p.id!==id});savePlayers(ps);
+ var pre='p'+id+':',gone=[];try{for(var i=0;i<LS.length;i++){var k=LS.key(i);if(k&&k.indexOf(pre)===0)gone.push(k)}}catch(e){}
+ gone.forEach(function(k){try{rawDel.call(LS,k)}catch(e){}});if(rget('fsActive')===id)setActive(ps[0].id);return true}
+function many(){return players().length>1}
+
 function get(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v&&typeof v==='object'?v:d}catch(e){return d}}
 function put(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -118,7 +152,7 @@ function nextToast(){var x=tq.shift();if(!x){tOn=false;return}tOn=true;
 function award(id){var m=medals();if(m[id])return false;var x=null;MEDALS.forEach(function(q){if(q.id===id)x=q});if(!x)return false;
  m[id]=new Date().toISOString().slice(0,10);put('fsMedals',m);
  var have=0;for(var k in m)have++;
- toast('🏅 Medal: '+x.n,x.h+' · '+have+' of '+MEDALS.length+' medals. Medals unlock bonuses in the other games.');
+ toast('🏅 Medal'+(many()?' for '+ME.name:'')+': '+x.n,x.h+' · '+have+' of '+MEDALS.length+' medals. Medals unlock bonuses in the other games.');
  return true}
 
 function picks(){var p=get('fsPlayed',{});return GAMES.filter(function(g){return g.id!==HERE}).map(function(g){return{g:g,t:p[g.id]||0,r:Math.random()}})
@@ -130,7 +164,7 @@ function strip(){var m=medals(),have=0;for(var k in m)have++;
  var line='Medals: <em>'+have+' / '+MEDALS.length+'</em>'+(mine.length?' · this game '+gotHere+' / '+mine.length:'')+(next?' · next: '+esc(next.h):'');
  if(rw)line+='<br>Bonus here from medals in other games: '+esc(rw.t)+(bonus()>=rw.need?' <em>(active)</em>':' (needs '+rw.need+')');
  else line+='<br>Medals from this game unlock bonuses in Prop Pilot, Hellhall and High Command.';
- return '<div class="fsa-strip" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()"><div class="fsa-h">Keep playing at Fight Scramble<a href="'+href('home')+'">All games &amp; medals →</a></div><div class="fsa-g">'
+ return '<div class="fsa-strip" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()"><div class="fsa-h">Keep playing at Fight Scramble'+(many()?' · '+esc(ME.name):'')+'<a href="'+href('home')+'">All games &amp; medals →</a></div><div class="fsa-g">'
  +picks().map(function(x){var g=x.g;return '<a class="fsa-c" style="--fc:'+g.c+'" href="'+href(g.id)+'"><div class="fsa-k">'+esc(g.genre)+'</div><div class="fsa-n">'+esc(g.name)+(x.t?'':'<i class="fsa-new">NEW</i>')+'</div><div class="fsa-d">'+esc(g.d)+'</div></a>'}).join('')
  +'</div><div class="fsa-m">'+line+'</div></div>'}
 
@@ -145,7 +179,8 @@ function countdown(host,label,secs,go,onStop,after){cancelCountdown();if(!host)r
 window.addEventListener('keydown',function(e){if(cd&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();cd.stop()}},true);
 
 if(HERE!=='home'){var p=get('fsPlayed',{});p[HERE]=Date.now();put('fsPlayed',p);try{localStorage.setItem('fsLast',HERE)}catch(e){}}
-window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award,strip:strip,bonus:bonus,medals:medals,href:href,game:game,played:function(){return get('fsPlayed',{})},toast:toast,countdown:countdown,cancelCountdown:cancelCountdown};
+window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award,strip:strip,bonus:bonus,medals:medals,href:href,game:game,played:function(){return get('fsPlayed',{})},
+ players:players,player:function(){return ME},many:many,setActive:setActive,addPlayer:addPlayer,renamePlayer:renamePlayer,removePlayer:removePlayer,toast:toast,countdown:countdown,cancelCountdown:cancelCountdown};
 })();
 </script><!--/fsa-->
 </head>
@@ -157,6 +192,7 @@ window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award
     <p class="tag">Free games you play right in your browser.</p>
   </header>
 
+  <div class="who" id="who" hidden></div>
   <div class="cont" id="cont" hidden></div>
   <div class="grid">
     <div class="card" style="--c:#d8452a;--c1:#3a2a22;--c2:#7d8a90">
@@ -251,11 +287,37 @@ var played=A.played(),any=false;for(var k in played)any=true;
 document.querySelectorAll('.card').forEach(function(c){var a=c.querySelector('a.play');if(!a)return;var id=a.getAttribute('href').replace(/^\//,'');a.href=A.href(id);var d=c.querySelector('a.dl');if(d)d.href=A.href(id);
  if(any&&!played[id]){var n=document.createElement('span');n.className='newb';n.textContent='NEW TO YOU';c.appendChild(n)}});
 var m=A.medals(),have=0;A.MEDALS.forEach(function(x){if(m[x.id])have++});
-document.getElementById('msub').innerHTML='You have <b>'+have+' of '+A.MEDALS.length+'</b> medals. Medals from one game unlock bonuses in the others.';
+document.getElementById('msub').innerHTML=(A.many()?esc(A.player().name)+' has':'You have')+' <b>'+have+' of '+A.MEDALS.length+'</b> medals. Medals from one game unlock bonuses in the others.';
 document.getElementById('mgrid').innerHTML=A.GAMES.map(function(gm){var ms=A.MEDALS.filter(function(x){return x.g===gm.id}),rw=A.REWARDS.filter(function(r){return r.g===gm.id})[0];
  var out='<div class="mg" style="--c:'+gm.c+'"><h3>'+esc(gm.name)+'</h3>'+ms.map(function(x){var got=m[x.id];return '<div class="md'+(got?' got':'')+'"><i>&#127941;</i><div><strong>'+esc(x.n)+'</strong><small>'+esc(x.h)+(got?' · earned '+esc(got):'')+'</small></div></div>'}).join('');
  if(rw){var b=A.bonus(gm.id),on=b>=rw.need;out+='<div class="rw'+(on?' on':'')+'">'+(on?'&#10003; Bonus unlocked: ':'&#128274; Bonus at '+rw.need+' medal'+(rw.need>1?'s':'')+' from other games ('+b+' so far): ')+esc(rw.t)+'</div>'}
  return out+'</div>'}).join('');
+})();
+</script>
+<script>
+// "Who's playing?" bar: each player on this browser keeps their own medals and saves (see player profiles in src/keep-playing.js).
+// Switching, adding, renaming or removing a player reloads the page so everything shows that player's progress.
+(function(){var A=window.FSArcade,box=document.getElementById('who');if(!A||!A.players)return;
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+var me=A.player();
+function show(){var ps=A.players();
+ box.innerHTML='<span class="wl">Who\'s playing?</span>'+ps.map(function(p){return '<button type="button" data-p="'+esc(p.id)+'"'+(p.id===me.id?' class="on" aria-pressed="true"':'')+'>'+esc(p.name)+'</button>'}).join('')
+  +'<button type="button" data-a="add">+ Add player</button><button type="button" class="lnk" data-a="ren">Rename '+esc(me.name)+'</button>'
+  +(me.id!=='1'?'<button type="button" class="lnk" data-a="del">Remove '+esc(me.name)+'</button>':'')
+  +(ps.length<2?'<span class="wr">Sharing this computer? Add a player so everyone keeps their own medals and saves.</span>':'');
+ box.hidden=false}
+function ask(label,val,done){box.innerHTML='<span class="wl">'+esc(label)+'</span><input maxlength="20" autocomplete="off" aria-label="'+esc(label)+'"><button type="button" class="on" data-a="ok" style="cursor:pointer">OK</button><button type="button" class="lnk" data-a="no">Cancel</button>';
+ var inp=box.querySelector('input');inp.value=val||'';inp.focus();inp.select();
+ function ok(){var v=inp.value.trim();if(v&&done(v)!==false)location.reload()}
+ inp.addEventListener('keydown',function(e){if(e.key==='Enter')ok();if(e.key==='Escape')show()});
+ box.querySelector('[data-a=ok]').onclick=ok;box.querySelector('[data-a=no]').onclick=show}
+box.addEventListener('click',function(e){var b=e.target.closest('button');if(!b||!box.contains(b))return;
+ var id=b.getAttribute('data-p'),a=b.getAttribute('data-a');
+ if(id){if(id!==me.id){A.setActive(id);location.reload()}return}
+ if(a==='add')ask('New player name',"",function(v){return !!A.addPlayer(v)});
+ else if(a==='ren')ask('Rename '+me.name,me.name,function(v){return A.renamePlayer(me.id,v)});
+ else if(a==='del'&&confirm('Remove '+me.name+'? Their medals and saved games on this computer will be deleted.')){A.removePlayer(me.id);location.reload()}});
+show();
 })();
 </script>
 <script>
