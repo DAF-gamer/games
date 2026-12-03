@@ -26,7 +26,11 @@ h1 span{color:var(--accent)}
 .card{position:relative;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;
   transition:transform .15s,border-color .15s}
 .card:hover,.card:focus-within{transform:translateY(-3px);border-color:var(--c)}
-.art{height:170px;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,var(--c1),var(--c2))}
+.art{aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,var(--c1),var(--c2));overflow:hidden}
+/* gameplay still from the highlights reel; zooms in a little on hover */
+.art.shot{position:relative;background:#000}.art.shot img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s}
+.art.shot::after{content:"";position:absolute;inset:auto 0 0;height:30%;background:linear-gradient(transparent,var(--panel))}
+.card:hover .art.shot img,.card:focus-within .art.shot img{transform:scale(1.05)}
 .art svg{width:120px;height:120px;filter:drop-shadow(0 6px 12px rgba(0,0,0,.4))}
 .body{padding:20px 22px 22px;display:flex;flex-direction:column;flex:1}
 h2{margin:0 0 6px;font-size:24px}
@@ -196,9 +200,7 @@ window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award
   <div class="cont" id="cont" hidden></div>
   <div class="grid">
     <div class="card" style="--c:#d8452a;--c1:#3a2a22;--c2:#7d8a90">
-      <div class="art" aria-hidden="true">
-        <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="30" fill="none" stroke="#f4f1ea" stroke-width="5"/><path d="M50 10v22M50 68v22M10 50h22M68 50h22" stroke="#f4f1ea" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="50" r="5" fill="#d8452a"/></svg>
-      </div>
+      <div class="art shot"><img src="media/shot-hellhall.jpg" alt="Hellhall gameplay" width="720" height="405" loading="lazy" decoding="async"></div>
       <div class="body">
         <span class="genre">Zombie shooter</span>
         <h2>Hellhall</h2>
@@ -211,9 +213,7 @@ window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award
     </div>
 
     <div class="card" style="--c:#7fd6b0;--c1:#0e1a24;--c2:#2c4a3e">
-      <div class="art" aria-hidden="true">
-        <svg viewBox="0 0 100 100"><path d="M10 50Q50 16 90 50Q50 84 10 50Z" fill="none" stroke="#f4f1ea" stroke-width="5" stroke-linejoin="round"/><circle cx="50" cy="50" r="15" fill="#7fd6b0"/><circle cx="50" cy="50" r="6" fill="#0e1a24"/><circle cx="45" cy="45" r="3" fill="#f4f1ea"/></svg>
-      </div>
+      <div class="art shot"><img src="media/shot-lookalikes.jpg" alt="Watchers gameplay" width="720" height="405" loading="lazy" decoding="async"></div>
       <div class="body">
         <span class="genre">Night shift horror</span>
         <h2>Watchers</h2>
@@ -226,9 +226,7 @@ window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award
     </div>
 
     <div class="card" style="--c:var(--accent);--c1:#3a6ea5;--c2:#9cc6e8">
-      <div class="art" aria-hidden="true">
-        <svg viewBox="0 0 100 100"><g fill="#f4f1ea"><path d="M50 14c4 0 6 6 6 14v16l34 10v8l-34-5v19l10 7v6l-16-4-16 4v-6l10-7V57l-34 5v-8l34-10V28c0-8 2-14 6-14z"/></g><rect x="38" y="9" width="24" height="3" rx="1.5" fill="#222"/><circle cx="50" cy="11" r="3" fill="#222"/></svg>
-      </div>
+      <div class="art shot"><img src="media/shot-prop-pilot.jpg" alt="Prop Pilot gameplay" width="720" height="405" loading="lazy" decoding="async"></div>
       <div class="body">
         <span class="genre">Flight combat</span>
         <h2>Prop Pilot</h2>
@@ -241,9 +239,7 @@ window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award
     </div>
 
     <div class="card" style="--c:var(--accent2);--c1:#3c4a2e;--c2:#8a9a5b">
-      <div class="art" aria-hidden="true">
-        <svg viewBox="0 0 100 100"><path d="M24 88V12" stroke="#f4f1ea" stroke-width="5" stroke-linecap="round"/><path d="M27 15h50l-10 14 10 14H27z" fill="#f4f1ea"/><path d="M47 22l3 7h7l-6 4 2 7-6-4-6 4 2-7-6-4h7z" fill="#3c4a2e"/></svg>
-      </div>
+      <div class="art shot"><img src="media/shot-high-command.jpg" alt="High Command gameplay" width="720" height="405" loading="lazy" decoding="async"></div>
       <div class="body">
         <span class="genre">Real-time strategy</span>
         <h2>High Command</h2>
@@ -256,9 +252,7 @@ window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award
     </div>
 
     <div class="card" style="--c:#ffcc33;--c1:#1f5a2a;--c2:#3f9a48">
-      <div class="art" aria-hidden="true">
-        <svg viewBox="0 0 100 100"><ellipse cx="50" cy="50" rx="34" ry="20" transform="rotate(-30 50 50)" fill="#f4f1ea"/><path d="M36 58l28-16" stroke="#1f5a2a" stroke-width="3" stroke-linecap="round"/><path d="M42 49l4 7M48 46l4 7M54 42l4 7" stroke="#1f5a2a" stroke-width="3" stroke-linecap="round"/></svg>
-      </div>
+      <div class="art shot"><img src="media/shot-fourth-and-goal.jpg" alt="Fourth &amp; Goal gameplay" width="720" height="405" loading="lazy" decoding="async"></div>
       <div class="body">
         <span class="genre">Football</span>
         <h2>Fourth &amp; Goal</h2>
