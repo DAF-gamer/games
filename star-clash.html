@@ -30,27 +30,6 @@ h1{font-size:clamp(40px,7vw,78px);margin:0;letter-spacing:.08em;font-weight:900;
 .stats{margin:14px auto 18px;border-collapse:collapse;min-width:min(420px,100%)}
 .stats td,.stats th{padding:7px 14px;border-bottom:1px solid #2a313c;text-align:left}
 .stats th{color:#9aa4b2;font-weight:600;font-size:13px}
-/* war map */
-#war{position:fixed;inset:0;background:#04070f;z-index:3}
-#wtop{position:absolute;left:0;right:0;top:0;height:48px;display:flex;align-items:center;gap:18px;padding:0 14px;background:#0c1220;border-bottom:1px solid #222b3a;white-space:nowrap;overflow-x:auto;font-size:14px;box-sizing:border-box}
-#wtop small{color:#9aa4b2}
-#wSpd button{background:#171b22;border:1px solid #2a313c;color:#e8ebf0;border-radius:6px;padding:4px 10px;margin-right:3px;cursor:pointer;font:inherit}
-#wSpd button.on{background:#ffb347;color:#111;border-color:#ffb347}
-#wStand{display:flex;gap:6px;margin-left:auto}
-.wchip{padding:2px 9px;border-radius:10px;background:#171b22;font-size:12px;font-weight:700}
-#map{position:absolute;left:0;top:48px;width:calc(100% - 310px);height:calc(100% - 48px);cursor:pointer}
-#wside{position:absolute;right:0;top:48px;bottom:0;width:310px;background:#0c1220;border-left:1px solid #222b3a;display:flex;flex-direction:column}
-#wsel{padding:14px;overflow:auto;flex:1 1 auto;font-size:14px}
-#wside h3{margin:0;padding:8px 14px;font-size:11px;letter-spacing:.15em;color:#9aa4b2;border-top:1px solid #222b3a}
-#wlog{flex:0 0 32%;overflow:auto;padding:0 14px 10px;font-size:12.5px;line-height:1.45}
-#wlog div{border-bottom:1px solid rgba(255,255,255,.05);padding:3px 0}
-.wb{display:block;width:100%;text-align:left;background:#171b22;border:1px solid #2a313c;color:#e8ebf0;border-radius:8px;padding:8px 10px;margin:6px 0;cursor:pointer;font:inherit}
-.wb:hover:not(:disabled){border-color:#ffb347}
-.wb:disabled{opacity:.4;cursor:default}
-.wb small{color:#9aa4b2;display:block}
-.wrow{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.05)}
-.wtip{color:#9aa4b2;font-size:12.5px;line-height:1.55;margin-top:10px}
-.wtip kbd{background:#222a36;border:1px solid #3a4352;border-radius:4px;padding:0 5px;color:#e8ebf0;font:11px ui-monospace,Menlo,monospace}
 #clickHint{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:8px 16px;border-radius:999px;z-index:4;font-size:14px;pointer-events:none}
 </style>
 </head>
@@ -60,11 +39,10 @@ h1{font-size:clamp(40px,7vw,78px);margin:0;letter-spacing:.08em;font-weight:900;
 
 <div id="menu" class="scr"><div class="panel">
   <h1>Star Clash</h1>
-  <p class="sub">Four nations. One galaxy. Build fleets, conquer star systems, and fly every battle yourself.</p>
+  <p class="sub">Four nations. One battle. Fly your fighter, guard your carrier and destroy theirs.</p>
   <div class="nats" id="nats"></div>
   <div class="row" id="diffs"></div>
-  <div class="row"><button class="go" id="go">NEW WAR &#9654;</button><button class="go hide" id="cont" style="background:#7fd6ff">CONTINUE WAR</button></div>
-  <div class="row"><button class="opt" id="quick">Quick battle (one fight, no war)</button></div>
+  <button class="go" id="go">LAUNCH &#9654;</button>
   <div class="keys">
     <kbd>Mouse</kbd> steer &nbsp; <kbd>Click</kbd> / <kbd>Space</kbd> lasers &nbsp; <kbd>Right-click</kbd> / <kbd>F</kbd> missile (after lock-on)<br>
     <kbd>W</kbd> <kbd>S</kbd> throttle &nbsp; <kbd>Shift</kbd> boost &nbsp; <kbd>A</kbd> <kbd>D</kbd> roll &nbsp; <kbd>Arrows</kbd> steer too<br>
@@ -72,15 +50,6 @@ h1{font-size:clamp(40px,7vw,78px);margin:0;letter-spacing:.08em;font-weight:900;
     Fly close to your own carrier to repair and reload missiles. A nation is out when its carrier and all its fighters are gone.
   </div>
 </div></div>
-
-<div id="war" class="hide">
-  <div id="wtop"><b id="wNat"></b><span>Credits <b id="wCr"></b> <small id="wInc"></small></span><span id="wDay"></span>
-    <span id="wSpd"><button data-s="0">&#10074;&#10074;</button><button data-s="1">1×</button><button data-s="2">2×</button><button data-s="4">4×</button></span>
-    <span id="wStand"></span><button class="opt" id="wMenu">Save &amp; menu</button></div>
-  <canvas id="map"></canvas>
-  <div id="wside"><div id="wsel"></div><h3>DISPATCHES</h3><div id="wlog"></div></div>
-</div>
-<div id="wpop" class="scr hide"><div class="panel" id="wpopIn"></div></div>
 
 <div id="pause" class="scr hide"><div class="panel">
   <h1 style="font-size:52px">Paused</h1>
@@ -272,11 +241,11 @@ function placeAsteroids(){ASTEROIDS.length=0;const m=new THREE.Matrix4(),q=new Q
   const r=rnd(6,34)*(Math.random()<.1?2:1);ASTEROIDS.push({pos:p,r:r*1.05});q.setFromEuler(new THREE.Euler(rnd(0,6),rnd(0,6),rnd(0,6)));s.set(r*rnd(.8,1.2),r*rnd(.7,1.1),r*rnd(.8,1.3));m.compose(p,q,s);astMesh.setMatrixAt(i,m)}
  astMesh.instanceMatrix.needsUpdate=true}
 
-// battle: {sides:[{ni,car,fig}],limit,war,name}. car = carriers in the fleet (0 = fighters only, no relaunches);
-// fig = fighters in reserve (Infinity in a quick battle). Several carriers fight as one flagship with their combined armour.
+// battle: {sides:[{ni,car,fig}],limit}. car = carriers in the fleet (0 = fighters only, no relaunches);
+// fig = fighters in reserve (Infinity = endless). Several carriers fight as one flagship with their combined armour.
 let battle=null;
 const myNat=()=>nations.find(n=>n.isPlayer);
-function startMatch(){startBattle({sides:NATIONS.map((N,i)=>({ni:i,car:1,fig:Infinity})),limit:MATCH,war:false})}
+function startMatch(){startBattle({sides:NATIONS.map((N,i)=>({ni:i,car:1,fig:Infinity})),limit:MATCH})}
 function startBattle(cfg){
  battle=cfg;clearWorld();state='play';matchT=0;feed=[];msg='';playerRespawn=0;shake=0;hitFlash=0;boundT=0;lastNationsIn=cfg.sides.length;
  nations=cfg.sides.map(sd=>({...NATIONS[sd.ni],i:sd.ni,score:0,kills:0,lost:0,carrier:null,spawnT:0,out:false,isPlayer:sd.ni===selNat,pool:sd.fig,cars:sd.car}));
@@ -292,7 +261,7 @@ function startBattle(cfg){
  for(const n of nations){const cnt=Math.min(n.pool,n.isPlayer?FIGHTERS-1:FIGHTERS);if(n.isPlayer){n.launchQ=cnt;n.launchT=0}else for(let k=0;k<cnt;k++)spawnFighter(n,false,k);n.pool-=cnt;n.spawnT=RESPAWN}
  stats={kills:0,deaths:0,carDmg:0,shots:0,hits:0,carKills:0};callT=0;
  player=launchPlayer(BAY_FIRST);
- document.getElementById('menu').classList.add('hide');document.getElementById('end').classList.add('hide');document.getElementById('pause').classList.add('hide');document.getElementById('war').classList.add('hide');document.getElementById('quit').textContent=cfg.war?'Leave battle (the computer finishes it)':'Quit to menu';document.getElementById("clickHint").classList.toggle("hide",locked||AUTOPILOT);
+ document.getElementById('menu').classList.add('hide');document.getElementById('end').classList.add('hide');document.getElementById('pause').classList.add('hide');document.getElementById("clickHint").classList.toggle("hide",locked||AUTOPILOT);
 }
 const mtx=new THREE.Matrix4(),UP=new V3(0,1,0);
 function faceDir(q,pos,dir){mtx.lookAt(pos,tv.copy(pos).add(dir),UP);q.setFromRotationMatrix(mtx)}
@@ -306,8 +275,8 @@ function spawnFighter(n,isPlayer,k){
  ships.push(s);return s;
 }
 // ---------- launch ----------
-// launchPlayer puts a new player fighter in the carrier's launch tube with a countdown of `bay` seconds. With no carrier in the battle
-// you warp in at the fleet's position instead. updDrop runs the countdown, fires you down the tube and hands you control at the bow.
+// launchPlayer puts a new player fighter in the carrier's launch tube with a countdown of `bay` seconds.
+// updDrop runs the countdown, fires you down the tube and hands you control at the bow.
 let callT=0;// "WEAPONS FREE" callout timer
 const _u=new V3();
 const carUp=(c,out)=>(out||new V3()).set(0,1,0).applyQuaternion(c.mesh.quaternion);
@@ -315,30 +284,29 @@ function tubePos(c,z,out){return out.copy(c.pos).addScaledVector(c.fwd,z).addSca
 function setLamps(c,col,op){for(const l of c.mesh.userData.lamps){l.material.color.setHex(col);l.material.opacity=op}}
 function launchPlayer(bay){
  const n=myNat(),c=n.carrier,s=spawnFighter(n,true,FIGHTERS);
- s.drop={t:0,bay,z:TUBE_START,v:0,warp:!c.alive,again:bay<BAY_FIRST,last:0};s.inv=1e9;s.speed=0;s.thr=.85;
- if(c.alive){tubePos(c,TUBE_START,s.pos);faceDir(s.q,s.pos,c.fwd)}else s.mesh.visible=false;
+ s.drop={t:0,bay,z:TUBE_START,v:0,again:bay<BAY_FIRST,last:0};s.inv=1e9;s.speed=0;s.thr=.85;
+ tubePos(c,TUBE_START,s.pos);faceDir(s.q,s.pos,c.fwd);
  s.mesh.position.copy(s.pos);s.mesh.quaternion.copy(s.q);
  camera.position.copy(camOff).applyQuaternion(s.q).add(s.pos);camera.quaternion.copy(s.q);
  return s}
-function releasePlayer(s,v){const d=s.drop;s.drop=null;s.speed=v;s.inv=2.5;s.push.set(0,0,0);s.mesh.visible=true;stick.x=stick.y=0;callT=2.6;shake=Math.max(shake,.7);
+function releasePlayer(s,v){const d=s.drop;s.drop=null;s.speed=v;s.inv=2.5;s.push.set(0,0,0);stick.x=stick.y=0;callT=2.6;shake=Math.max(shake,.7);
  const n=s.nat;n.launchT=WING_GAP;if(n.carrier.alive)setLamps(n.carrier,0xff3020,.5);
  flash(s.pos,26,NATIONS[n.i].col,.45);
- if(!d.again)say(battle.war?`Battle for ${battle.name}! Destroy the enemy fleet.`:'Destroy the enemy carriers. Protect yours!',4)}
+ if(!d.again)say('Destroy the enemy carriers. Protect yours!',4)}
 function updDrop(dt){
  const s=player,d=s.drop,c=s.nat.carrier;
- if(!d.warp&&!c.alive){releasePlayer(s,LAUNCH_V*.6);return}// carrier blown up around you: you are thrown clear
+ if(!c.alive){releasePlayer(s,LAUNCH_V*.6);return}// carrier blown up around you: you are thrown clear
  if(d.t<d.bay){
   if(locked||AUTOPILOT){d.t+=dt;if((mouseL||keys.Space||keys.Enter)&&d.t<d.bay-.5)d.t=d.bay-.5}// click or Space skips most of the countdown
   const left=Math.ceil(d.bay-d.t);if(left!==d.last&&(locked||AUTOPILOT)){d.last=left;sfx('klaxon')}
-  if(!d.warp){setLamps(c,0xff3020,Math.sin(d.t*9)>0?1:.25);tubePos(c,d.z,s.pos)}
- }else if(!d.fired){d.fired=true;sfx('launch');shake=1;if(!d.warp)setLamps(c,0x40ff70,1)}
+  setLamps(c,0xff3020,Math.sin(d.t*9)>0?1:.25);tubePos(c,d.z,s.pos)
+ }else if(!d.fired){d.fired=true;sfx('launch');shake=1;setLamps(c,0x40ff70,1)}
  if(d.fired){
-  if(d.warp){releasePlayer(s,LAUNCH_V);return}
   d.v=Math.min(LAUNCH_V,d.v+CATAPULT*dt);d.z+=d.v*dt;s.speed=d.v;tubePos(c,d.z,s.pos);shake=Math.max(shake,.45);
   fwdOf(s.q,_f);for(let i=0;i<3;i++)particle(_c.copy(s.pos).addScaledVector(_f,-4).add(tv.set(rnd(-1,1),rnd(-1,1),rnd(-1,1))),tv.copy(_f).multiplyScalar(-rnd(20,60)),.4,1,.7,.35);
   if(d.z>=TUBE_EXIT){releasePlayer(s,d.v);return}}
  s.mesh.position.copy(s.pos);s.mesh.quaternion.copy(s.q);const e=s.mesh.userData.eng,k=d.fired?2:.5+.4*Math.min(1,d.t/Math.max(.1,d.bay));e[0].scale.setScalar(2.6*k*rnd(.85,1.15));e[1].scale.setScalar(1.1*k)}
-// a wingman shot out of your carrier's tube behind you (or warping in beside you when there is no carrier)
+// a wingman shot out of your carrier's tube behind you
 function launchWing(n){const c=n.carrier,s=spawnFighter(n,false,Math.floor(rnd(0,6)));
  if(c.alive){tubePos(c,TUBE_EXIT,s.pos).addScaledVector(_r.crossVectors(c.fwd,UP).normalize(),rnd(-3,3));faceDir(s.q,s.pos,c.fwd)}
  s.speed=LAUNCH_V*.85;s.mesh.position.copy(s.pos);s.mesh.quaternion.copy(s.q);flash(s.pos,14,NATIONS[n.i].col,.3);sfx('launch',.5,s.pos)}
@@ -543,7 +511,6 @@ function checkEnd(){
  if(matchT>=battle.limit){const best=[...nations].sort((a,b)=>score(b)-score(a))[0];endMatch(best===me,`Time is up. ${best.name} has the highest score.`)}}
 const score=n=>Math.round(n.score+(n.carrier.alive?n.carrier.hp/n.carrier.max*500:0));
 function endMatch(won,why){
- if(battle.war){if(document.pointerLockElement)document.exitPointerLock();warBattleDone(why);return}
  state='end';if(document.pointerLockElement)document.exitPointerLock();
  const order=[...nations].sort((a,b)=>(nationIn(b)-nationIn(a))||score(b)-score(a));
  document.getElementById('endT').textContent=won?'Victory':'Defeat';document.getElementById('endT').style.background=won?'linear-gradient(180deg,#fff,#ffd27a)':'linear-gradient(180deg,#fff,#ff8a7a)';
@@ -575,12 +542,12 @@ function speedLines(f){hx.strokeStyle=`rgba(220,235,255,${.45*f})`;hx.lineWidth=
 function drawDrop(){const d=player.drop,me=myNat();if(d.fired)return;
  const pulse=.5+.5*Math.sin(d.t*9),g=hx.createRadialGradient(W/2,H/2,Math.min(W,H)*.25,W/2,H/2,Math.max(W,H)*.75);g.addColorStop(0,'rgba(255,40,20,0)');g.addColorStop(1,`rgba(255,40,20,${.12+.18*pulse})`);hx.fillStyle=g;hx.fillRect(0,0,W,H);
  const enemies=ships.filter(s=>s.alive&&s.nat!==me).length,foes=nations.filter(n=>n!==me&&nationIn(n)).length;
- const lines=d.again?[me.carrier.alive?'Your carrier is relaunching you.':'Warping in a new fighter.',`Enemy fighters out there: ${enemies}`]
-  :[battle.war?'Destroy the enemy fleet and hold the system.':'Destroy the enemy carriers. Protect yours.',`Enemy nations: ${foes} · enemy fighters: ${enemies}`,me.launchQ>0?`Wingmen launching behind you: ${me.launchQ}`:'No wingmen: you fly alone.'];
+ const lines=d.again?['Your carrier is relaunching you.',`Enemy fighters out there: ${enemies}`]
+  :['Destroy the enemy carriers. Protect yours.',`Enemy nations: ${foes} · enemy fighters: ${enemies}`,me.launchQ>0?`Wingmen launching behind you: ${me.launchQ}`:'No wingmen: you fly alone.'];
  const bw=Math.min(480,W-40),bh=118+lines.length*20,bx=W/2-bw/2,by=H*.12;
  hx.fillStyle='rgba(8,12,20,.78)';hx.fillRect(bx,by,bw,bh);hx.fillStyle=me.css;hx.fillRect(bx,by,bw,4);hx.textAlign='center';
  hx.fillStyle='#ff6a50';hx.font='800 12px -apple-system,Segoe UI,sans-serif';hx.fillText(d.again?'◆ RELAUNCH ◆':'◆ LAUNCH STATIONS ◆',W/2,by+22);
- hx.fillStyle='#fff';hx.font='900 24px -apple-system,Segoe UI,sans-serif';hx.fillText(battle.war?`BATTLE OF ${String(battle.name).toUpperCase()}`:'QUICK BATTLE',W/2,by+50);
+ hx.fillStyle='#fff';hx.font='900 24px -apple-system,Segoe UI,sans-serif';hx.fillText('STAR CLASH',W/2,by+50);
  hx.font='600 14px -apple-system,Segoe UI,sans-serif';hx.fillStyle='#cfd6e0';lines.forEach((l,i)=>hx.fillText(l,W/2,by+78+i*20));
  const ly=by+bh-26,ready=locked||AUTOPILOT;
  if(ready){hx.fillStyle='#ffd27a';hx.font='900 30px ui-monospace,Menlo,monospace';hx.fillText(`LAUNCH IN ${Math.max(1,Math.ceil(d.bay-d.t))}`,W/2,ly);
@@ -625,7 +592,7 @@ function drawHUD(){
   hx.fillStyle="#cfd6e0";hx.fillText(`SPEED ${Math.round(player.speed)}   MISSILES ${player.missiles}`,x0,y0+56);
   const oc=me.carrier;if(oc.alive&&player.pos.distanceTo(oc.pos)<230){hx.fillStyle='#7be07b';hx.fillText('REPAIRING AT CARRIER',x0,y0+74)}
  }else if(state==='play'){hx.textAlign='center';hx.fillStyle='#fff';hx.font='800 26px -apple-system,Segoe UI,sans-serif';
-  hx.fillText(me.carrier.alive?`Shot down! Relaunching in ${Math.max(0,Math.ceil(playerRespawn))}...`:me.cars?'Shot down! Your carrier is gone.':'Shot down! No carrier here to relaunch from.',W/2,H*.4);hx.font='600 13px -apple-system,Segoe UI,sans-serif'}
+  hx.fillText(me.carrier.alive?`Shot down! Relaunching in ${Math.max(0,Math.ceil(playerRespawn))}...`:'Shot down! Your carrier is gone.',W/2,H*.4);hx.font='600 13px -apple-system,Segoe UI,sans-serif'}
  // timer
  const left=Math.max(0,battle.limit-matchT);hx.textAlign='center';hx.fillStyle='#e8ebf0';hx.font='800 22px ui-monospace,Menlo,monospace';hx.fillText(`${Math.floor(left/60)}:${String(Math.floor(left%60)).padStart(2,'0')}`,W/2,26);hx.font='600 13px -apple-system,Segoe UI,sans-serif';
  // scoreboard
@@ -662,254 +629,19 @@ document.addEventListener('pointerlockchange',()=>{const was=locked;locked=docum
 function setPause(p){if(p){state='paused';mouseL=mouseR=false;document.getElementById('pause').classList.remove('hide')}}
 function resume(){document.getElementById('pause').classList.add('hide');state='play';stick.x=stick.y=0;requestLock()}
 document.getElementById('resume').onclick=resume;
-document.getElementById('quit').onclick=()=>{document.getElementById('pause').classList.add('hide');if(battle&&battle.war)endMatch(false,'You left the battle.');else toMenu()};
+document.getElementById('quit').onclick=()=>{document.getElementById('pause').classList.add('hide');toMenu()};
 document.getElementById('toMenu').onclick=toMenu;
-function toMenu(){state='menu';clearWorld();for(const id of['end','war','wpop','clickHint'])document.getElementById(id).classList.add('hide');document.getElementById('menu').classList.remove('hide');buildMenu()}
+function toMenu(){state='menu';clearWorld();for(const id of['end','clickHint'])document.getElementById(id).classList.add('hide');document.getElementById('menu').classList.remove('hide');buildMenu()}
 function buildMenu(){
  document.getElementById('nats').innerHTML=NATIONS.map((n,i)=>`<button class="nat${i===selNat?' sel':''}" style="--c:${n.css}" data-n="${i}"><b>${n.name}</b><span>${n.trait}</span></button>`).join('');
- document.getElementById('diffs').innerHTML=DIFFS.map((d,i)=>`<button class="opt${i===selDiff?' sel':''}" data-d="${i}">${d.n}</button>`).join('');
- const sw=savedWar();document.getElementById('cont').classList.toggle('hide',!sw);if(sw)document.getElementById('cont').textContent=`CONTINUE WAR · ${NATIONS[sw.nat].short} · DAY ${Math.floor(sw.t)+1}`}
+ document.getElementById('diffs').innerHTML=DIFFS.map((d,i)=>`<button class="opt${i===selDiff?' sel':''}" data-d="${i}">${d.n}</button>`).join('');}
+
 document.getElementById('nats').onclick=e=>{const b=e.target.closest('[data-n]');if(b){selNat=+b.dataset.n;saveSel();buildMenu()}};
 document.getElementById('diffs').onclick=e=>{const b=e.target.closest('[data-d]');if(b){selDiff=+b.dataset.d;saveSel();buildMenu()}};
-document.getElementById('go').onclick=()=>{if(savedWar()&&!confirm('Start a new war? Your saved war will be lost.'))return;audioInit();newWar()};
-document.getElementById('cont').onclick=()=>{audioInit();continueWar()};
-document.getElementById('quick').onclick=()=>{audioInit();startMatch();requestLock()};
+document.getElementById('go').onclick=()=>{audioInit();startMatch();requestLock()};
 document.getElementById('again').onclick=()=>{audioInit();startMatch();requestLock()};
 placeAsteroids();
 
-// ================= WAR: the galaxy campaign =================
-// A real-time map of 25 star systems joined by hyperspace lanes. Systems earn credits; credits build fighter wings and
-// carriers; fleets fly lane to lane. When your fleet meets an enemy fleet you fly the battle yourself (startBattle);
-// battles between computer nations are worked out by autoResolve. A fleet with a carrier captures an undefended system by siege.
-const DAY=3;// real seconds per war day at 1× speed
-const PEACE_DAYS=25;// opening land grab: computer nations only claim unowned systems until this day
-const FLEET_V=70;// fleet speed, map units per day (a lane is about 130–230 units)
-const WCOST={wing:{cr:70,days:3,name:'Fighter wing',desc:'+2 fighters'},car:{cr:260,days:8,name:'Carrier',desc:'relaunches fighters, captures systems'}};
-const SIEGE_NEUTRAL=2,SIEGE_SYS=3,SIEGE_HOME=6;// days a fleet with a carrier must hold a system to take it
-const WAR_BATTLE=8*60;// battle time limit in seconds; after that the computer decides the rest
-const AI_INCOME=[.85,1,1.25];// computer nations' income on Easy / Normal / Hard
-const CORNERS=[0,4,20,24],HOME_VAL=6,START_CR=300,START_FIG=6;
-const SYS_NAMES=['Helios','Vega','Orbis','Nyx','Draco','Lyra','Kepler','Altair','Sirius','Rigel','Talon','Corva','Ember','Halcyon','Ion','Juno','Mira','Nova','Pyre','Quill','Rhea','Solace','Tarsis','Umbra','Wraith','Xanth','Yara','Zenith','Aster','Borealis'];
-const WKEY='starClashWar';
-let war=null,warSel=null,mapW=1,mapH=1,panelT=0;// warSel: {k:'sys'|'fleet',id}
-const mapCv=document.getElementById('map'),mx=mapCv.getContext('2d');
-const wrand=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-const MAP_STARS=Array.from({length:320},()=>[Math.random(),Math.random(),Math.random()]);
-
-// ---- galaxy: a jittered 5×5 grid of systems, lanes mostly between grid neighbours, always fully connected ----
-function genGalaxy(seed){const R=wrand(seed),G=5,sys=[],lanes=[];
- const names=SYS_NAMES.slice();for(let i=names.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[names[i],names[j]]=[names[j],names[i]]}
- for(let gy=0;gy<G;gy++)for(let gx=0;gx<G;gx++)sys.push({id:sys.length,x:90+gx*205+(R()-.5)*100,y:60+gy*130+(R()-.5)*60,name:names[sys.length],val:2+Math.floor(R()*3),home:-1});
- const id=(x,y)=>y*G+x,has=(a,b)=>lanes.some(l=>(l[0]===a&&l[1]===b)||(l[0]===b&&l[1]===a)),add=(a,b)=>{if(!has(a,b))lanes.push([a,b])};
- for(let y=0;y<G;y++)for(let x=0;x<G;x++){if(x<G-1&&R()<.8)add(id(x,y),id(x+1,y));if(y<G-1&&R()<.8)add(id(x,y),id(x,y+1));
-  if(x<G-1&&y<G-1&&R()<.22){if(R()<.5)add(id(x,y),id(x+1,y+1));else add(id(x+1,y),id(x,y+1))}}
- for(const c of CORNERS){const x=c%G,y=Math.floor(c/G);add(c,id(x?x-1:1,y));add(c,id(x,y?y-1:1))}// home systems get both grid lanes
- const par=sys.map((_,i)=>i),f=i=>par[i]===i?i:(par[i]=f(par[i]));for(const[a,b]of lanes)par[f(a)]=f(b);
- for(let y=0;y<G;y++)for(let x=0;x<G;x++)for(const b of[x<G-1?id(x+1,y):-1,y<G-1?id(x,y+1):-1])if(b>=0&&f(id(x,y))!==f(b)){add(id(x,y),b);par[f(id(x,y))]=f(b)}
- CORNERS.forEach((c,k)=>{sys[c].home=k;sys[c].val=HOME_VAL});
- const adj=sys.map(()=>[]);for(const[a,b]of lanes){adj[a].push(b);adj[b].push(a)}
- return {sys,lanes,adj}}
-function newWar(){const seed=Math.floor(Math.random()*1e9),g=genGalaxy(seed);
- war={seed,t:0,speed:1,diff:selDiff,nat:selNat,...g,own:g.sys.map(()=>-1),siege:g.sys.map(()=>0),siegeBy:g.sys.map(()=>-1),q:g.sys.map(()=>[]),
-  fleets:[],fid:1,cr:[0,1,2,3].map(()=>START_CR),alive:[true,true,true,true],log:[],pending:null,lastDay:0,aiT:[0,.25,.5,.75],over:false};
- CORNERS.forEach((c,k)=>{war.own[c]=k;for(const b of war.adj[c])if(war.own[b]<0)war.own[b]=k;addFleet(k,c,1,START_FIG)});
- warSel={k:'sys',id:CORNERS[selNat]};enterWar();
- warLog(`You command the ${NATIONS[selNat].name}. Conquer the galaxy!`,NATIONS[selNat].css);
- popup(`<h1 style="font-size:48px">War!</h1><p class="sub">Four nations fight for 25 star systems. Knock out the other three to win.</p>
-  <p style="text-align:left;max-width:560px;margin:0 auto 18px;line-height:1.7;color:#cfd6e0">• Your systems earn <b>credits</b>. Click one of your systems to build <b>fighter wings</b> and <b>carriers</b>.<br>
-  • Click one of your <b>fleets</b> (the triangles), then click a system to send it there along the lanes.<br>
-  • A fleet with a <b>carrier</b> captures an undefended system after a few days. Home systems (★) take longer.<br>
-  • When your fleet meets an enemy fleet, <b>you fly the battle</b>. Every fighter you lose is gone for good.<br>
-  • The first ${PEACE_DAYS} days are a land grab: the other nations only claim unowned systems. After that, anyone may attack anyone.<br>
-  • Lose all your systems and your nation falls. The war saves itself; use <b>Save &amp; menu</b> to stop.</p>
-  <button class="go" data-close>TO WAR ▶</button>`)}
-function addFleet(n,at,car,fig){const f={id:war.fid++,n,at,path:[],prog:0,car,fig,from:at};war.fleets.push(f);return f}
-function enterWar(){state='war';battle=null;clearWorld();for(const id of['menu','end','pause'])document.getElementById(id).classList.add('hide');
- document.getElementById('war').classList.remove('hide');document.getElementById('clickHint').classList.add('hide');sizeMap();
- document.getElementById('wlog').innerHTML=war.log.map(logHtml).join('');updWarTop();renderWarPanel()}
-function sizeMap(){const r=mapCv.getBoundingClientRect();mapW=Math.max(1,r.width);mapH=Math.max(1,r.height);mapCv.width=mapW*DPR;mapCv.height=mapH*DPR}
-const logHtml=l=>`<div><span style="color:#7c8796">Day ${l.d}</span> <span style="color:${l.c||'#e8ebf0'}">${l.t}</span></div>`;
-function warLog(t,c){const l={t,c,d:Math.floor(war.t)+1};war.log.unshift(l);if(war.log.length>60)war.log.length=60;const el=document.getElementById('wlog');el.insertAdjacentHTML('afterbegin',logHtml(l));while(el.children.length>60)el.lastChild.remove()}
-function popup(html){const p=document.getElementById('wpop');document.getElementById('wpopIn').innerHTML=html;p.classList.remove('hide')}
-function closePopup(){document.getElementById('wpop').classList.add('hide')}
-
-// ---- helpers ----
-const income=k=>war.sys.reduce((a,s)=>a+(war.own[s.id]===k?s.val:0),0)*(k===war.nat?1:AI_INCOME[war.diff]);
-const power=f=>f.fig+f.car*6;
-const here=(sid,pred)=>war.fleets.filter(f=>f.at===sid&&f.prog===0&&(!pred||pred(f)));
-function forcesAt(sid){const m=new Map();for(const f of here(sid)){const o=m.get(f.n)||{ni:f.n,car:0,fig:0};o.car+=f.car;o.fig+=f.fig;m.set(f.n,o)}return [...m.values()]}
-function bfs(from){const d=war.sys.map(()=>1e9),q=[from];d[from]=0;while(q.length){const a=q.shift();for(const b of war.adj[a])if(d[b]>d[a]+1){d[b]=d[a]+1;q.push(b)}}return d}
-function bfsPath(a,b){const par=war.sys.map(()=>-1),q=[a];par[a]=a;while(q.length){const x=q.shift();if(x===b)break;for(const y of war.adj[x])if(par[y]<0){par[y]=x;q.push(y)}}
- if(par[b]<0)return null;const p=[];for(let x=b;x!==a;x=par[x])p.unshift(x);return p}
-function order(f,dest){const start=f.prog>0?f.path[0]:f.at,p=bfsPath(start,dest);if(!p)return;f.path=f.prog>0?[start,...p]:p}
-const laneLen=(a,b)=>Math.hypot(war.sys[a].x-war.sys[b].x,war.sys[a].y-war.sys[b].y);
-function setForcesAt(sid,res){// replace each nation's fleets at a system with the survivors (keeps the first fleet's id so selection survives)
- for(const ni in res){const mine=here(sid,f=>f.n===+ni),keep=mine[0],r=res[ni];war.fleets=war.fleets.filter(f=>!mine.includes(f)||(f===keep&&r.car+r.fig>0));
-  if(keep&&r.car+r.fig>0){keep.car=r.car;keep.fig=r.fig;keep.path=[]}}}
-function autoResolve(forces){// strongest side wins and loses fighters in proportion to the opposition; everyone else is wiped out
- const sides=forces.map(f=>({...f,p:power(f)*NATIONS[f.ni].dmg*NATIONS[f.ni].hp*(.75+Math.random()*.5)})).sort((a,b)=>b.p-a.p);
- const w=sides[0],opp=sides.slice(1).reduce((a,s)=>a+s.p,0),frac=Math.min(.9,opp/Math.max(1,w.p)*.6),res={};
- for(const s of sides)res[s.ni]={car:0,fig:0};
- res[w.ni]={car:Math.max(0,w.car-(frac>.55&&Math.random()<frac?1:0)),fig:Math.round(w.fig*(1-frac))};if(res[w.ni].car+res[w.ni].fig===0)res[w.ni].fig=1;
- return res}
-
-// ---- the war clock ----
-function warUpdate(dt){if(!war||war.over||war.pending!=null||war.speed===0||!document.getElementById('wpop').classList.contains('hide'))return;
- const dd=dt*war.speed/DAY;war.t+=dd;
- for(let k=0;k<4;k++)if(war.alive[k])war.cr[k]+=income(k)*dd;
- // shipyards
- for(const s of war.sys){const o=war.own[s.id],q=war.q[s.id];if(o<0||!q.length||war.siegeBy[s.id]>=0)continue;q[0].t-=dd;
-  if(q[0].t<=0){const it=q.shift(),f=here(s.id,x=>x.n===o&&!x.path.length)[0]||addFleet(o,s.id,0,0);if(it.k==='car')f.car++;else f.fig+=2;
-   if(o===war.nat)warLog(`${WCOST[it.k].name} ready at ${s.name}.`,'#7be07b')}}
- // fleets fly
- for(const f of war.fleets){if(!f.path.length)continue;f.prog+=FLEET_V*dd/laneLen(f.at,f.path[0]);
-  if(f.prog>=1){f.from=f.at;f.at=f.path.shift();f.prog=0;if(here(f.at,x=>x.n!==f.n).length)f.path=[]}}// stop where enemies wait
- // idle fleets of one nation at one system merge
- for(const f of war.fleets){if(f.dead||f.path.length||f.prog)continue;for(const g of war.fleets)if(g!==f&&!g.dead&&g.n===f.n&&g.at===f.at&&!g.path.length&&!g.prog){f.car+=g.car;f.fig+=g.fig;g.dead=true;if(warSel&&warSel.k==='fleet'&&warSel.id===g.id)warSel.id=f.id}}
- war.fleets=war.fleets.filter(f=>!f.dead&&f.car+f.fig>0);
- // battles
- for(const s of war.sys){const fs=forcesAt(s.id);if(fs.length<2)continue;
-  if(fs.some(x=>x.ni===war.nat)&&!war.testAuto){war.pending=s.id;battlePrompt(s.id);return}
-  const res=autoResolve(fs),w=+Object.keys(res).find(k=>res[k].car+res[k].fig>0);setForcesAt(s.id,res);
-  const lost=fs.filter(x=>x.ni!==w).map(x=>NATIONS[x.ni].short).join(' and ');
-  if(fs.some(x=>x.ni===war.nat))warLog(`Battle at ${s.name}: ${NATIONS[w].short} won.`,NATIONS[w].css);else warLog(`${NATIONS[w].short} destroyed ${lost}'s fleet at ${s.name}.`,'#9aa4b2')}
- // sieges
- for(const s of war.sys){const fs=here(s.id,f=>!f.path.length),ns=[...new Set(fs.map(f=>f.n))],o=war.own[s.id];
-  if(ns.length===1&&ns[0]!==o&&fs.some(f=>f.car>0)){const n=ns[0];if(war.siegeBy[s.id]!==n){war.siegeBy[s.id]=n;war.siege[s.id]=0;if(o===war.nat)warLog(`${NATIONS[n].short} is besieging ${s.name}!`,'#ff8080')}
-   war.siege[s.id]+=dd;if(war.siege[s.id]>=siegeNeed(s.id))capture(s.id,n)}
-  else{war.siege[s.id]=0;war.siegeBy[s.id]=-1}}
- // computer nations think once a day each (staggered); in the AI-only test your nation does too
- for(let k=0;k<4;k++){if(k===war.nat&&!war.testAuto)continue;war.aiT[k]-=dd;if(war.aiT[k]<=0){war.aiT[k]+=1;aiWar(k)}}
- if(Math.floor(war.t)>war.lastDay){war.lastDay=Math.floor(war.t);saveWar()}
- checkWarEnd()}
-const siegeNeed=sid=>war.own[sid]<0?SIEGE_NEUTRAL:war.sys[sid].home>=0?SIEGE_HOME:SIEGE_SYS;
-function capture(sid,n){const s=war.sys[sid],o=war.own[sid];war.own[sid]=n;war.q[sid]=[];war.siege[sid]=0;war.siegeBy[sid]=-1;
- warLog(o===war.nat?`${NATIONS[n].short} captured our system ${s.name}!`:n===war.nat?`We captured ${s.name}!`:`${NATIONS[n].short} took ${s.name}${o>=0?' from '+NATIONS[o].short:''}.`,o===war.nat?'#ff8080':n===war.nat?'#7be07b':'#9aa4b2');
- if(o>=0&&!war.own.includes(o)){war.alive[o]=false;war.fleets=war.fleets.filter(f=>f.n!==o);warLog(`The ${NATIONS[o].name} has fallen!`,NATIONS[o].css)}}
-function checkWarEnd(){if(war.over)return;
- if(war.testAuto){if(war.alive.filter(a=>a).length<2)war.over=true;return}// computer-only test war: run until one nation is left
- if(!war.alive[war.nat])endWar(false);else if(war.alive.every((a,k)=>k===war.nat||!a))endWar(true)}
-function endWar(won){war.over=true;try{localStorage.removeItem(WKEY)}catch(e){}
- popup(`<h1 style="font-size:56px">${won?'Victory':'Defeat'}</h1><p class="sub">${won?`The ${NATIONS[war.nat].name} rules the galaxy after ${Math.floor(war.t)+1} days of war.`:`The ${NATIONS[war.nat].name} has fallen on day ${Math.floor(war.t)+1}.`}</p><button class="go" data-menu>MENU</button>`)}
-
-// ---- computer nations ----
-function aiWar(k){if(!war.alive[k])return;const mine=war.sys.filter(s=>war.own[s.id]===k);if(!mine.length)return;
- const myF=war.fleets.filter(f=>f.n===k),home=CORNERS[k],yard=war.own[home]===k?home:mine[0].id;
- const queued=t=>mine.reduce((a,s)=>a+war.q[s.id].filter(i=>i.k===t).length,0),cars=myF.reduce((a,f)=>a+f.car,0)+queued('car'),want=1+Math.floor(mine.length/6);
- const main=myF.filter(f=>!f.path.length&&war.own[f.at]===k).sort((a,b)=>power(b)-power(a))[0],wingAt=main?main.at:yard;
- for(let i=0;i<4;i++){if(cars<want&&war.cr[k]>=WCOST.car.cr&&war.q[yard].length<2){queue(k,yard,'car');break}
-  if(war.cr[k]>=WCOST.wing.cr+(cars<want?WCOST.car.cr*.6:0)&&war.q[wingAt].length<3)queue(k,wingAt,'wing');else break}
- // defend: send a strong enough idle fleet to any of our systems under siege
- for(const s of mine){if(war.siegeBy[s.id]<0)continue;const foe=forcesAt(s.id).reduce((a,x)=>a+(x.ni!==k?power(x):0),0),d=bfs(s.id);
-  const g=myF.filter(f=>!f.path.length&&!f.prog&&power(f)>foe*1.1).sort((a,b)=>d[a.at]-d[b.at])[0];if(g)order(g,s.id)}
- // attack: each idle fleet with a carrier picks a nearby system it can take
- for(const f of myF){if(f.path.length||f.prog)continue;const d=bfs(f.at);
-  if(!f.car){const c=myF.filter(g=>g.car&&g!==f).sort((a,b)=>d[a.at]-d[b.at])[0];if(c&&c.at!==f.at)order(f,c.at);continue}// fighters only: join a carrier
-  if(f.fig<4&&war.t<40)continue;// build up a little before the first push
-  const st=power(f),bold=war.cr[k]>1200?1.05:.8;let best=null,bs=1e9;// a nation sitting on credits attacks even fleets its own size
-  for(const s of war.sys){if(war.own[s.id]===k||(war.t<PEACE_DAYS&&war.own[s.id]>=0))continue;const def=forcesAt(s.id).reduce((a,x)=>a+(x.ni!==k?power(x):0),0);if(def>st*bold)continue;
-   let sc=d[s.id]*1.2+def/Math.max(1,st)*3-(war.own[s.id]<0?1:0)-(s.home>=0&&war.own[s.id]>=0?.5:0)-s.val*.2;if(war.own[s.id]===war.nat)sc-=[0,.4,.9][war.diff];
-   if(sc<bs){bs=sc;best=s}}
-  if(best)order(f,best.id)}}
-function queue(k,sid,t){if(war.cr[k]<WCOST[t].cr||war.own[sid]!==k||war.q[sid].length>=5)return false;war.cr[k]-=WCOST[t].cr;war.q[sid].push({k:t,t:WCOST[t].days});return true}
-
-// ---- your battles ----
-function battlePrompt(sid){const fs=forcesAt(sid),s=war.sys[sid],me=fs.find(x=>x.ni===war.nat);
- popup(`<h1 style="font-size:48px">Battle!</h1><p class="sub">Fleets clash at <b>${s.name}</b>.</p>
-  <table class="stats"><tr><th>Nation</th><th>Carriers</th><th>Fighters</th></tr>${fs.map(x=>`<tr><td style="color:${NATIONS[x.ni].css};font-weight:700">${NATIONS[x.ni].name}${x.ni===war.nat?' (you)':''}</td><td>${x.car}</td><td>${x.fig}</td></tr>`).join('')}</table>
-  <p class="sub">You fly one more fighter yourself. ${me.car?'Your carrier relaunches you if you are shot down.':'You have no carrier here: if you are shot down, the computer finishes the battle.'}</p>
-  <button class="go" data-fight="${sid}">LAUNCH ▶</button>`)}
-function warBattleDone(why){const sid=battle.sid,before=battle.sides;
- let left=nations.map(n=>({ni:n.i,car:n.carrier.alive?Math.max(1,Math.min(n.cars,Math.ceil(n.carrier.hp/CAR_HP))):0,fig:ships.filter(s=>s.alive&&s.nat===n&&!s.isPlayer).length+n.pool}));
- const still=left.filter(x=>x.car+x.fig>0);let decided='';
- if(still.length>1){const r=autoResolve(still);left=left.map(x=>r[x.ni]?{ni:x.ni,...r[x.ni]}:x);decided=`<p class="sub">${why} The computer decided the rest of the battle.</p>`}
- const res={};for(const x of left)res[x.ni]={car:x.car,fig:x.fig};setForcesAt(sid,res);
- war.pending=null;clearWorld();state='war';document.getElementById('war').classList.remove('hide');sizeMap();
- const mine=res[war.nat],won=mine.car+mine.fig>0,s=war.sys[sid];
- warLog(won?`We won the battle at ${s.name}.`:`Our fleet at ${s.name} was destroyed.`,won?'#7be07b':'#ff8080');
- popup(`<h1 style="font-size:52px">${won?'Victory':'Defeat'}</h1><p class="sub">Battle of ${s.name}. Your kills: ${stats.kills} · shot down ${stats.deaths} time${stats.deaths===1?'':'s'}</p>${decided}
-  <table class="stats"><tr><th>Nation</th><th>Carriers</th><th>Fighters</th></tr>${before.map(b=>{const a=res[b.ni];return `<tr><td style="color:${NATIONS[b.ni].css};font-weight:700">${NATIONS[b.ni].name}</td><td>${b.car} → ${a.car}</td><td>${b.fig} → ${a.fig}</td></tr>`}).join('')}</table>
-  <button class="go" data-close>BACK TO THE GALAXY ▶</button>`);
- saveWar();renderWarPanel()}
-
-// ---- save / load ----
-function saveWar(){if(!war||war.over||war.testAuto)return;try{localStorage.setItem(WKEY,JSON.stringify({v:1,seed:war.seed,t:war.t,diff:war.diff,nat:war.nat,own:war.own,siege:war.siege,siegeBy:war.siegeBy,q:war.q,fleets:war.fleets,fid:war.fid,cr:war.cr,alive:war.alive,log:war.log.slice(0,30),lastDay:war.lastDay}))}catch(e){}}
-function savedWar(){try{const d=JSON.parse(localStorage.getItem(WKEY));return d&&d.v===1?d:null}catch(e){return null}}
-function continueWar(){const d=savedWar();if(!d)return;selNat=d.nat;selDiff=d.diff;war={...genGalaxy(d.seed),...d,speed:0,pending:null,aiT:[0,.25,.5,.75],over:false};warSel={k:'sys',id:CORNERS[war.nat]};enterWar();warLog('War loaded. Paused: press 1× or Space to continue.','#ffb347')}
-
-// ---- map drawing ----
-let mapScale=1,mapOX=0,mapOY=0,hits=[];
-const MP=s=>[mapOX+s.x*mapScale,mapOY+s.y*mapScale];
-function fleetXY(f){const a=war.sys[f.at];if(f.prog>0){const b=war.sys[f.path[0]],[ax,ay]=MP(a),[bx,by]=MP(b);return[ax+(bx-ax)*f.prog,ay+(by-ay)*f.prog]}
- const [x,y]=MP(a),ang=-Math.PI/2+f.n*Math.PI/2+.6;return[x+Math.cos(ang)*24*Math.max(.8,mapScale),y+Math.sin(ang)*24*Math.max(.8,mapScale)]}
-function drawMap(){const c=mx;c.setTransform(DPR,0,0,DPR,0,0);c.fillStyle='#04070f';c.fillRect(0,0,mapW,mapH);
- for(const[x,y,b]of MAP_STARS){c.fillStyle=`rgba(200,215,255,${.15+b*.5})`;c.fillRect(x*mapW,y*mapH,b>.85?2:1,b>.85?2:1)}
- mapScale=Math.min(mapW/1000,mapH/640)*.96;mapOX=(mapW-1000*mapScale)/2;mapOY=(mapH-640*mapScale)/2;hits=[];const k=Math.max(.75,mapScale);
- for(const s of war.sys){const o=war.own[s.id];if(o<0)continue;const[x,y]=MP(s),g=c.createRadialGradient(x,y,0,x,y,95*mapScale);g.addColorStop(0,NATIONS[o].css+'40');g.addColorStop(1,NATIONS[o].css+'00');c.fillStyle=g;c.fillRect(x-95*mapScale,y-95*mapScale,190*mapScale,190*mapScale)}
- c.lineWidth=2;c.strokeStyle='rgba(140,170,230,.28)';c.beginPath();for(const[a,b]of war.lanes){const[x1,y1]=MP(war.sys[a]),[x2,y2]=MP(war.sys[b]);c.moveTo(x1,y1);c.lineTo(x2,y2)}c.stroke();
- const sf=warSel&&warSel.k==='fleet'?war.fleets.find(f=>f.id===warSel.id):null;
- for(const f of war.fleets){if(f.n!==war.nat||!f.path.length)continue;c.setLineDash([6,6]);c.strokeStyle=f===sf?'#ffb347':'rgba(255,179,71,.45)';c.beginPath();let[x,y]=fleetXY(f);c.moveTo(x,y);for(const p of f.path){[x,y]=MP(war.sys[p]);c.lineTo(x,y)}c.stroke();c.setLineDash([])}
- c.textAlign='center';c.textBaseline='middle';
- for(const s of war.sys){const[x,y]=MP(s),o=war.own[s.id],r=(s.home>=0?12:8)*k,sel=warSel&&warSel.k==='sys'&&warSel.id===s.id;
-  if(war.pending===s.id){c.strokeStyle=`rgba(255,80,80,${.5+.5*Math.sin(performance.now()/150)})`;c.lineWidth=3;c.beginPath();c.arc(x,y,r+12,0,7);c.stroke()}
-  c.fillStyle=o>=0?NATIONS[o].css:'#4a5363';c.beginPath();c.arc(x,y,r,0,7);c.fill();c.lineWidth=sel?3:1.5;c.strokeStyle=sel?'#fff':'rgba(255,255,255,.35)';c.stroke();
-  if(s.home>=0){c.fillStyle='#111';c.font=`700 ${Math.round(13*k)}px system-ui`;c.fillText('★',x,y+1)}
-  if(war.siegeBy[s.id]>=0){c.strokeStyle=NATIONS[war.siegeBy[s.id]].css;c.lineWidth=3;c.beginPath();c.arc(x,y,r+6,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,war.siege[s.id]/siegeNeed(s.id)));c.stroke()}
-  if(war.q[s.id].length&&o===war.nat){c.fillStyle='#ffb347';c.font=`600 ${Math.round(11*k)}px system-ui`;c.fillText('⚙',x+r+7,y-r-2)}
-  c.fillStyle=o>=0?'#e8ebf0':'#9aa4b2';c.font=`600 ${Math.round(12*k)}px system-ui`;c.fillText(s.name,x,y+r+11*k);c.fillStyle='#7c8796';c.font=`500 ${Math.round(10*k)}px system-ui`;c.fillText('+'+s.val,x,y+r+23*k);
-  hits.push({k:'sys',id:s.id,x,y,r:Math.max(r+6,16)})}
- for(const f of war.fleets){const[x,y]=fleetXY(f),sel=f===sf,col=NATIONS[f.n].css;let ang=-Math.PI/2;
-  if(f.prog>0){const[bx,by]=MP(war.sys[f.path[0]]);ang=Math.atan2(by-y,bx-x)}
-  c.save();c.translate(x,y);c.rotate(ang+Math.PI/2);c.fillStyle=col;c.strokeStyle=sel?'#fff':'#000';c.lineWidth=sel?2.5:1.2;const z=(f.car?9:7)*k;c.beginPath();c.moveTo(0,-z);c.lineTo(z*.8,z*.8);c.lineTo(-z*.8,z*.8);c.closePath();c.fill();c.stroke();c.restore();
-  c.font=`700 ${Math.round(10*k)}px system-ui`;c.fillStyle=col;c.fillText(`${f.car?f.car+'◆ ':''}${f.fig}`,x,y+15*k);
-  hits.push({k:'fleet',id:f.id,x,y,r:13*k})}}
-
-// ---- side panel & top bar ----
-function updWarTop(){const k=war.nat;document.getElementById('wNat').innerHTML=`<span style="color:${NATIONS[k].css}">${NATIONS[k].name}</span>`;
- document.getElementById('wCr').textContent=Math.floor(war.cr[k]);document.getElementById('wInc').textContent=`+${income(k).toFixed(0)}/day`;document.getElementById('wDay').textContent=`Day ${Math.floor(war.t)+1}`;
- for(const b of document.querySelectorAll('#wSpd button'))b.classList.toggle('on',+b.dataset.s===war.speed);
- document.getElementById('wStand').innerHTML=NATIONS.map((N,i)=>`<span class="wchip" style="color:${N.css};opacity:${war.alive[i]?1:.35}">${N.short} ${war.own.filter(o=>o===i).length}</span>`).join('')}
-function renderWarPanel(){const el=document.getElementById('wsel'),k=war.nat;let h='';
- const f=warSel&&warSel.k==='fleet'?war.fleets.find(x=>x.id===warSel.id):null;
- if(warSel&&warSel.k==='fleet'&&!f)warSel=null;
- if(f){const N=NATIONS[f.n],s=war.sys[f.at],dest=f.path.length?war.sys[f.path[f.path.length-1]]:null;
-  h+=`<div style="font-size:18px;font-weight:800;color:${N.css}">${f.n===k?'Your fleet':N.name+' fleet'}</div><div class="wtip" style="margin:2px 0 10px">${dest?`${f.prog>0?'Between systems':'At '+s.name}, heading to <b>${dest.name}</b>`:'At '+s.name}</div>`;
-  h+=`<div class="wrow"><span>Carriers</span><b>${f.car}</b></div><div class="wrow"><span>Fighters</span><b>${f.fig}</b></div>`;
-  if(f.n===k)h+=`<div class="wtip">Click a system on the map to send this fleet there.${f.car?' This fleet has a carrier, so it can capture systems.':' No carrier: it can fight but cannot capture systems.'}</div>${f.path.length?'<button class="wb" data-stop>Stop at the next system</button>':''}`}
- else if(warSel&&warSel.k==='sys'){const s=war.sys[warSel.id],o=war.own[s.id],O=o>=0?NATIONS[o]:null;
-  h+=`<div style="font-size:18px;font-weight:800">${s.name}${s.home>=0?' ★':''}</div><div class="wtip" style="margin:2px 0 10px;color:${O?O.css:'#9aa4b2'}">${O?(o===k?'Your system':O.name):'Unclaimed'}${s.home>=0?` · home of the ${NATIONS[s.home].name}`:''}</div>`;
-  h+=`<div class="wrow"><span>Income</span><b>+${s.val} credits/day</b></div>`;
-  if(war.siegeBy[s.id]>=0)h+=`<div class="wrow"><span>Under siege by</span><b style="color:${NATIONS[war.siegeBy[s.id]].css}">${NATIONS[war.siegeBy[s.id]].short} · ${Math.max(0,siegeNeed(s.id)-war.siege[s.id]).toFixed(1)} days left</b></div>`;
-  const fl=war.fleets.filter(x=>x.at===s.id&&x.prog===0);
-  if(fl.length){h+='<div class="sec" style="color:#9aa4b2;font-size:11px;letter-spacing:.14em;margin:14px 0 4px">FLEETS HERE</div>';for(const x of fl)h+=`<button class="wb" data-fleet="${x.id}" style="color:${NATIONS[x.n].css}">${x.n===k?'Your fleet':NATIONS[x.n].name}<small>${x.car} carrier${x.car===1?'':'s'} · ${x.fig} fighters</small></button>`}
-  if(o===k){h+='<div style="color:#9aa4b2;font-size:11px;letter-spacing:.14em;margin:14px 0 4px">BUILD HERE</div>';
-   for(const t of['wing','car']){const c=WCOST[t];h+=`<button class="wb" data-build="${t}" ${war.cr[k]<c.cr||war.q[s.id].length>=5?'disabled':''}><b>${c.name}</b> · ${c.cr} credits<small>${c.desc} · ${c.days} days</small></button>`}
-   if(war.siegeBy[s.id]>=0)h+='<div class="wtip" style="color:#ff8080">Building is stopped while this system is under siege.</div>';
-   war.q[s.id].forEach((it,i)=>{h+=`<div class="wrow"><span>${i?'Next':'Building'}: ${WCOST[it.k].name}</span><span>${i?'':Math.ceil(it.t)+' days '}<a href="#" data-cancel="${i}" style="color:#ff8a7a">cancel</a></span></div>`})}}
- else h+=`<div style="font-size:18px;font-weight:800">Galaxy command</div><div class="wtip">Click one of your fleets (triangles), then a system, to send it there.<br>Click a system to see it, or to build at one of yours.<br>◆ = carriers, the other number = fighters.<br><kbd>Space</kbd> pauses.</div>`;
- if(h!==el._h){el.innerHTML=h;el._h=h}}// only touch the DOM when something changed, so clicks are not lost
-
-// ---- war input ----
-function mapHit(e){const r=mapCv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;// fleets win over the system they sit next to
- const near=k=>hits.filter(h=>h.k===k&&Math.hypot(h.x-x,h.y-y)<h.r).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];return near('fleet')||near('sys')}
-mapCv.addEventListener('mousedown',e=>{if(state!=='war'||!war)return;audioInit();const h=mapHit(e),sf=warSel&&warSel.k==='fleet'?war.fleets.find(f=>f.id===warSel.id&&f.n===war.nat):null;
- if(h&&h.k==='fleet'){const f=war.fleets.find(x=>x.id===h.id);if(sf&&f.n!==war.nat){order(sf,f.prog>0?f.path[0]:f.at)}else warSel={k:'fleet',id:h.id}}
- else if(h&&h.k==='sys'){if(sf&&(h.id!==sf.at||sf.prog>0))order(sf,h.id);else warSel={k:'sys',id:h.id}}
- else warSel=null;renderWarPanel()});
-document.getElementById('wsel').addEventListener('click',e=>{if(!war)return;const k=war.nat;let t;
- if(t=e.target.closest('[data-build]')){if(queue(k,warSel.id,t.dataset.build))warLog(`${WCOST[t.dataset.build].name} ordered at ${war.sys[warSel.id].name}.`)}
- else if(t=e.target.closest('[data-cancel]')){e.preventDefault();const q=war.q[warSel.id],it=q[+t.dataset.cancel];if(it){war.cr[k]+=WCOST[it.k].cr;q.splice(+t.dataset.cancel,1)}}
- else if(t=e.target.closest('[data-fleet]'))warSel={k:'fleet',id:+t.dataset.fleet};
- else if(e.target.closest('[data-stop]')){const f=war.fleets.find(x=>x.id===warSel.id);if(f)f.path=f.prog>0?f.path.slice(0,1):[]}
- renderWarPanel();updWarTop()});
-document.getElementById('wSpd').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&war){war.speed=+b.dataset.s;updWarTop()}});
-document.getElementById('wMenu').onclick=()=>{saveWar();toMenu()};
-addEventListener('resize',()=>{if(state==='war')sizeMap()});
-document.getElementById('wpop').addEventListener('click',e=>{let t;
- if(t=e.target.closest('[data-fight]')){const sid=+t.dataset.fight;closePopup();audioInit();startBattle({sides:forcesAt(sid),limit:WAR_BATTLE,war:true,name:war.sys[sid].name,sid});requestLock()}
- else if(e.target.closest('[data-close]')){closePopup();if(war&&war.speed===0)war.speed=1;updWarTop()}
- else if(e.target.closest('[data-menu]')){closePopup();toMenu()}});
-addEventListener('keydown',e=>{if(state==='war'&&war&&e.code==='Space'&&document.getElementById('wpop').classList.contains('hide')){war.speed=war.speed?0:1;updWarTop();e.preventDefault()}});
 
 buildMenu();
 
@@ -918,8 +650,7 @@ let last=performance.now(),fpsN=0,fpsT=0,fps=60,repT=0,shotDone=false,menuCam=0;
 function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/1000);last=now;sfxBudget=0;fpsN++;fpsT+=dt;if(fpsT>=1){fps=fpsN/fpsT;fpsN=0;fpsT=0}
  if(state==='play'){const steps=TSCALE;for(let i=0;i<steps&&state==='play';i++)update(dt);if(state==='play'||state==='end')updCamera(dt);hitFlash=Math.max(0,hitFlash-dt*1.5)}
  else if(state==='menu'){menuCam+=dt*.04;camera.position.set(Math.sin(menuCam)*1500,300,Math.cos(menuCam)*1500);camera.lookAt(0,0,0)}
- if(state==='war'){warUpdate(dt);drawMap();panelT-=dt;if(panelT<=0){panelT=.3;updWarTop();renderWarPanel()}}
- else{renderer.render(scene,camera);drawHUD()}
+ renderer.render(scene,camera);drawHUD();
  if(SELFTEST&&state==='play'){repT+=dt*TSCALE;if(repT>=10){repT=0;report(`t=${matchT.toFixed(0)} fps=${fps.toFixed(0)} ships=${nations.map(n=>n.short+':'+ships.filter(s=>s.alive&&s.nat===n).length).join(',')} carriers=${carriers.map(c=>Math.round(c.hp)).join(',')} me k${stats.kills}/d${stats.deaths} hp=${Math.round(player.hp)} bolts=${bolts.length} errs=${errCount}`)}
   if(matchT>=SELFTEST&&state==='play')endMatch(false,'Self-test finished.')}
  if(SHOT&&!shotDone&&state==='play'&&matchT>=SHOT){shotDone=true;try{const o=document.createElement("canvas");o.width=cv.width;o.height=cv.height;const ox=o.getContext("2d");ox.drawImage(cv,0,0);ox.drawImage(hud,0,0,o.width,o.height);o.toBlob(b=>fetch(LOGURL+"save/sc_shot.jpg",{method:"POST",body:b}),"image/jpeg",.85)}catch(e){report('shot err '+e)}}}
