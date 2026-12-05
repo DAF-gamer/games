@@ -129,6 +129,9 @@ const SHIP_R=3.6,CAR_HALF=74,CAR_R=21,ARENA=2600;
 const ENEMY_MISS=2.5; // enemy shots at your side spread this much wider
 const WING_AIM=.5,WING_CD=.85;// your wingmen: shot spread and time between shots, compared with other AI pilots
 const MATCH=12*60,CAR_HP=5000,FIGHTERS=6,RESPAWN=7,PLAYER_RESPAWN=4;
+// launch: you wait in your carrier's launch tube for a countdown, get fired out of the bow, and your wingmen launch right behind you
+const TUBE_Z0=-24,TUBE_START=-14,TUBE_EXIT=100;// launch tube in carrier units along its length (the bow tip is at 88; you are released clear of the hull at 100)
+const BAY_FIRST=4,BAY_AGAIN=1.6,CATAPULT=1500,LAUNCH_V=460,WING_GAP=.45;// countdown seconds (first launch / relaunch), tube acceleration, exit speed, gap between wingmen
 
 // ---------- renderer & world ----------
 const cv=document.getElementById('gl'),hud=document.getElementById('hud'),hx=hud.getContext('2d');
@@ -200,7 +203,11 @@ function makeCarrier(ni){
  part(GEO.box,nm,26.4,1.8,150,0,6.6,0,g);part(GEO.box,nm,26.4,1.8,150,0,-6.6,0,g);
  part(GEO.box,MAT.carHull,9,16,20,0,14,-28,g);part(GEO.box,MAT.glass,9.4,2.2,6,0,18,-21,g);
  part(GEO.box,MAT.dark,3,12,3,0,27,-31,g);part(GEO.box,MAT.dark,14,.8,.8,0,30,-31,g);
- part(GEO.box,new THREE.MeshBasicMaterial({color:0x05070a}),16,8,4,0,-1,73.5,g);
+ // launch tube: runs through the hull and out of the bow; your fighter is fired out of it at the start of a battle and after you are shot down
+ const tm=new THREE.MeshStandardMaterial({color:0x3a414c,metalness:.5,roughness:.6}),gm=new THREE.MeshBasicMaterial({color:NATIONS[ni].col});
+ part(GEO.box,tm,10,.4,100,0,-4.2,TUBE_Z0+50,g);part(GEO.box,tm,10,.4,100,0,4.2,TUBE_Z0+50,g);part(GEO.box,tm,.4,8.8,100,-5.2,0,TUBE_Z0+50,g);part(GEO.box,tm,.4,8.8,100,5.2,0,TUBE_Z0+50,g);
+ for(const sx of[-3.4,3.4])part(GEO.box,gm,.22,.06,100,sx,-3.97,TUBE_Z0+50,g);
+ const lamps=[];for(let z=TUBE_Z0+4;z<TUBE_Z0+100;z+=8){lamps.push(glow(0xff3020,2.4,-3.6,3.6,z,g,.5),glow(0xff3020,2.4,3.6,3.6,z,g,.5))}g.userData.lamps=lamps;
  glow(NATIONS[ni].col,10,0,-1,76,g,.5);
  for(const [x,y] of [[-8,3],[8,3],[-8,-4],[8,-4],[-17,-1],[17,-1]]){const e=part(GEO.cyl,MAT.dark,3.2,6,3.2,x,y,-77,g);e.rotation.x=Math.PI/2;glow(NATIONS[ni].col,13,x,y,-81,g,.9);glow(0xffffff,5,x,y,-80.5,g)}
  // running lights
@@ -248,6 +255,9 @@ function sfx(kind,size,pos){if(!AC||muted)return;if(AC.state==='suspended')AC.re
  if(kind==='laser'||kind==='elaser'){const o=AC.createOscillator();o.type='square';o.frequency.setValueAtTime(kind==='laser'?1300:900,t);o.frequency.exponentialRampToValueAtTime(kind==='laser'?240:180,t+.12);g.gain.setValueAtTime(.07*vol,t);g.gain.exponentialRampToValueAtTime(.001,t+.13);o.connect(g);o.start(t);o.stop(t+.14)}
  else if(kind==='boom'||kind==='hit'){const s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=kind==='hit'?1400:300+size*30;s.connect(f);f.connect(g);const dur=kind==='hit'?.18:.5+Math.min(size,20)*.08;g.gain.setValueAtTime((kind==='hit'?.35:.9)*vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.start(t);s.stop(t+dur)}
  else if(kind==='lock'||kind==='beep'){const o=AC.createOscillator();o.type='sine';o.frequency.value=kind==='lock'?1760:880;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g);o.start(t);o.stop(t+.13)}
+ else if(kind==='klaxon'){for(const [f0,t0] of[[440,0],[330,.16]]){const o=AC.createOscillator(),gg=AC.createGain();o.type='sawtooth';o.frequency.value=f0;gg.gain.setValueAtTime(.0001,t+t0);gg.gain.exponentialRampToValueAtTime(.07,t+t0+.02);gg.gain.exponentialRampToValueAtTime(.0001,t+t0+.15);o.connect(gg);gg.connect(g);o.start(t+t0);o.stop(t+t0+.16)}g.gain.value=1}
+ else if(kind==='launch'){const v=(size||1)*vol,s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=.8;f.frequency.setValueAtTime(180,t);f.frequency.exponentialRampToValueAtTime(3200,t+.9);s.connect(f);f.connect(g);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.8*v,t+.08);g.gain.exponentialRampToValueAtTime(.001,t+1.1);s.start(t);s.stop(t+1.1);
+  const o=AC.createOscillator(),og=AC.createGain();o.type='sine';o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(35,t+.5);og.gain.setValueAtTime(.7*v,t);og.gain.exponentialRampToValueAtTime(.001,t+.55);o.connect(og);og.connect(master);o.start(t);o.stop(t+.56)}
  else if(kind==='missile'){const s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.setValueAtTime(600,t);f.frequency.exponentialRampToValueAtTime(2400,t+.6);s.connect(f);f.connect(g);g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.7);s.start(t);s.stop(t+.7)}}
 
 // ---------- game state ----------
@@ -278,11 +288,10 @@ function startBattle(cfg){
   if(!c.alive){mesh.visible=false;c.hp=0}
   n.carrier=c;carriers.push(c)});
  placeAsteroids();
- for(const n of nations){const cnt=Math.min(n.pool,n.isPlayer?FIGHTERS-1:FIGHTERS);for(let k=0;k<cnt;k++)spawnFighter(n,false,k);n.pool-=cnt;n.spawnT=RESPAWN}
- player=spawnFighter(myNat(),true,FIGHTERS);
- stats={kills:0,deaths:0,carDmg:0,shots:0,hits:0,carKills:0};
- camera.position.copy(player.pos).add(new V3(0,4,14).applyQuaternion(player.q));camera.quaternion.copy(player.q);
- say(cfg.war?`Battle for ${cfg.name}! Destroy the enemy fleet.`:'Destroy the enemy carriers. Protect yours!',4);
+ // your wingmen wait in the launch queue and follow you out of the tube; everyone else starts in formation off their bow
+ for(const n of nations){const cnt=Math.min(n.pool,n.isPlayer?FIGHTERS-1:FIGHTERS);if(n.isPlayer){n.launchQ=cnt;n.launchT=0}else for(let k=0;k<cnt;k++)spawnFighter(n,false,k);n.pool-=cnt;n.spawnT=RESPAWN}
+ stats={kills:0,deaths:0,carDmg:0,shots:0,hits:0,carKills:0};callT=0;
+ player=launchPlayer(BAY_FIRST);
  document.getElementById('menu').classList.add('hide');document.getElementById('end').classList.add('hide');document.getElementById('pause').classList.add('hide');document.getElementById('war').classList.add('hide');document.getElementById('quit').textContent=cfg.war?'Leave battle (the computer finishes it)':'Quit to menu';document.getElementById("clickHint").classList.toggle("hide",locked||AUTOPILOT);
 }
 const mtx=new THREE.Matrix4(),UP=new V3(0,1,0);
@@ -296,6 +305,43 @@ function spawnFighter(n,isPlayer,k){
  faceDir(s.q,s.pos,c.fwd);s.mesh.position.copy(s.pos);s.mesh.quaternion.copy(s.q);
  ships.push(s);return s;
 }
+// ---------- launch ----------
+// launchPlayer puts a new player fighter in the carrier's launch tube with a countdown of `bay` seconds. With no carrier in the battle
+// you warp in at the fleet's position instead. updDrop runs the countdown, fires you down the tube and hands you control at the bow.
+let callT=0;// "WEAPONS FREE" callout timer
+const _u=new V3();
+const carUp=(c,out)=>(out||new V3()).set(0,1,0).applyQuaternion(c.mesh.quaternion);
+function tubePos(c,z,out){return out.copy(c.pos).addScaledVector(c.fwd,z).addScaledVector(carUp(c,_u),-1.5)}
+function setLamps(c,col,op){for(const l of c.mesh.userData.lamps){l.material.color.setHex(col);l.material.opacity=op}}
+function launchPlayer(bay){
+ const n=myNat(),c=n.carrier,s=spawnFighter(n,true,FIGHTERS);
+ s.drop={t:0,bay,z:TUBE_START,v:0,warp:!c.alive,again:bay<BAY_FIRST,last:0};s.inv=1e9;s.speed=0;s.thr=.85;
+ if(c.alive){tubePos(c,TUBE_START,s.pos);faceDir(s.q,s.pos,c.fwd)}else s.mesh.visible=false;
+ s.mesh.position.copy(s.pos);s.mesh.quaternion.copy(s.q);
+ camera.position.copy(camOff).applyQuaternion(s.q).add(s.pos);camera.quaternion.copy(s.q);
+ return s}
+function releasePlayer(s,v){const d=s.drop;s.drop=null;s.speed=v;s.inv=2.5;s.push.set(0,0,0);s.mesh.visible=true;stick.x=stick.y=0;callT=2.6;shake=Math.max(shake,.7);
+ const n=s.nat;n.launchT=WING_GAP;if(n.carrier.alive)setLamps(n.carrier,0xff3020,.5);
+ flash(s.pos,26,NATIONS[n.i].col,.45);
+ if(!d.again)say(battle.war?`Battle for ${battle.name}! Destroy the enemy fleet.`:'Destroy the enemy carriers. Protect yours!',4)}
+function updDrop(dt){
+ const s=player,d=s.drop,c=s.nat.carrier;
+ if(!d.warp&&!c.alive){releasePlayer(s,LAUNCH_V*.6);return}// carrier blown up around you: you are thrown clear
+ if(d.t<d.bay){
+  if(locked||AUTOPILOT){d.t+=dt;if((mouseL||keys.Space||keys.Enter)&&d.t<d.bay-.5)d.t=d.bay-.5}// click or Space skips most of the countdown
+  const left=Math.ceil(d.bay-d.t);if(left!==d.last&&(locked||AUTOPILOT)){d.last=left;sfx('klaxon')}
+  if(!d.warp){setLamps(c,0xff3020,Math.sin(d.t*9)>0?1:.25);tubePos(c,d.z,s.pos)}
+ }else if(!d.fired){d.fired=true;sfx('launch');shake=1;if(!d.warp)setLamps(c,0x40ff70,1)}
+ if(d.fired){
+  if(d.warp){releasePlayer(s,LAUNCH_V);return}
+  d.v=Math.min(LAUNCH_V,d.v+CATAPULT*dt);d.z+=d.v*dt;s.speed=d.v;tubePos(c,d.z,s.pos);shake=Math.max(shake,.45);
+  fwdOf(s.q,_f);for(let i=0;i<3;i++)particle(_c.copy(s.pos).addScaledVector(_f,-4).add(tv.set(rnd(-1,1),rnd(-1,1),rnd(-1,1))),tv.copy(_f).multiplyScalar(-rnd(20,60)),.4,1,.7,.35);
+  if(d.z>=TUBE_EXIT){releasePlayer(s,d.v);return}}
+ s.mesh.position.copy(s.pos);s.mesh.quaternion.copy(s.q);const e=s.mesh.userData.eng,k=d.fired?2:.5+.4*Math.min(1,d.t/Math.max(.1,d.bay));e[0].scale.setScalar(2.6*k*rnd(.85,1.15));e[1].scale.setScalar(1.1*k)}
+// a wingman shot out of your carrier's tube behind you (or warping in beside you when there is no carrier)
+function launchWing(n){const c=n.carrier,s=spawnFighter(n,false,Math.floor(rnd(0,6)));
+ if(c.alive){tubePos(c,TUBE_EXIT,s.pos).addScaledVector(_r.crossVectors(c.fwd,UP).normalize(),rnd(-3,3));faceDir(s.q,s.pos,c.fwd)}
+ s.speed=LAUNCH_V*.85;s.mesh.position.copy(s.pos);s.mesh.quaternion.copy(s.q);flash(s.pos,14,NATIONS[n.i].col,.3);sfx('launch',.5,s.pos)}
 function say(t,d){msg=t;msgT=d||3}
 function addFeed(t,col){feed.unshift({t,col:col||'#e8ebf0',time:6});if(feed.length>6)feed.length=6}
 const fwdOf=(q,out)=>(out||new V3()).set(0,0,-1).applyQuaternion(q);
@@ -469,19 +515,22 @@ function updLock(dt){const s=player,t=s.target;if(!t||!t.alive){s.lockT=0;return
 // ---------- main update ----------
 function update(dt){
  matchT+=dt;
- if(player.alive)playerControl(dt);
- for(const s of ships){if(!s.alive)continue;if(s!==player)aiUpdate(s,dt);moveShip(s,dt)}
+ if(player.alive){if(player.drop)updDrop(dt);else playerControl(dt)}
+ for(const s of ships){if(!s.alive)continue;if(s!==player)aiUpdate(s,dt);if(!s.drop)moveShip(s,dt)}
+ // your wingmen launch one by one once you are out of the tube
+ for(const n of nations){if(n.launchQ>0&&!(player.alive&&player.drop)){n.launchT-=dt;if(n.launchT<=0){n.launchQ--;n.launchT=WING_GAP;launchWing(n)}}}
+ callT=Math.max(0,callT-dt);
  if(player.alive){const r=player.pos.length();if(r>ARENA){boundT+=dt;if(r>ARENA+350)damageShip(player,dt*12,null,null);if(boundT>.2&&msgT<.5)say('Leaving the battle zone! Turn back.',1.2)}else boundT=0}
  for(const c of carriers){if(c.alive)updTurrets(c,dt);else if(c.dying>0){c.dying-=dt;if(Math.random()<dt*9){explosion(_c.copy(c.pos).addScaledVector(c.fwd,rnd(-70,70)).add(new V3(rnd(-15,15),rnd(-8,8),rnd(-15,15))),rnd(4,9),NATIONS[c.nat.i].col)}
    if(c.dying<=0){explosion(c.pos,40,0xffd080);explosion(_c.copy(c.pos).addScaledVector(c.fwd,50),25,NATIONS[c.nat.i].col);c.mesh.visible=false;if(c.pos.distanceTo(camera.position)<1500)shake=1}}}
  // spawn reinforcements
- for(const n of nations){const c=n.carrier;if(!c.alive)continue;const cnt=ships.filter(s=>s.alive&&s.nat===n&&!s.isPlayer).length,cap=n.isPlayer?FIGHTERS-1:FIGHTERS;if(cnt<cap&&n.pool>0){n.spawnT-=dt;if(n.spawnT<=0){spawnFighter(n,false,Math.floor(rnd(0,6)));n.pool--;n.spawnT=RESPAWN}}}
+ for(const n of nations){const c=n.carrier;if(!c.alive)continue;const cnt=ships.filter(s=>s.alive&&s.nat===n&&!s.isPlayer).length,cap=n.isPlayer?FIGHTERS-1:FIGHTERS;if(cnt<cap&&n.pool>0&&!(n.launchQ>0)){n.spawnT-=dt;if(n.spawnT<=0){spawnFighter(n,false,Math.floor(rnd(0,6)));n.pool--;n.spawnT=RESPAWN}}}
  // remove dead ships (keep the player object)
  for(let i=ships.length-1;i>=0;i--){const s=ships[i];if(!s.alive&&s!==player){scene.remove(s.mesh);ships.splice(i,1)}}
  updBolts(dt);updMissiles(dt);updParticles(dt);updFlashes(dt);
  for(const f of feed)f.time-=dt;feed=feed.filter(f=>f.time>0);msgT-=dt;
  // player respawn
- if(!player.alive){playerRespawn-=dt;if(playerRespawn<=0&&player.nat.carrier.alive){const i=ships.indexOf(player);if(i>=0)ships.splice(i,1);scene.remove(player.mesh);const t=player.target;player=spawnFighter(player.nat,true,FIGHTERS);player.target=t&&t.alive?t:null;say('Back in the fight!',2)}}
+ if(!player.alive){playerRespawn-=dt;if(playerRespawn<=0&&player.nat.carrier.alive){const i=ships.indexOf(player);if(i>=0)ships.splice(i,1);scene.remove(player.mesh);const t=player.target;player=launchPlayer(BAY_AGAIN);player.target=t&&t.alive?t:null}}
  checkEnd();
 }
 function nationIn(n){return n.carrier.alive||ships.some(s=>s.alive&&s.nat===n)}
@@ -509,7 +558,7 @@ function endMatch(won,why){
 const camOff=new V3(0,3.4,13.5),_cp=new V3();
 function updCamera(dt){
  if(player.alive){_cp.copy(camOff).applyQuaternion(player.q).add(player.pos);const k=1-Math.exp(-dt*9);camera.position.lerp(_cp,k);camera.quaternion.slerp(player.q,1-Math.exp(-dt*7));
-  const fov=player.boosting?80:70;camera.fov+=(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix()}
+  const fov=Math.max(player.boosting?80:70,70+clamp((player.speed-120)/340,0,1)*34);camera.fov+=(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix()}
  else{const d=camera.position.distanceTo(deathPos);if(d<40)camera.position.addScaledVector(_l.subVectors(camera.position,deathPos).normalize(),dt*20);mtx.lookAt(camera.position,deathPos,UP);_q.setFromRotationMatrix(mtx);camera.quaternion.slerp(_q,Math.min(1,dt*3))}
  if(shake>0){camera.position.add(new V3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(shake*.8));shake=Math.max(0,shake-dt*1.8)}}
 
@@ -519,6 +568,25 @@ function toScreen(v){_p.copy(v).applyMatrix4(camera.matrixWorldInverse);const be
 function bar(x,y,w,h,f,col){hx.fillStyle='rgba(0,0,0,.5)';hx.fillRect(x,y,w,h);hx.fillStyle=col;hx.fillRect(x,y,w*clamp(f,0,1),h);hx.strokeStyle='rgba(255,255,255,.25)';hx.strokeRect(x+.5,y+.5,w-1,h-1)}
 function edgeArrow(sx,sy,behind,col){let dx=sx-W/2,dy=sy-H/2;if(behind){dx=-dx;dy=-dy}const a=Math.atan2(dy,dx),r=Math.min(W,H)*.42;const x=W/2+Math.cos(a)*r,y=H/2+Math.sin(a)*r;
  hx.save();hx.translate(x,y);hx.rotate(a);hx.fillStyle=col;hx.beginPath();hx.moveTo(14,0);hx.lineTo(-6,-9);hx.lineTo(-6,9);hx.closePath();hx.fill();hx.restore()}
+// streaks flying past the edges of the screen at launch speed (f 0..1)
+function speedLines(f){hx.strokeStyle=`rgba(220,235,255,${.45*f})`;hx.lineWidth=1.5;hx.beginPath();const R=Math.hypot(W,H)/2;
+ for(let i=0;i<60;i++){const a=Math.random()*7,r0=R*rnd(.35,.8),r1=r0+R*rnd(.08,.3)*f;hx.moveTo(W/2+Math.cos(a)*r0,H/2+Math.sin(a)*r0);hx.lineTo(W/2+Math.cos(a)*r1,H/2+Math.sin(a)*r1)}hx.stroke()}
+// launch overlay: red alert, mission card and countdown while you wait in the tube
+function drawDrop(){const d=player.drop,me=myNat();if(d.fired)return;
+ const pulse=.5+.5*Math.sin(d.t*9),g=hx.createRadialGradient(W/2,H/2,Math.min(W,H)*.25,W/2,H/2,Math.max(W,H)*.75);g.addColorStop(0,'rgba(255,40,20,0)');g.addColorStop(1,`rgba(255,40,20,${.12+.18*pulse})`);hx.fillStyle=g;hx.fillRect(0,0,W,H);
+ const enemies=ships.filter(s=>s.alive&&s.nat!==me).length,foes=nations.filter(n=>n!==me&&nationIn(n)).length;
+ const lines=d.again?[me.carrier.alive?'Your carrier is relaunching you.':'Warping in a new fighter.',`Enemy fighters out there: ${enemies}`]
+  :[battle.war?'Destroy the enemy fleet and hold the system.':'Destroy the enemy carriers. Protect yours.',`Enemy nations: ${foes} · enemy fighters: ${enemies}`,me.launchQ>0?`Wingmen launching behind you: ${me.launchQ}`:'No wingmen: you fly alone.'];
+ const bw=Math.min(480,W-40),bh=118+lines.length*20,bx=W/2-bw/2,by=H*.12;
+ hx.fillStyle='rgba(8,12,20,.78)';hx.fillRect(bx,by,bw,bh);hx.fillStyle=me.css;hx.fillRect(bx,by,bw,4);hx.textAlign='center';
+ hx.fillStyle='#ff6a50';hx.font='800 12px -apple-system,Segoe UI,sans-serif';hx.fillText(d.again?'◆ RELAUNCH ◆':'◆ LAUNCH STATIONS ◆',W/2,by+22);
+ hx.fillStyle='#fff';hx.font='900 24px -apple-system,Segoe UI,sans-serif';hx.fillText(battle.war?`BATTLE OF ${String(battle.name).toUpperCase()}`:'QUICK BATTLE',W/2,by+50);
+ hx.font='600 14px -apple-system,Segoe UI,sans-serif';hx.fillStyle='#cfd6e0';lines.forEach((l,i)=>hx.fillText(l,W/2,by+78+i*20));
+ const ly=by+bh-26,ready=locked||AUTOPILOT;
+ if(ready){hx.fillStyle='#ffd27a';hx.font='900 30px ui-monospace,Menlo,monospace';hx.fillText(`LAUNCH IN ${Math.max(1,Math.ceil(d.bay-d.t))}`,W/2,ly);
+  if(d.t<d.bay-.5){hx.font='600 12px -apple-system,Segoe UI,sans-serif';hx.fillStyle='#9aa4b2';hx.fillText('click or press Space to launch now',W/2,ly+20)}}
+ else{hx.fillStyle='#ffd27a';hx.font='900 22px -apple-system,Segoe UI,sans-serif';hx.fillText('CLICK TO TAKE THE CONTROLS',W/2,ly)}
+ hx.font='600 13px -apple-system,Segoe UI,sans-serif'}
 function drawHUD(){
  hx.setTransform(DPR,0,0,DPR,0,0);hx.clearRect(0,0,W,H);if(state!=='play'&&state!=='paused')return;
  hx.font='600 13px -apple-system,Segoe UI,sans-serif';hx.textBaseline='middle';
@@ -532,6 +600,7 @@ function drawHUD(){
     if(!lp.behind){hx.beginPath();hx.arc(lp.x,lp.y,4,0,7);hx.stroke();hx.globalAlpha=.3;hx.beginPath();hx.moveTo(p.x,p.y);hx.lineTo(lp.x,lp.y);hx.stroke();hx.globalAlpha=1}}}}
  for(const c of carriers){if(!c.alive)continue;const p=toScreen(_c.set(c.pos.x,c.pos.y+34,c.pos.z));if(p.behind)continue;const w=70;hx.fillStyle=NATIONS[c.nat.i].css;hx.textAlign='center';hx.fillText(c.nat.short+(c.nat.cars>1?` CARRIERS ×${c.nat.cars}`:' CARRIER'),p.x,p.y-12);bar(p.x-w/2,p.y-2,w,5,c.hp/c.max,NATIONS[c.nat.i].css)}
  if(player.alive){
+  if(player.drop)drawDrop();else{
   // target box, lead, lock
   const t=player.target;
   if(t&&t.alive){const isCar=!!t.turrets;const tp=isCar?closestOnSeg(player.pos,t.a,t.b,new V3()):t.pos;const p=toScreen(tp),col=NATIONS[t.nat.i].css;
@@ -546,6 +615,8 @@ function drawHUD(){
   hx.beginPath();hx.arc(aim.x,aim.y,11,0,7);hx.moveTo(aim.x-22,aim.y);hx.lineTo(aim.x-14,aim.y);hx.moveTo(aim.x+14,aim.y);hx.lineTo(aim.x+22,aim.y);hx.moveTo(aim.x,aim.y+14);hx.lineTo(aim.x,aim.y+20);hx.stroke();
   // mouse stick
   if(!AUTOPILOT){const R=Math.min(W,H)*.16;hx.globalAlpha=.25;hx.strokeStyle='#bfe3ff';hx.beginPath();hx.arc(W/2,H/2,R,0,7);hx.stroke();hx.globalAlpha=.8;hx.fillStyle='#bfe3ff';hx.beginPath();hx.arc(W/2+stick.x*R,H/2+stick.y*R,3.5,0,7);hx.fill();hx.globalAlpha=1}
+  }
+  if(player.speed>170)speedLines(clamp((player.speed-170)/290,0,1));
   // status panel
   const x0=18,y0=H-104;hx.fillStyle='rgba(8,12,20,.55)';hx.fillRect(x0-8,y0-14,236,104);hx.textAlign='left';hx.fillStyle='#cfd6e0';
   hx.fillText('HULL',x0,y0);bar(x0+62,y0-5,150,10,player.hp/player.maxHp,player.hp<player.maxHp*.3?'#ff5050':'#7be07b');
@@ -570,6 +641,7 @@ function drawHUD(){
  // feed + message
  hx.textAlign='left';let fy=20;for(const f of feed){hx.globalAlpha=Math.min(1,f.time);hx.fillStyle=f.col;hx.fillText(f.t,16,fy);fy+=19}hx.globalAlpha=1;
  if(msgT>0){hx.globalAlpha=Math.min(1,msgT);hx.textAlign='center';hx.fillStyle='#ffe2a8';hx.font='800 20px -apple-system,Segoe UI,sans-serif';hx.fillText(msg,W/2,H*.22);hx.globalAlpha=1}
+ if(callT>0&&player.alive){hx.globalAlpha=Math.min(1,callT);hx.textAlign='center';hx.fillStyle='#6dff8a';hx.font='900 40px -apple-system,Segoe UI,sans-serif';hx.fillText('WEAPONS FREE',W/2,H*.3);hx.font='600 13px -apple-system,Segoe UI,sans-serif';hx.globalAlpha=1}
  if(hitFlash>0){const g=hx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.7);g.addColorStop(0,'rgba(255,0,0,0)');g.addColorStop(1,`rgba(255,30,30,${hitFlash*.5})`);hx.fillStyle=g;hx.fillRect(0,0,W,H)}
 }
 
@@ -746,7 +818,7 @@ function battlePrompt(sid){const fs=forcesAt(sid),s=war.sys[sid],me=fs.find(x=>x
  popup(`<h1 style="font-size:48px">Battle!</h1><p class="sub">Fleets clash at <b>${s.name}</b>.</p>
   <table class="stats"><tr><th>Nation</th><th>Carriers</th><th>Fighters</th></tr>${fs.map(x=>`<tr><td style="color:${NATIONS[x.ni].css};font-weight:700">${NATIONS[x.ni].name}${x.ni===war.nat?' (you)':''}</td><td>${x.car}</td><td>${x.fig}</td></tr>`).join('')}</table>
   <p class="sub">You fly one more fighter yourself. ${me.car?'Your carrier relaunches you if you are shot down.':'You have no carrier here: if you are shot down, the computer finishes the battle.'}</p>
-  <button class="go" data-fight="${sid}">FIGHT ▶</button>`)}
+  <button class="go" data-fight="${sid}">LAUNCH ▶</button>`)}
 function warBattleDone(why){const sid=battle.sid,before=battle.sides;
  let left=nations.map(n=>({ni:n.i,car:n.carrier.alive?Math.max(1,Math.min(n.cars,Math.ceil(n.carrier.hp/CAR_HP))):0,fig:ships.filter(s=>s.alive&&s.nat===n&&!s.isPlayer).length+n.pool}));
  const still=left.filter(x=>x.car+x.fig>0);let decided='';
