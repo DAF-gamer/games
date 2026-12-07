@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Star Clash</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1224'/%3E%3Cpath d='M32 8l6 30h-12zM14 44l18-8 18 8-18 6z' fill='%23ffb347'/%3E%3C/svg%3E">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#e8ebf0;font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+#gl,#hud{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{pointer-events:none}
+.scr{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 30%,rgba(18,28,58,.78),rgba(0,0,0,.93));z-index:5;overflow:auto;padding:24px;box-sizing:border-box}
+.panel{max-width:940px;width:100%;text-align:center;margin:auto}
+h1{font-size:clamp(40px,7vw,78px);margin:0;letter-spacing:.08em;font-weight:900;text-transform:uppercase;background:linear-gradient(180deg,#fff,#8fb8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:#9aa4b2;margin:6px 0 20px}
+.nats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:10px 0 16px}
+.nat{background:rgba(20,26,36,.92);border:2px solid #2a313c;border-radius:12px;padding:14px;cursor:pointer;color:inherit;font:inherit;text-align:left}
+.nat:hover{border-color:#4a5363}
+.nat.sel{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 26px -6px var(--c)}
+.nat b{color:var(--c);display:block;font-size:17px;margin-bottom:2px}
+.nat span{color:#9aa4b2;font-size:13px}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0 16px}
+.opt{background:#171b22;border:1px solid #2a313c;color:#e8ebf0;border-radius:999px;padding:7px 18px;cursor:pointer;font:inherit}
+.opt.sel{background:#e8ebf0;color:#111;border-color:#e8ebf0}
+.go{background:#ffb347;color:#111;border:0;border-radius:999px;padding:13px 38px;font-weight:800;font-size:18px;letter-spacing:.06em;cursor:pointer;font-family:inherit}
+.go:hover{background:#ffc46e}
+.keys{color:#9aa4b2;font-size:13px;margin-top:18px;line-height:1.9}
+.keys kbd{background:#222a36;border:1px solid #3a4352;border-radius:4px;padding:1px 6px;color:#e8ebf0;font:12px ui-monospace,Menlo,monospace}
+.hide{display:none!important}
+.stats{margin:14px auto 18px;border-collapse:collapse;min-width:min(420px,100%)}
+.stats td,.stats th{padding:7px 14px;border-bottom:1px solid #2a313c;text-align:left}
+.stats th{color:#9aa4b2;font-weight:600;font-size:13px}
+#clickHint{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:8px 16px;border-radius:999px;z-index:4;font-size:14px;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas><canvas id="hud"></canvas>
+<div id="clickHint" class="hide">Click to take control of your ship</div>
+
+<div id="menu" class="scr"><div class="panel">
+  <h1>Star Clash</h1>
+  <p class="sub">Four nations. One battle. Fly your fighter, guard your carrier and destroy theirs.</p>
+  <div class="nats" id="nats"></div>
+  <div class="row" id="diffs"></div>
+  <button class="go" id="go">LAUNCH &#9654;</button>
+  <div class="keys">
+    <kbd>Mouse</kbd> steer &nbsp; <kbd>Click</kbd> / <kbd>Space</kbd> lasers &nbsp; <kbd>Right-click</kbd> / <kbd>F</kbd> missile (after lock-on)<br>
+    <kbd>W</kbd> <kbd>S</kbd> throttle &nbsp; <kbd>Shift</kbd> boost &nbsp; <kbd>A</kbd> <kbd>D</kbd> roll &nbsp; <kbd>Arrows</kbd> steer too<br>
+    <kbd>T</kbd> next target &nbsp; <kbd>R</kbd> nearest enemy carrier &nbsp; <kbd>M</kbd> sound on/off &nbsp; <kbd>Esc</kbd> pause<br>
+    Fly close to your own carrier to repair and reload missiles. A nation is out when its carrier and all its fighters are gone.
+  </div>
+</div></div>
+
+<div id="pause" class="scr hide"><div class="panel">
+  <h1 style="font-size:52px">Paused</h1>
+  <div class="row" style="margin-top:20px"><button class="go" id="resume">RESUME &#9654;</button><button class="opt" id="quit">Quit to menu</button></div>
+</div></div>
+
+<div id="end" class="scr hide"><div class="panel">
+  <h1 id="endT" style="font-size:clamp(40px,7vw,64px)"></h1>
+  <p class="sub" id="endS"></p>
+  <table class="stats" id="endTab"></table>
+  <div class="row"><button class="go" id="again">FLY AGAIN &#9654;</button><button class="opt" id="toMenu">Menu</button></div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
+<script>
+'use strict';
+// ---------- test hooks: ?selftest=SECONDS&report (autopilot flies your ship), &speed=N runs the sim N times faster, &shot=SECONDS posts a screenshot ----------
+const Q=new URLSearchParams(location.search);
+const SELFTEST=+(Q.get('selftest')||0),REPORT=Q.has('report'),SHOT=+(Q.get('shot')||0),TSCALE=Math.max(1,+(Q.get('speed')||1));
+const AUTOPILOT=SELFTEST>0||Q.has('autopilot');
+const LOGURL='http://127.0.0.1:8131/';
+let errCount=0;
+function report(m){if(REPORT)try{fetch(LOGURL+'log',{method:'POST',body:'SC '+m}).catch(()=>{})}catch(e){}}
+addEventListener('error',e=>{errCount++;report('ERR '+e.message+' @'+e.lineno)});
+
+const V3=THREE.Vector3,QT=THREE.Quaternion;
+const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v;
+
+// ---------- nations & settings ----------
+const NATIONS=[
+ {name:'Varn Republic',short:'VARN',col:0x4aa3ff,css:'#4aa3ff',trait:'Balanced fighters. Good at everything.',spd:1,turn:1,hp:1,dmg:1},
+ {name:'Kessari Empire',short:'KESSARI',col:0xff5a4a,css:'#ff5a4a',trait:'Heavy lasers hit 30% harder.',spd:.96,turn:.95,hp:1,dmg:1.3},
+ {name:'Orrin Federation',short:'ORRIN',col:0x5be37d,css:'#5be37d',trait:'Fast, agile fighters with lighter armor.',spd:1.15,turn:1.2,hp:.85,dmg:.92},
+ {name:'Talos Union',short:'TALOS',col:0xffc531,css:'#ffc531',trait:'Armored hulls take 35% more damage.',spd:.93,turn:.9,hp:1.35,dmg:1}];
+const DIFFS=[{n:"Easy",aim:.03,cone:.07,cd:.32,hunt:.45},{n:"Normal",aim:.017,cone:.09,cd:.24,hunt:.7},{n:"Hard",aim:.009,cone:.11,cd:.19,hunt:1}];
+let selNat=0,selDiff=1;
+try{const s=JSON.parse(localStorage.getItem('starClash')||'{}');if(s.nat>=0&&s.nat<4)selNat=s.nat;if(s.diff>=0&&s.diff<3)selDiff=s.diff}catch(e){}
+function saveSel(){try{localStorage.setItem('starClash',JSON.stringify({nat:selNat,diff:selDiff}))}catch(e){}}
+
+const SPEED=95,BOOST=190,TURN_P=1.75,TURN_Y=1.2,ROLL=2.8;
+const MOUSE_SENS=.0045,PLAYER_TURN=1.5;// your ship only: how far a mouse move pushes the stick, and how much faster than the AI you can turn
+const LEAD_RANGE=1200;// enemy fighters closer than this (about laser reach) show a lead marker
+const ASSIST_ANG=.09;// aim assist: lasers bend onto an enemy fighter's lead point if it is within this angle (~5°) of your nose
+const LASER_V=680,LASER_LIFE=1.45,LASER_DMG=9;
+const SHIP_R=3.6,CAR_HALF=74,CAR_R=21,ARENA=2600;
+const ENEMY_MISS=2.5; // enemy shots at your side spread this much wider
+const WING_AIM=.5,WING_CD=.85;// your wingmen: shot spread and time between shots, compared with other AI pilots
+const MATCH=12*60,CAR_HP=5000,FIGHTERS=6,RESPAWN=7,PLAYER_RESPAWN=4;
+// launch: you wait in your carrier's launch tube for a countdown, get fired out of the bow, and your wingmen launch right behind you
+const TUBE_Z0=-24,TUBE_START=-14,TUBE_EXIT=100;// launch tube in carrier units along its length (the bow tip is at 88; you are released clear of the hull at 100)
+const BAY_FIRST=4,BAY_AGAIN=1.6,CATAPULT=1500,LAUNCH_V=460,WING_GAP=.45;// countdown seconds (first launch / relaunch), tube acceleration, exit speed, gap between wingmen
+
+// ---------- renderer & world ----------
+const cv=document.getElementById('gl'),hud=document.getElementById('hud'),hx=hud.getContext('2d');
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:!!SHOT});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(70,1,.5,30000);scene.add(camera);
+let W=1,H=1,DPR=1;
+function resize(){W=innerWidth;H=innerHeight;DPR=Math.min(devicePixelRatio||1,2);renderer.setSize(W,H);camera.aspect=W/H;camera.updateProjectionMatrix();hud.width=W*DPR;hud.height=H*DPR;}
+addEventListener('resize',resize);resize();
+
+function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);return t;}
+const glowTex=canvasTex(64,64,(x,w)=>{const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.25,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64)});
+
+// sky: nebula sphere + stars
+(function sky(){
+ for(let i=0;i<14;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:new THREE.Color().setHSL(rnd(.55,.85),rnd(.5,.8),rnd(.25,.45)),transparent:true,opacity:rnd(.18,.38),blending:THREE.AdditiveBlending,depthWrite:false}));const v=new V3(rnd(-1,1),rnd(-.5,.5),rnd(-1,1)).normalize().multiplyScalar(17000);sp.position.copy(v);const s=rnd(6000,14000);sp.scale.set(s,s*rnd(.5,1),1);sp.material.rotation=rnd(0,3);scene.add(sp)}
+ const n=4500,pos=new Float32Array(n*3),col=new Float32Array(n*3);
+ for(let i=0;i<n;i++){const v=new V3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).normalize().multiplyScalar(18000);pos.set([v.x,v.y,v.z],i*3);const t=Math.random();col.set(t<.2?[1,.8,.6]:t<.4?[.7,.8,1]:[1,1,1],i*3)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));
+ scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:2,sizeAttenuation:false,vertexColors:true,depthWrite:false})));
+})();
+// planet, moon, sun
+const SUN_DIR=new V3(.55,.45,.35).normalize();
+(function bodies(){
+ const ptex=canvasTex(1024,512,(x,w,h)=>{const base=['#3b5e8c','#4f79a6','#2e4c74','#6c93b8','#3a6690'];for(let y=0;y<h;y+=4){x.fillStyle=base[Math.floor((Math.sin(y*.045)+Math.sin(y*.013+1)+2)*1.24)%5];x.fillRect(0,y,w,4)}
+  for(let i=0;i<900;i++){x.fillStyle=`rgba(255,255,255,${rnd(.02,.12)})`;x.beginPath();x.ellipse(rnd(0,w),rnd(0,h),rnd(10,80),rnd(2,7),0,0,7);x.fill()}});
+ const planet=new THREE.Mesh(new THREE.SphereGeometry(3800,64,32),new THREE.MeshStandardMaterial({map:ptex,roughness:1,metalness:0}));planet.position.set(-5200,-3000,-9500);planet.rotation.z=.35;scene.add(planet);
+ const atm=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0x6fa8ff,transparent:true,opacity:.45,blending:THREE.AdditiveBlending,depthWrite:false}));atm.scale.set(11500,11500,1);atm.position.copy(planet.position).multiplyScalar(1.02);scene.add(atm);
+ const moon=new THREE.Mesh(new THREE.SphereGeometry(700,32,16),new THREE.MeshStandardMaterial({color:0xb8b0a4,roughness:1}));moon.position.set(6500,2200,-8000);scene.add(moon);
+ const sun=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xfff0d0,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));sun.scale.set(4200,4200,1);sun.position.copy(SUN_DIR).multiplyScalar(16000);scene.add(sun);
+ const sun2=sun.clone();sun2.material=sun.material.clone();sun2.material.color.set(0xffc070);sun2.material.opacity=.35;sun2.scale.set(12000,12000,1);scene.add(sun2);
+ scene.add(new THREE.AmbientLight(0x4a5670,.95));
+ const dl=new THREE.DirectionalLight(0xfff1dc,1.25);dl.position.copy(SUN_DIR);scene.add(dl);
+ const dl2=new THREE.DirectionalLight(0x6688cc,.35);dl2.position.set(-.5,-.6,-.4);scene.add(dl2);
+})();
+
+// asteroids (instanced)
+const ASTEROIDS=[];
+const astMesh=(function(){const g=new THREE.DodecahedronGeometry(1,1);const p=g.attributes.position;for(let i=0;i<p.count;i++){const v=new V3().fromBufferAttribute(p,i);v.multiplyScalar(1+Math.sin(v.x*5.1)*.12+Math.cos(v.y*4.3+v.z)*.12);p.setXYZ(i,v.x,v.y,v.z)}g.computeVertexNormals();
+ const m=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({color:0x8a8178,roughness:.95,flatShading:true}),150);scene.add(m);return m})();
+
+// ---------- models ----------
+const GEO={box:new THREE.BoxGeometry(1,1,1),sph:new THREE.SphereGeometry(1,16,10),cyl:new THREE.CylinderGeometry(1,1,1,12),cone:new THREE.ConeGeometry(1,1,8)};
+const MAT={hull:new THREE.MeshStandardMaterial({color:0x9aa3ad,metalness:.55,roughness:.45}),dark:new THREE.MeshStandardMaterial({color:0x2a2f38,metalness:.6,roughness:.5}),
+ glass:new THREE.MeshStandardMaterial({color:0x0b1830,metalness:.9,roughness:.15,emissive:0x0a2040}),carHull:new THREE.MeshStandardMaterial({color:0x6f7782,metalness:.5,roughness:.6})};
+const natMat=NATIONS.map(n=>new THREE.MeshStandardMaterial({color:n.col,metalness:.3,roughness:.5,emissive:n.col,emissiveIntensity:.18}));
+function part(geo,mat,sx,sy,sz,x,y,z,parent){const m=new THREE.Mesh(geo,mat);m.scale.set(sx,sy,sz);m.position.set(x,y,z);parent.add(m);return m}
+function glow(col,s,x,y,z,parent,op){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:col,transparent:true,opacity:op||1,blending:THREE.AdditiveBlending,depthWrite:false}));sp.scale.set(s,s,1);sp.position.set(x,y,z);parent.add(sp);return sp}
+function makeFighter(ni){
+ const g=new THREE.Group(),b=new THREE.Group();g.add(b);const nm=natMat[ni];
+ part(GEO.box,MAT.hull,1.3,.85,5.2,0,0,0,b);
+ const nose=part(GEO.cone,MAT.hull,.62,2.2,.62,0,0,-3.7,b);nose.rotation.x=-Math.PI/2;
+ part(GEO.box,nm,6.4,.16,1.9,0,-.05,.9,b);
+ part(GEO.box,MAT.dark,1.1,.18,1.2,-3.2,-.05,1.1,b);part(GEO.box,MAT.dark,1.1,.18,1.2,3.2,-.05,1.1,b);
+ part(GEO.box,nm,.16,1.3,1.5,-3.35,.45,1.3,b);part(GEO.box,nm,.16,1.3,1.5,3.35,.45,1.3,b);
+ part(GEO.box,nm,.18,1.2,1.6,0,.85,2,b);
+ part(GEO.sph,MAT.glass,.48,.36,1.05,0,.52,-1.1,b);
+ for(const sx of[-.55,.55]){const e=part(GEO.cyl,MAT.dark,.38,1.3,.38,sx,0,2.75,b);e.rotation.x=Math.PI/2}
+ for(const sx of[-3.2,3.2]){const gun=part(GEO.cyl,MAT.dark,.1,1.6,.1,sx,-.1,-.4,b);gun.rotation.x=Math.PI/2}
+ const eg=glow(NATIONS[ni].col,2.6,0,0,3.5,b);const eg2=glow(0xffffff,1.1,0,0,3.4,b);
+ g.userData={bank:b,eng:[eg,eg2]};scene.add(g);return g;
+}
+function makeCarrier(ni){
+ const g=new THREE.Group(),nm=natMat[ni];
+ part(GEO.box,MAT.carHull,26,13,150,0,0,0,g);
+ const prow=part(GEO.box,MAT.carHull,18.4,13,18.4,0,0,75,g);prow.rotation.y=Math.PI/4;
+ for(const sx of[-17,17]){part(GEO.box,MAT.carHull,9,9,96,sx,-1,-12,g);part(GEO.box,nm,9.3,1.6,96,sx,4.2,-12,g)}
+ part(GEO.box,nm,26.4,1.8,150,0,6.6,0,g);part(GEO.box,nm,26.4,1.8,150,0,-6.6,0,g);
+ part(GEO.box,MAT.carHull,9,16,20,0,14,-28,g);part(GEO.box,MAT.glass,9.4,2.2,6,0,18,-21,g);
+ part(GEO.box,MAT.dark,3,12,3,0,27,-31,g);part(GEO.box,MAT.dark,14,.8,.8,0,30,-31,g);
+ // launch tube: runs through the hull and out of the bow; your fighter is fired out of it at the start of a battle and after you are shot down
+ const tm=new THREE.MeshStandardMaterial({color:0x3a414c,metalness:.5,roughness:.6}),gm=new THREE.MeshBasicMaterial({color:NATIONS[ni].col});
+ part(GEO.box,tm,10,.4,100,0,-4.2,TUBE_Z0+50,g);part(GEO.box,tm,10,.4,100,0,4.2,TUBE_Z0+50,g);part(GEO.box,tm,.4,8.8,100,-5.2,0,TUBE_Z0+50,g);part(GEO.box,tm,.4,8.8,100,5.2,0,TUBE_Z0+50,g);
+ for(const sx of[-3.4,3.4])part(GEO.box,gm,.22,.06,100,sx,-3.97,TUBE_Z0+50,g);
+ const lamps=[];for(let z=TUBE_Z0+4;z<TUBE_Z0+100;z+=8){lamps.push(glow(0xff3020,2.4,-3.6,3.6,z,g,.5),glow(0xff3020,2.4,3.6,3.6,z,g,.5))}g.userData.lamps=lamps;
+ glow(NATIONS[ni].col,10,0,-1,76,g,.5);
+ for(const [x,y] of [[-8,3],[8,3],[-8,-4],[8,-4],[-17,-1],[17,-1]]){const e=part(GEO.cyl,MAT.dark,3.2,6,3.2,x,y,-77,g);e.rotation.x=Math.PI/2;glow(NATIONS[ni].col,13,x,y,-81,g,.9);glow(0xffffff,5,x,y,-80.5,g)}
+ // running lights
+ for(let z=-60;z<=60;z+=24){glow(NATIONS[ni].col,3,-13.4,0,z,g,.8);glow(NATIONS[ni].col,3,13.4,0,z,g,.8)}
+ scene.add(g);return g;
+}
+function makeTurret(parent,x,y,z,flip){const base=new THREE.Group();base.position.set(x,y,z);parent.add(base);
+ part(GEO.cyl,MAT.dark,2.4,1.4,2.4,0,flip?-.6:.6,0,base);const head=new THREE.Group();head.position.y=flip?-1.8:1.8;base.add(head);
+ part(GEO.box,MAT.hull,2.6,1.6,2.6,0,0,0,head);for(const sx of[-.6,.6]){const b=part(GEO.cyl,MAT.dark,.22,4,.22,sx,0,-2.4,head);b.rotation.x=Math.PI/2}
+ return head;}
+function makeMissileMesh(){const g=new THREE.Group();const b=part(GEO.cyl,MAT.hull,.28,2.4,.28,0,0,0,g);b.rotation.x=Math.PI/2;glow(0xffb070,3,0,0,1.4,g);scene.add(g);return g}
+
+// ---------- pools: lasers, particles, flashes ----------
+const boltGeo=new THREE.BoxGeometry(.32,.32,7);
+const boltMat=NATIONS.map(n=>new THREE.MeshBasicMaterial({color:new THREE.Color(n.col).lerp(new THREE.Color(0xffffff),.35),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));
+const boltPool=[],bolts=[];
+function getBolt(ni){let b=boltPool.pop();if(!b){b={mesh:new THREE.Mesh(boltGeo,boltMat[ni]),pos:new V3(),prev:new V3(),vel:new V3()};scene.add(b.mesh)}b.mesh.material=boltMat[ni];b.mesh.visible=true;return b}
+function freeBolt(b){b.mesh.visible=false;boltPool.push(b)}
+
+const PN=3500,pPos=new Float32Array(PN*3),pCol=new Float32Array(PN*3),pVel=new Float32Array(PN*3),pLife=new Float32Array(PN),pMax=new Float32Array(PN),pBase=new Float32Array(PN*3);let pNext=0;
+const pGeo=new THREE.BufferGeometry();pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));pGeo.setAttribute('color',new THREE.BufferAttribute(pCol,3));
+const pts=new THREE.Points(pGeo,new THREE.PointsMaterial({size:2.6,map:glowTex,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));pts.frustumCulled=false;scene.add(pts);
+for(let i=0;i<PN;i++)pPos[i*3+1]=-1e6;
+function particle(p,v,life,r,g,b){const i=pNext;pNext=(pNext+1)%PN;pPos[i*3]=p.x;pPos[i*3+1]=p.y;pPos[i*3+2]=p.z;pVel[i*3]=v.x;pVel[i*3+1]=v.y;pVel[i*3+2]=v.z;pLife[i]=pMax[i]=life;pBase[i*3]=r;pBase[i*3+1]=g;pBase[i*3+2]=b}
+function updParticles(dt){for(let i=0;i<PN;i++){if(pLife[i]<=0)continue;pLife[i]-=dt;const k=i*3;if(pLife[i]<=0){pPos[k+1]=-1e6;pCol[k]=pCol[k+1]=pCol[k+2]=0;continue}
+ pPos[k]+=pVel[k]*dt;pPos[k+1]+=pVel[k+1]*dt;pPos[k+2]+=pVel[k+2]*dt;const d=Math.exp(-dt*1.6);pVel[k]*=d;pVel[k+1]*=d;pVel[k+2]*=d;const f=pLife[i]/pMax[i];pCol[k]=pBase[k]*f;pCol[k+1]=pBase[k+1]*f;pCol[k+2]=pBase[k+2]*f}
+ pGeo.attributes.position.needsUpdate=true;pGeo.attributes.color.needsUpdate=true}
+const flashes=[];
+function flash(p,size,col,dur){let f=flashes.find(f=>f.t<=0);if(!f){f={s:glow(0xffffff,1,0,0,0,scene),t:0,d:1,size:1};flashes.push(f)}f.s.material.color.set(col);f.s.position.copy(p);f.t=f.d=dur;f.size=size;f.s.visible=true}
+function updFlashes(dt){for(const f of flashes){if(f.t<=0)continue;f.t-=dt;if(f.t<=0){f.s.visible=false;continue}const k=1-f.t/f.d;f.s.scale.setScalar(f.size*(.4+k*1.2));f.s.material.opacity=(1-k)}}
+const tv=new V3();
+function explosion(p,size,col){flash(p,size*9,0xfff0c0,.35+size*.04);flash(p,size*5,col,.7+size*.05);const n=Math.min(260,24+size*14),c=new THREE.Color(col);
+ for(let i=0;i<n;i++){tv.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).normalize().multiplyScalar(rnd(4,24)*Math.sqrt(size));const hot=Math.random()<.55;particle(p,tv,rnd(.5,1.6)*(1+size*.05),hot?1:c.r,hot?rnd(.55,.85):c.g,hot?.3:c.b)}
+ sfx('boom',size,p)}
+function sparks(p,col){const c=new THREE.Color(col);for(let i=0;i<7;i++){tv.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(14);particle(p,tv,rnd(.15,.35),c.r*.6+.4,c.g*.6+.4,c.b*.6+.4)}}
+
+// ---------- sound (WebAudio, no files) ----------
+let AC=null,master=null,muted=false,noiseBuf=null;
+function audioInit(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.5;master.connect(AC.destination);
+ noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}catch(e){AC=null}}
+let sfxBudget=0;
+function sfx(kind,size,pos){if(!AC||muted)return;if(AC.state==='suspended')AC.resume();let vol=1;if(pos){const d=pos.distanceTo(camera.position);vol=clamp(1-d/(kind==='boom'?2200:700),0,1);if(vol<=0)return}
+ if(kind==='laser'||kind==='elaser'){if(sfxBudget>5)return;sfxBudget++}
+ const t=AC.currentTime,g=AC.createGain();g.connect(master);
+ if(kind==='laser'||kind==='elaser'){const o=AC.createOscillator();o.type='square';o.frequency.setValueAtTime(kind==='laser'?1300:900,t);o.frequency.exponentialRampToValueAtTime(kind==='laser'?240:180,t+.12);g.gain.setValueAtTime(.07*vol,t);g.gain.exponentialRampToValueAtTime(.001,t+.13);o.connect(g);o.start(t);o.stop(t+.14)}
+ else if(kind==='boom'||kind==='hit'){const s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=kind==='hit'?1400:300+size*30;s.connect(f);f.connect(g);const dur=kind==='hit'?.18:.5+Math.min(size,20)*.08;g.gain.setValueAtTime((kind==='hit'?.35:.9)*vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.start(t);s.stop(t+dur)}
+ else if(kind==='lock'||kind==='beep'){const o=AC.createOscillator();o.type='sine';o.frequency.value=kind==='lock'?1760:880;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g);o.start(t);o.stop(t+.13)}
+ else if(kind==='klaxon'){for(const [f0,t0] of[[440,0],[330,.16]]){const o=AC.createOscillator(),gg=AC.createGain();o.type='sawtooth';o.frequency.value=f0;gg.gain.setValueAtTime(.0001,t+t0);gg.gain.exponentialRampToValueAtTime(.07,t+t0+.02);gg.gain.exponentialRampToValueAtTime(.0001,t+t0+.15);o.connect(gg);gg.connect(g);o.start(t+t0);o.stop(t+t0+.16)}g.gain.value=1}
+ else if(kind==='launch'){const v=(size||1)*vol,s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=.8;f.frequency.setValueAtTime(180,t);f.frequency.exponentialRampToValueAtTime(3200,t+.9);s.connect(f);f.connect(g);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.8*v,t+.08);g.gain.exponentialRampToValueAtTime(.001,t+1.1);s.start(t);s.stop(t+1.1);
+  const o=AC.createOscillator(),og=AC.createGain();o.type='sine';o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(35,t+.5);og.gain.setValueAtTime(.7*v,t);og.gain.exponentialRampToValueAtTime(.001,t+.55);o.connect(og);og.connect(master);o.start(t);o.stop(t+.56)}
+ else if(kind==='missile'){const s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.setValueAtTime(600,t);f.frequency.exponentialRampToValueAtTime(2400,t+.6);s.connect(f);f.connect(g);g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.7);s.start(t);s.stop(t+.7)}}
+
+// ---------- game state ----------
+let nations=[],ships=[],carriers=[],missiles=[],player=null,state='menu',matchT=0,feed=[],msg='',msgT=0,playerRespawn=0,deathPos=new V3(),stats=null,shake=0,hitFlash=0,boundT=0,lastNationsIn=4;
+const keys={};let mouseL=false,mouseR=false;const stick={x:0,y:0};let locked=false,wantLock=false;
+
+function clearWorld(){for(const s of ships)scene.remove(s.mesh);for(const c of carriers)scene.remove(c.mesh);for(const m of missiles)scene.remove(m.mesh);for(const b of bolts)freeBolt(b);
+ ships=[];carriers=[];missiles=[];bolts.length=0;for(let i=0;i<PN;i++){pLife[i]=0;pPos[i*3+1]=-1e6}for(const f of flashes){f.t=0;f.s.visible=false}}
+
+function placeAsteroids(){ASTEROIDS.length=0;const m=new THREE.Matrix4(),q=new QT(),s=new V3();
+ for(let i=0;i<150;i++){let p;for(let k=0;k<30;k++){const a=rnd(0,Math.PI*2),r=rnd(250,1900);p=new V3(Math.cos(a)*r,rnd(-300,300),Math.sin(a)*r);if(carriers.every(c=>p.distanceTo(c.pos)>300))break}
+  const r=rnd(6,34)*(Math.random()<.1?2:1);ASTEROIDS.push({pos:p,r:r*1.05});q.setFromEuler(new THREE.Euler(rnd(0,6),rnd(0,6),rnd(0,6)));s.set(r*rnd(.8,1.2),r*rnd(.7,1.1),r*rnd(.8,1.3));m.compose(p,q,s);astMesh.setMatrixAt(i,m)}
+ astMesh.instanceMatrix.needsUpdate=true}
+
+// battle: {sides:[{ni,car,fig}],limit}. car = carriers in the fleet (0 = fighters only, no relaunches);
+// fig = fighters in reserve (Infinity = endless). Several carriers fight as one flagship with their combined armour.
+let battle=null;
+const myNat=()=>nations.find(n=>n.isPlayer);
+function startMatch(){startBattle({sides:NATIONS.map((N,i)=>({ni:i,car:1,fig:Infinity})),limit:MATCH})}
+function startBattle(cfg){
+ battle=cfg;clearWorld();state='play';matchT=0;feed=[];msg='';playerRespawn=0;shake=0;hitFlash=0;boundT=0;lastNationsIn=cfg.sides.length;
+ nations=cfg.sides.map(sd=>({...NATIONS[sd.ni],i:sd.ni,score:0,kills:0,lost:0,carrier:null,spawnT:0,out:false,isPlayer:sd.ni===selNat,pool:sd.fig,cars:sd.car}));
+ nations.forEach((n,k)=>{const a=k*2*Math.PI/nations.length+Math.PI/4,pos=new V3(Math.cos(a)*1050,k%2?110:-90,Math.sin(a)*1050);
+  const mesh=makeCarrier(n.i);mesh.position.copy(pos);mesh.lookAt(0,pos.y*.4,0);const fwd=new V3(0,0,1).applyQuaternion(mesh.quaternion);const hp=CAR_HP*Math.max(1,n.cars);
+  const c={nat:n,pos,fwd,hp,max:hp,mesh,alive:n.cars>0,a:pos.clone().addScaledVector(fwd,-CAR_HALF),b:pos.clone().addScaledVector(fwd,CAR_HALF),turrets:[],dying:0,dmgBy:{}};
+  for(const [x,y,z,fl] of [[-9,6.5,-50,0],[9,6.5,-50,0],[-9,6.5,40,0],[9,6.5,40,0],[0,-6.5,10,1],[0,7,-6,0],[-17,-5.5,-30,1],[17,-5.5,-30,1]]){const head=makeTurret(mesh,x,y,z,fl);c.turrets.push({head,cd:rnd(0,1),world:new V3()})}
+  mesh.updateMatrixWorld(true);for(const t of c.turrets)t.head.getWorldPosition(t.world);
+  if(!c.alive){mesh.visible=false;c.hp=0}
+  n.carrier=c;carriers.push(c)});
+ placeAsteroids();
+ // your wingmen wait in the launch queue and follow you out of the tube; everyone else starts in formation off their bow
+ for(const n of nations){const cnt=Math.min(n.pool,n.isPlayer?FIGHTERS-1:FIGHTERS);if(n.isPlayer){n.launchQ=cnt;n.launchT=0}else for(let k=0;k<cnt;k++)spawnFighter(n,false,k);n.pool-=cnt;n.spawnT=RESPAWN}
+ stats={kills:0,deaths:0,carDmg:0,shots:0,hits:0,carKills:0};callT=0;
+ player=launchPlayer(BAY_FIRST);
+ document.getElementById('menu').classList.add('hide');document.getElementById('end').classList.add('hide');document.getElementById('pause').classList.add('hide');document.getElementById("clickHint").classList.toggle("hide",locked||AUTOPILOT);
+}
+const mtx=new THREE.Matrix4(),UP=new V3(0,1,0);
+function faceDir(q,pos,dir){mtx.lookAt(pos,tv.copy(pos).add(dir),UP);q.setFromRotationMatrix(mtx)}
+function spawnFighter(n,isPlayer,k){
+ const c=n.carrier,N=NATIONS[n.i];k=k||0;
+ const s={nat:n,isPlayer,pos:new V3(),q:new QT(),speed:SPEED*.85,thr:.85,maxHp:100*N.hp,hp:100*N.hp,maxSh:50,sh:50,shT:0,cd:rnd(0,.3),gun:0,target:null,think:0,mode:'attack',modeT:0,evade:new V3(),
+  boost:1,boosting:false,push:new V3(),alive:true,inv:2,mesh:makeFighter(n.i),kills:0,missiles:6,mslT:0,lockT:0,bomber:!isPlayer&&Math.random()<.45,bank:0,yawRate:0,lastHit:null,lastHitT:0,id:Math.random()};
+ const side=(k%3-1)*14,up=(Math.floor(k/3)%2?1:-1)*8;
+ s.pos.copy(c.pos).addScaledVector(c.fwd,92+Math.floor(k/3)*12);const right=new V3().crossVectors(c.fwd,UP).normalize();s.pos.addScaledVector(right,side).y+=up;
+ faceDir(s.q,s.pos,c.fwd);s.mesh.position.copy(s.pos);s.mesh.quaternion.copy(s.q);
+ ships.push(s);return s;
+}
+// ---------- launch ----------
+// launchPlayer puts a new player fighter in the carrier's launch tube with a countdown of `bay` seconds.
+// updDrop runs the countdown, fires you down the tube and hands you control at the bow.
+let callT=0;// "WEAPONS FREE" callout timer
+const _u=new V3();
+const carUp=(c,out)=>(out||new V3()).set(0,1,0).applyQuaternion(c.mesh.quaternion);
+function tubePos(c,z,out){return out.copy(c.pos).addScaledVector(c.fwd,z).addScaledVector(carUp(c,_u),-1.5)}
+function setLamps(c,col,op){for(const l of c.mesh.userData.lamps){l.material.color.setHex(col);l.material.opacity=op}}
+function launchPlayer(bay){
+ const n=myNat(),c=n.carrier,s=spawnFighter(n,true,FIGHTERS);
+ s.drop={t:0,bay,z:TUBE_START,v:0,again:bay<BAY_FIRST,last:0};s.inv=1e9;s.speed=0;s.thr=.85;
+ tubePos(c,TUBE_START,s.pos);faceDir(s.q,s.pos,c.fwd);
+ s.mesh.position.copy(s.pos);s.mesh.quaternion.copy(s.q);
+ camera.position.copy(camOff).applyQuaternion(s.q).add(s.pos);camera.quaternion.copy(s.q);
+ return s}
+function releasePlayer(s,v){const d=s.drop;s.drop=null;s.speed=v;s.inv=2.5;s.push.set(0,0,0);stick.x=stick.y=0;callT=2.6;shake=Math.max(shake,.7);
+ const n=s.nat;n.launchT=WING_GAP;if(n.carrier.alive)setLamps(n.carrier,0xff3020,.5);
+ flash(s.pos,26,NATIONS[n.i].col,.45);
+ if(!d.again)say('Destroy the enemy carriers. Protect yours!',4)}
+function updDrop(dt){
+ const s=player,d=s.drop,c=s.nat.carrier;
+ if(!c.alive){releasePlayer(s,LAUNCH_V*.6);return}// carrier blown up around you: you are thrown clear
+ if(d.t<d.bay){
+  if(locked||AUTOPILOT){d.t+=dt;if((mouseL||keys.Space||keys.Enter)&&d.t<d.bay-.5)d.t=d.bay-.5}// click or Space skips most of the countdown
+  const left=Math.ceil(d.bay-d.t);if(left!==d.last&&(locked||AUTOPILOT)){d.last=left;sfx('klaxon')}
+  setLamps(c,0xff3020,Math.sin(d.t*9)>0?1:.25);tubePos(c,d.z,s.pos)
+ }else if(!d.fired){d.fired=true;sfx('launch');shake=1;setLamps(c,0x40ff70,1)}
+ if(d.fired){
+  d.v=Math.min(LAUNCH_V,d.v+CATAPULT*dt);d.z+=d.v*dt;s.speed=d.v;tubePos(c,d.z,s.pos);shake=Math.max(shake,.45);
+  fwdOf(s.q,_f);for(let i=0;i<3;i++)particle(_c.copy(s.pos).addScaledVector(_f,-4).add(tv.set(rnd(-1,1),rnd(-1,1),rnd(-1,1))),tv.copy(_f).multiplyScalar(-rnd(20,60)),.4,1,.7,.35);
+  if(d.z>=TUBE_EXIT){releasePlayer(s,d.v);return}}
+ s.mesh.position.copy(s.pos);s.mesh.quaternion.copy(s.q);const e=s.mesh.userData.eng,k=d.fired?2:.5+.4*Math.min(1,d.t/Math.max(.1,d.bay));e[0].scale.setScalar(2.6*k*rnd(.85,1.15));e[1].scale.setScalar(1.1*k)}
+// a wingman shot out of your carrier's tube behind you
+function launchWing(n){const c=n.carrier,s=spawnFighter(n,false,Math.floor(rnd(0,6)));
+ if(c.alive){tubePos(c,TUBE_EXIT,s.pos).addScaledVector(_r.crossVectors(c.fwd,UP).normalize(),rnd(-3,3));faceDir(s.q,s.pos,c.fwd)}
+ s.speed=LAUNCH_V*.85;s.mesh.position.copy(s.pos);s.mesh.quaternion.copy(s.q);flash(s.pos,14,NATIONS[n.i].col,.3);sfx('launch',.5,s.pos)}
+function say(t,d){msg=t;msgT=d||3}
+function addFeed(t,col){feed.unshift({t,col:col||'#e8ebf0',time:6});if(feed.length>6)feed.length=6}
+const fwdOf=(q,out)=>(out||new V3()).set(0,0,-1).applyQuaternion(q);
+
+// ---------- geometry helpers ----------
+const _a=new V3(),_b=new V3(),_c=new V3();
+function closestOnSeg(p,a,b,out){_a.subVectors(b,a);const t=clamp(_c.subVectors(p,a).dot(_a)/_a.lengthSq(),0,1);return out.copy(a).addScaledVector(_a,t)}
+function segSphere(p0,p1,c,r){_a.subVectors(p1,p0);const l2=_a.lengthSq();let t=l2>0?_b.subVectors(c,p0).dot(_a)/l2:0;t=clamp(t,0,1);_b.copy(p0).addScaledVector(_a,t);return _b.distanceToSquared(c)<r*r}
+function leadPoint(from,tgt,speed,out){const tp=tgt.pos,tvv=tgt.vel||_c.set(0,0,0);const d=from.distanceTo(tp);const t=d/speed;return out.copy(tp).addScaledVector(tvv,t)}
+
+// ---------- combat ----------
+function fireLaser(s,dir,isTurret,from){
+ const b=getBolt(s.nat.i);b.pos.copy(from);b.prev.copy(from);b.vel.copy(dir).multiplyScalar(isTurret?560:LASER_V+(s.speed||0));b.life=isTurret?1.35:LASER_LIFE;b.nat=s.nat;b.owner=isTurret?null:s;b.car=isTurret?s:null;
+ b.dmg=(isTurret?6:LASER_DMG)*NATIONS[s.nat.i].dmg;b.mesh.position.copy(from);b.mesh.lookAt(tv.copy(from).add(dir));bolts.push(b);
+ if(s===player){stats.shots++;sfx('laser')}else sfx('elaser',1,from)}
+function damageShip(s,d,src,srcNat){
+ if(!s.alive||s.inv>0)return;s.shT=3;if(src&&src!==s){s.lastHit=src;s.lastHitT=4}
+ if(s.sh>0){const a=Math.min(s.sh,d);s.sh-=a;d-=a}s.hp-=d;
+ if(s===player){shake=Math.min(1,shake+.25);hitFlash=Math.min(1,hitFlash+.35);sfx('hit')}
+ if(s.hp<=0)killShip(s,src,srcNat)}
+function killShip(s,src,srcNat){
+ s.alive=false;s.mesh.visible=false;explosion(s.pos,4,NATIONS[s.nat.i].col);s.nat.lost++;
+ const kn=src?src.nat:srcNat;
+ if(kn&&kn!==s.nat){kn.score+=100;kn.kills++;if(src)src.kills++}
+ if(src===player){stats.kills++;addFeed(`You destroyed a ${s.nat.short} fighter`,'#ffd27a')}
+ else if(s===player){stats.deaths++;deathPos.copy(s.pos);addFeed(`You were shot down${kn?' by '+kn.short:''}`,'#ff8080')}
+ if(s===player){playerRespawn=PLAYER_RESPAWN}
+}
+function damageCarrier(c,d,src,srcNat){if(!c.alive)return;c.hp-=d;const kn=src?src.nat:srcNat;if(kn&&kn!==c.nat){kn.score+=d/20;c.dmgBy[kn.i]=(c.dmgBy[kn.i]||0)+d}if(src===player)stats.carDmg+=d;
+ if(c.nat.isPlayer&&Math.random()<.02&&c.hp>0)say('Our carrier is under attack!',2);
+ if(c.hp<=0){c.hp=0;c.alive=false;c.dying=3.2;if(kn&&kn!==c.nat)kn.score+=1000;if(src===player)stats.carKills++;
+  addFeed(`${c.nat.short} carrier destroyed${kn?' by '+kn.short:''}!`,NATIONS[c.nat.i].css);
+  say(c.nat.isPlayer?'Our carrier is gone! No more respawns.':`The ${c.nat.name} carrier is destroyed!`,4)}}
+
+function updBolts(dt){
+ for(let i=bolts.length-1;i>=0;i--){const b=bolts[i];b.prev.copy(b.pos);b.pos.addScaledVector(b.vel,dt);b.life-=dt;b.mesh.position.copy(b.pos);let hit=false;
+  for(const s of ships){if(!s.alive||s.nat===b.nat)continue;if(Math.abs(s.pos.x-b.pos.x)>30||Math.abs(s.pos.z-b.pos.z)>30)continue;
+   if(segSphere(b.prev,b.pos,s.pos,SHIP_R+(b.owner===player?1.2:0))){damageShip(s,b.dmg,b.owner,b.nat);if(b.owner===player)stats.hits++;sparks(b.pos,NATIONS[b.nat.i].col);hit=true;break}}
+  if(!hit)for(const c of carriers){if(!c.alive||c.nat===b.nat)continue;if(closestOnSeg(b.pos,c.a,c.b,_c).distanceToSquared(b.pos)<CAR_R*CAR_R){damageCarrier(c,b.dmg,b.owner,b.nat);if(b.owner===player)stats.hits++;sparks(b.pos,0xffaa55);hit=true;break}}
+  if(!hit)for(const a of ASTEROIDS){if(a.pos.distanceToSquared(b.pos)<a.r*a.r){sparks(b.pos,0x998877);hit=true;break}}
+  if(hit||b.life<=0){freeBolt(b);bolts.splice(i,1)}}}
+
+function fireMissile(s,target){const m={pos:s.pos.clone().addScaledVector(fwdOf(s.q),-1).add(new V3(0,-1,0).applyQuaternion(s.q)),dir:fwdOf(s.q),speed:s.speed+40,target,owner:s,nat:s.nat,life:7,mesh:makeMissileMesh()};missiles.push(m);sfx('missile')}
+function updMissiles(dt){
+ for(let i=missiles.length-1;i>=0;i--){const m=missiles[i];m.life-=dt;m.speed=Math.min(330,m.speed+260*dt);const t=m.target;let tp=null;
+  if(t&&(t.alive)){tp=t.pos.clone?(t.turrets?closestOnSeg(m.pos,t.a,t.b,new V3()):leadPoint(m.pos,t,m.speed,new V3())):null}
+  if(tp){const want=tp.clone().sub(m.pos).normalize();m.dir.lerp(want,Math.min(1,2.6*dt)).normalize()}
+  m.pos.addScaledVector(m.dir,m.speed*dt);m.mesh.position.copy(m.pos);m.mesh.lookAt(tv.copy(m.pos).add(m.dir));
+  if(Math.random()<.9)particle(m.pos,tv.copy(m.dir).multiplyScalar(-20).add(new V3(rnd(-2,2),rnd(-2,2),rnd(-2,2))),rnd(.4,.8),.9,.7,.5);
+  let boom=m.life<=0;
+  if(!boom)for(const s of ships){if(s.alive&&s.nat!==m.nat&&s.pos.distanceToSquared(m.pos)<64){damageShip(s,85,m.owner,m.nat);boom=true;break}}
+  if(!boom)for(const c of carriers){if(c.alive&&c.nat!==m.nat&&closestOnSeg(m.pos,c.a,c.b,_c).distanceToSquared(m.pos)<(CAR_R+2)**2){damageCarrier(c,240,m.owner,m.nat);boom=true;break}}
+  if(!boom)for(const a of ASTEROIDS){if(a.pos.distanceToSquared(m.pos)<a.r*a.r){boom=true;break}}
+  if(boom){explosion(m.pos,2.2,0xffa040);scene.remove(m.mesh);missiles.splice(i,1)}}}
+
+// ---------- flight ----------
+const _e=new THREE.Euler(),_q=new QT(),_f=new V3(),_r=new V3(),_l=new V3(),_iq=new QT();
+function rotateShip(s,pitch,yaw,roll,dt){_e.set(pitch*dt,yaw*dt,roll*dt,'XYZ');_q.setFromEuler(_e);s.q.multiply(_q).normalize();s.yawRate=yaw}
+function moveShip(s,dt){
+ const N=NATIONS[s.nat.i];let want=(s.boosting?BOOST:SPEED*s.thr)*N.spd;s.speed+=(want-s.speed)*Math.min(1,dt*(s.boosting?2.2:1.4));
+ fwdOf(s.q,_f);s.vel=s.vel||new V3();s.vel.copy(_f).multiplyScalar(s.speed).add(s.push);s.pos.addScaledVector(s.vel,dt);s.push.multiplyScalar(Math.exp(-dt*2.5));
+ if(s.boosting){s.boost=Math.max(0,s.boost-dt*.28);if(s.boost<=0)s.boosting=false}else s.boost=Math.min(1,s.boost+dt*.12);
+ // collisions with carriers and rocks
+ for(const c of carriers){if(!c.alive&&c.dying<=0)continue;closestOnSeg(s.pos,c.a,c.b,_c);const d=s.pos.distanceTo(_c);if(d<CAR_R+SHIP_R){_l.subVectors(s.pos,_c).normalize();s.pos.copy(_c).addScaledVector(_l,CAR_R+SHIP_R+.1);s.push.addScaledVector(_l,60);damageShip(s,25,null,c.nat===s.nat?null:c.nat);if(s.isPlayer)say('Watch the carrier hull!',1.5)}}
+ for(const a of ASTEROIDS){const r=a.r+SHIP_R;if(Math.abs(a.pos.x-s.pos.x)>r||Math.abs(a.pos.z-s.pos.z)>r)continue;const d=s.pos.distanceTo(a.pos);if(d<r){_l.subVectors(s.pos,a.pos).normalize();s.pos.copy(a.pos).addScaledVector(_l,r+.1);s.push.addScaledVector(_l,55);damageShip(s,20,null,null);sparks(s.pos,0x998877)}}
+ // shields, repair at own carrier
+ if(s.shT>0)s.shT-=dt;else s.sh=Math.min(s.maxSh,s.sh+dt*7);
+ s.inv=Math.max(0,s.inv-dt);
+ const oc=s.nat.carrier;if(oc&&oc.alive&&s.pos.distanceTo(oc.pos)<230){s.hp=Math.min(s.maxHp,s.hp+dt*14);if(s.isPlayer){s.mslT+=dt;if(s.mslT>1.6&&s.missiles<6){s.missiles++;s.mslT=0}}}
+ // visuals
+ s.bank+=(clamp(-s.yawRate*.55,-.8,.8)-s.bank)*Math.min(1,dt*4);s.mesh.userData.bank.rotation.z=s.bank;
+ s.mesh.position.copy(s.pos);s.mesh.quaternion.copy(s.q);const e=s.mesh.userData.eng,k=s.boosting?1.7:.6+s.thr*.5;e[0].scale.setScalar(2.6*k*rnd(.9,1.1));e[1].scale.setScalar(1.1*k);
+ if(s.boosting&&Math.random()<.6)particle(_c.copy(s.pos).addScaledVector(_f,-4),tv.copy(_f).multiplyScalar(-30),.35,.5,.6,1);
+}
+function steer(s,aim,dt,urgency){
+ _iq.copy(s.q).invert();_l.copy(aim).sub(s.pos).applyQuaternion(_iq);const N=NATIONS[s.nat.i];
+ const yawW=-Math.atan2(_l.x,-_l.z),pitW=Math.atan2(_l.y,Math.hypot(_l.x,_l.z));
+ const g=urgency||2.6;
+ _r.set(1,0,0).applyQuaternion(s.q);const roll=clamp(-_r.y*2,-1,1)*ROLL*.6;
+ rotateShip(s,clamp(pitW*g,-1,1)*TURN_P*N.turn,clamp(yawW*g,-1,1)*TURN_Y*N.turn,roll,dt);
+ return Math.abs(yawW)+Math.abs(pitW)}
+
+// ---------- AI ----------
+const DIFF=()=>DIFFS[selDiff];
+const isWing=s=>s.nat.isPlayer&&s!==player;// a computer pilot on your team
+function enemiesOf(s){return ships.filter(o=>o.alive&&o.nat!==s.nat)}
+function chooseTarget(s){
+ const d=DIFF();let best=null,bs=1e9;fwdOf(s.q,_f);
+ if(s.lastHit&&s.lastHit.alive&&s.lastHitT>0&&Math.random()<.6){s.target=s.lastHit;return}
+ if(s.bomber){let bc=null,bd=1e9;for(const c of carriers)if(c.alive&&c.nat!==s.nat){const dd=c.pos.distanceTo(s.pos);if(dd<bd){bd=dd;bc=c}}if(bc){s.target=bc;return}}
+ const wing=isWing(s)&&player.alive;
+ for(const o of ships){if(!o.alive||o.nat===s.nat)continue;let sc=o.pos.distanceTo(s.pos);if(sc>1600&&!(wing&&o.pos.distanceTo(player.pos)<1200))continue;
+  _l.subVectors(o.pos,s.pos).normalize();sc*=1.4-_f.dot(_l)*.5;if(o===player)sc*=1.25-d.hunt*.45;
+  // wingmen: protect you first, then your carrier, and help with whatever you are shooting at
+  if(wing){if(o.target===player)sc*=.35;else if(o.target===s.nat.carrier)sc*=.4;if(o===player.target)sc*=.6}
+  if(sc<bs){bs=sc;best=o}}
+ // no fighter nearby: wingmen join your carrier attack if you are making one, otherwise escort you (target null)
+ if(!best&&wing){const pt=player.target;best=pt&&pt.alive&&pt.turrets?pt:null}
+ else if(!best){let bc=null,bd=1e9;for(const c of carriers)if(c.alive&&c.nat!==s.nat){const dd=c.pos.distanceTo(s.pos);if(dd<bd){bd=dd;bc=c}}best=bc}
+ s.target=best}
+const _aim=new V3(),_lead=new V3();
+function aiUpdate(s,dt){
+ const d=DIFF();s.think-=dt;s.lastHitT-=dt;s.cd-=dt;
+ if(s.think<=0){s.think=rnd(.5,1);if(s.mode==='attack')chooseTarget(s)}
+ const t=s.target;let urg=2.6;s.boosting=false;s.thr=1;
+ const oc=s.nat.carrier;
+ if(s.mode!=='evade'&&s.hp<s.maxHp*.3&&oc&&oc.alive)s.mode='repair';
+ if(s.mode==='repair'){_aim.copy(oc.pos).addScaledVector(oc.fwd,130).y+=40;if(s.pos.distanceTo(oc.pos)>500)s.boosting=s.boost>.3;if(s.hp>s.maxHp*.92||!oc.alive)s.mode='attack'}
+ else if(s.mode==='evade'){_aim.copy(s.evade);s.modeT-=dt;s.boosting=s.boost>.2;if(s.modeT<=0||s.pos.distanceTo(s.evade)<60)s.mode='attack'}
+ else if(t&&t.alive){
+  const isCar=!!t.turrets;
+  if(isCar){closestOnSeg(s.pos,t.a,t.b,_lead);_lead.y+=(s.id>.5?1:-1)*4}else leadPoint(s.pos,t,LASER_V+s.speed,_lead);
+  _aim.copy(_lead);const dist=s.pos.distanceTo(isCar?_lead:t.pos);
+  fwdOf(s.q,_f);_l.subVectors(_lead,s.pos).normalize();const ang=Math.acos(clamp(_f.dot(_l),-1,1));
+  if(ang<d.cone&&dist<(isCar?700:820)&&s.cd<=0){s.cd=d.cd*rnd(.85,1.25)*(isWing(s)?WING_CD:1);s.gun^=1;const gp=_c.set(s.gun?2.9:-2.9,-.1,-1.5).applyQuaternion(s.q).add(s.pos);
+   const dir=_l.clone().add(new V3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(d.aim*(isCar?.4:1)*(t.nat.isPlayer&&!s.nat.isPlayer?ENEMY_MISS:1)*(isWing(s)?WING_AIM:1))).normalize();fireLaser(s,dir,false,gp)}
+  if(dist<(isCar?90:42)){s.mode='evade';s.modeT=rnd(1.6,3);_r.set(rnd(-1,1),rnd(-.6,.6),rnd(-1,1)).normalize();s.evade.copy(s.pos).addScaledVector(_f,isCar?380:260).addScaledVector(_r,300)}
+  if(dist>650&&!isCar)s.boosting=s.boost>.4;
+  if(!isCar&&dist<200)s.thr=.75}
+ else if(isWing(s)&&player.alive){// nothing to fight: escort you, flying a loose formation behind and beside you
+  fwdOf(player.q,_f);_r.set(s.id>.5?1:-1,0,0).applyQuaternion(player.q);_aim.copy(player.pos).addScaledVector(_f,-60).addScaledVector(_r,40+s.id*50);
+  if(s.pos.distanceTo(player.pos)>500)s.boosting=s.boost>.3;else s.thr=.85}
+ else{_aim.set(Math.sin(s.id*40+matchT*.05)*600,0,Math.cos(s.id*40+matchT*.05)*600)}
+ // avoid carriers and rocks ahead, stay inside the arena
+ fwdOf(s.q,_f);
+ for(const c of carriers){if(!c.alive)continue;closestOnSeg(s.pos,c.a,c.b,_c);const dd=s.pos.distanceTo(_c);if(dd<CAR_R+55){_l.subVectors(s.pos,_c).normalize();if(_f.dot(_l)<.3){_aim.copy(s.pos).addScaledVector(_l,200).addScaledVector(_f,80);urg=5}}}
+ for(const a of ASTEROIDS){_l.subVectors(a.pos,s.pos);const ahead=_l.dot(_f);if(ahead<0||ahead>a.r+70)continue;const perp=_l.addScaledVector(_f,-ahead);if(perp.length()<a.r+8){_aim.copy(s.pos).addScaledVector(_f,100).addScaledVector(perp.normalize(),-(a.r+40));urg=5;break}}
+ if(s.pos.length()>ARENA-200)_aim.set(0,0,0);
+ steer(s,_aim,dt,urg)}
+
+// ---------- turrets ----------
+function updTurrets(c,dt){
+ for(const t of c.turrets){t.cd-=dt;if(t.cd>0)continue;let best=null,bd=650*650;for(const s of ships){if(!s.alive||s.nat===c.nat)continue;const dd=s.pos.distanceToSquared(t.world);if(dd<bd){bd=dd;best=s}}
+  if(!best){t.cd=.4;continue}t.cd=rnd(.45,.75);leadPoint(t.world,best,560,_lead);t.head.lookAt(_lead);t.head.rotateY(Math.PI);
+  const dir=_lead.sub(t.world).normalize().add(new V3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(.014*(best.nat.isPlayer?ENEMY_MISS:1))).normalize();fireLaser(c,dir,true,t.world)}}
+
+// ---------- player ----------
+function playerTargets(){return ships.filter(o=>o.alive&&o.nat!==player.nat).concat(carriers.filter(c=>c.alive&&c.nat!==player.nat))}
+function pickTarget(mode){if(!player||!player.alive)return;const list=playerTargets();if(!list.length){player.target=null;return}fwdOf(player.q,_f);
+ if(mode==='carrier'){let b=null,bd=1e9;for(const c of carriers)if(c.alive&&c.nat!==player.nat){const d=c.pos.distanceTo(player.pos);if(d<bd){bd=d;b=c}}if(b)player.target=b;return}
+ const sc=o=>{_l.subVectors(o.pos,player.pos);const d=_l.length();return d*(2.2-_f.dot(_l.normalize()))};
+ list.sort((a,b)=>sc(a)-sc(b));
+ if(mode==='next'){const i=list.indexOf(player.target);player.target=list[(i+1)%list.length]}else player.target=list[0];player.lockT=0}
+// aim assist: the direction to the lead point of the enemy fighter nearest your nose (within ASSIST_ANG and laser range), or null
+function assistDir(s){fwdOf(s.q,_f);let best=null,bestA=ASSIST_ANG;
+ for(const e of ships){if(!e.alive||e.nat===s.nat||e.pos.distanceTo(s.pos)>LEAD_RANGE)continue;leadPoint(s.pos,e,LASER_V+s.speed,_lead);_l.subVectors(_lead,s.pos);const a=_f.angleTo(_l);if(a<bestA){bestA=a;best=_l.clone().normalize()}}
+ return best}
+function playerControl(dt){
+ const s=player,N=NATIONS[s.nat.i];
+ if(AUTOPILOT){const keepT=s.target;aiUpdate(s,dt);if(Math.random()<.004&&s.missiles>0&&s.target&&s.lockT>.8){fireMissile(s,s.target);s.missiles--;s.lockT=0}updLock(dt);return}
+ if(locked){const k=Math.min(1,dt*.9);stick.x-=stick.x*k;stick.y-=stick.y*k}
+ let sx=stick.x,sy=stick.y;const m=Math.hypot(sx,sy);if(m<.05){sx=0;sy=0}
+ if(keys.ArrowLeft)sx=-1;if(keys.ArrowRight)sx=1;if(keys.ArrowUp)sy=-1;if(keys.ArrowDown)sy=1;
+ const roll=((keys.KeyA?1:0)-(keys.KeyD?1:0))*ROLL;
+ rotateShip(s,-sy*TURN_P*N.turn*PLAYER_TURN,-sx*TURN_Y*N.turn*PLAYER_TURN,roll,dt);
+ if(keys.KeyW)s.thr=Math.min(1,s.thr+dt*.6);if(keys.KeyS)s.thr=Math.max(.3,s.thr-dt*.6);
+ s.boosting=(keys.ShiftLeft||keys.ShiftRight)&&s.boost>.02;
+ s.cd-=dt;
+ if(!s.target||!s.target.alive)pickTarget();
+ updLock(dt);
+ if((mouseL||keys.Space)&&s.cd<=0){s.cd=.1;s.gun^=1;const gp=_c.set(s.gun?2.9:-2.9,-.1,-1.5).applyQuaternion(s.q).add(s.pos).clone();fwdOf(s.q,_f);let dir=_f.clone();
+  const a=assistDir(s);if(a)dir=a;
+  fireLaser(s,dir,false,gp)}
+ if((mouseR||keys.KeyF)&&s.lockT>=.8&&s.missiles>0&&s.mslCD<=0){fireMissile(s,s.target);s.missiles--;s.lockT=.35;s.mslCD=.6}
+ s.mslCD=(s.mslCD||0)-dt;
+}
+let lockBeep=0;
+function updLock(dt){const s=player,t=s.target;if(!t||!t.alive){s.lockT=0;return}fwdOf(s.q,_f);const tp=t.turrets?closestOnSeg(s.pos,t.a,t.b,_c):t.pos;_l.subVectors(tp,s.pos);const d=_l.length();
+ if(d<1300&&_f.angleTo(_l)<.24){const was=s.lockT;s.lockT=Math.min(1.2,s.lockT+dt);if(was<.8&&s.lockT>=.8)sfx('lock');else if(s.lockT<.8){lockBeep-=dt;if(lockBeep<=0){lockBeep=.18;sfx('beep')}}}else s.lockT=Math.max(0,s.lockT-dt*2)}
+
+// ---------- main update ----------
+function update(dt){
+ matchT+=dt;
+ if(player.alive){if(player.drop)updDrop(dt);else playerControl(dt)}
+ for(const s of ships){if(!s.alive)continue;if(s!==player)aiUpdate(s,dt);if(!s.drop)moveShip(s,dt)}
+ // your wingmen launch one by one once you are out of the tube
+ for(const n of nations){if(n.launchQ>0&&!(player.alive&&player.drop)){n.launchT-=dt;if(n.launchT<=0){n.launchQ--;n.launchT=WING_GAP;launchWing(n)}}}
+ callT=Math.max(0,callT-dt);
+ if(player.alive){const r=player.pos.length();if(r>ARENA){boundT+=dt;if(r>ARENA+350)damageShip(player,dt*12,null,null);if(boundT>.2&&msgT<.5)say('Leaving the battle zone! Turn back.',1.2)}else boundT=0}
+ for(const c of carriers){if(c.alive)updTurrets(c,dt);else if(c.dying>0){c.dying-=dt;if(Math.random()<dt*9){explosion(_c.copy(c.pos).addScaledVector(c.fwd,rnd(-70,70)).add(new V3(rnd(-15,15),rnd(-8,8),rnd(-15,15))),rnd(4,9),NATIONS[c.nat.i].col)}
+   if(c.dying<=0){explosion(c.pos,40,0xffd080);explosion(_c.copy(c.pos).addScaledVector(c.fwd,50),25,NATIONS[c.nat.i].col);c.mesh.visible=false;if(c.pos.distanceTo(camera.position)<1500)shake=1}}}
+ // spawn reinforcements
+ for(const n of nations){const c=n.carrier;if(!c.alive)continue;const cnt=ships.filter(s=>s.alive&&s.nat===n&&!s.isPlayer).length,cap=n.isPlayer?FIGHTERS-1:FIGHTERS;if(cnt<cap&&n.pool>0&&!(n.launchQ>0)){n.spawnT-=dt;if(n.spawnT<=0){spawnFighter(n,false,Math.floor(rnd(0,6)));n.pool--;n.spawnT=RESPAWN}}}
+ // remove dead ships (keep the player object)
+ for(let i=ships.length-1;i>=0;i--){const s=ships[i];if(!s.alive&&s!==player){scene.remove(s.mesh);ships.splice(i,1)}}
+ updBolts(dt);updMissiles(dt);updParticles(dt);updFlashes(dt);
+ for(const f of feed)f.time-=dt;feed=feed.filter(f=>f.time>0);msgT-=dt;
+ // player respawn
+ if(!player.alive){playerRespawn-=dt;if(playerRespawn<=0&&player.nat.carrier.alive){const i=ships.indexOf(player);if(i>=0)ships.splice(i,1);scene.remove(player.mesh);const t=player.target;player=launchPlayer(BAY_AGAIN);player.target=t&&t.alive?t:null}}
+ checkEnd();
+}
+function nationIn(n){return n.carrier.alive||ships.some(s=>s.alive&&s.nat===n)}
+function checkEnd(){
+ const inN=nations.filter(nationIn);
+ for(const n of nations){if(!n.out&&!nationIn(n)){n.out=true;addFeed(`${n.name} is out of the battle`,n.css)}}
+ const me=myNat();
+ if(!player.alive&&!me.carrier.alive&&playerRespawn<=0){endMatch(false,'Your carrier is gone and you were shot down.');return}
+ if(inN.length<=1){endMatch(inN[0]===me,inN[0]===me?'Every enemy nation is out. Total victory!':'Your nation was knocked out.');return}
+ if(matchT>=battle.limit){const best=[...nations].sort((a,b)=>score(b)-score(a))[0];endMatch(best===me,`Time is up. ${best.name} has the highest score.`)}}
+const score=n=>Math.round(n.score+(n.carrier.alive?n.carrier.hp/n.carrier.max*500:0));
+function endMatch(won,why){
+ state='end';if(document.pointerLockElement)document.exitPointerLock();
+ const order=[...nations].sort((a,b)=>(nationIn(b)-nationIn(a))||score(b)-score(a));
+ document.getElementById('endT').textContent=won?'Victory':'Defeat';document.getElementById('endT').style.background=won?'linear-gradient(180deg,#fff,#ffd27a)':'linear-gradient(180deg,#fff,#ff8a7a)';
+ document.getElementById('endT').style.webkitBackgroundClip='text';
+ document.getElementById('endS').textContent=why+` Your kills: ${stats.kills} · Carrier damage: ${Math.round(stats.carDmg)} · Times shot down: ${stats.deaths} · Accuracy: ${stats.shots?Math.round(stats.hits/stats.shots*100):0}%`;
+ document.getElementById('endTab').innerHTML='<tr><th>#</th><th>Nation</th><th>Score</th><th>Kills</th><th>Carrier</th></tr>'+order.map((n,i)=>`<tr><td>${i+1}</td><td style="color:${n.css};font-weight:700">${n.name}${n.isPlayer?' (you)':''}</td><td>${score(n)}</td><td>${n.kills}</td><td>${n.carrier.alive?Math.ceil(n.carrier.hp/n.carrier.max*100)+'%':n.cars?'destroyed':'none'}</td></tr>`).join('');
+ document.getElementById('end').classList.remove('hide');document.getElementById('clickHint').classList.add('hide');
+ report(`END won=${won} t=${matchT.toFixed(0)} why="${why}" kills=${stats.kills} deaths=${stats.deaths} carDmg=${Math.round(stats.carDmg)} scores=${nations.map(n=>n.short+':'+score(n)).join(',')} errs=${errCount}`);
+}
+
+// ---------- camera ----------
+const camOff=new V3(0,3.4,13.5),_cp=new V3();
+function updCamera(dt){
+ if(player.alive){_cp.copy(camOff).applyQuaternion(player.q).add(player.pos);const k=1-Math.exp(-dt*9);camera.position.lerp(_cp,k);camera.quaternion.slerp(player.q,1-Math.exp(-dt*7));
+  const fov=Math.max(player.boosting?80:70,70+clamp((player.speed-120)/340,0,1)*34);camera.fov+=(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix()}
+ else{const d=camera.position.distanceTo(deathPos);if(d<40)camera.position.addScaledVector(_l.subVectors(camera.position,deathPos).normalize(),dt*20);mtx.lookAt(camera.position,deathPos,UP);_q.setFromRotationMatrix(mtx);camera.quaternion.slerp(_q,Math.min(1,dt*3))}
+ if(shake>0){camera.position.add(new V3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(shake*.8));shake=Math.max(0,shake-dt*1.8)}}
+
+// ---------- HUD ----------
+const _p=new V3();
+function toScreen(v){_p.copy(v).applyMatrix4(camera.matrixWorldInverse);const behind=_p.z>0;_p.applyMatrix4(camera.projectionMatrix);return{x:(_p.x+1)/2*W,y:(1-_p.y)/2*H,behind}}
+function bar(x,y,w,h,f,col){hx.fillStyle='rgba(0,0,0,.5)';hx.fillRect(x,y,w,h);hx.fillStyle=col;hx.fillRect(x,y,w*clamp(f,0,1),h);hx.strokeStyle='rgba(255,255,255,.25)';hx.strokeRect(x+.5,y+.5,w-1,h-1)}
+function edgeArrow(sx,sy,behind,col){let dx=sx-W/2,dy=sy-H/2;if(behind){dx=-dx;dy=-dy}const a=Math.atan2(dy,dx),r=Math.min(W,H)*.42;const x=W/2+Math.cos(a)*r,y=H/2+Math.sin(a)*r;
+ hx.save();hx.translate(x,y);hx.rotate(a);hx.fillStyle=col;hx.beginPath();hx.moveTo(14,0);hx.lineTo(-6,-9);hx.lineTo(-6,9);hx.closePath();hx.fill();hx.restore()}
+// streaks flying past the edges of the screen at launch speed (f 0..1)
+function speedLines(f){hx.strokeStyle=`rgba(220,235,255,${.45*f})`;hx.lineWidth=1.5;hx.beginPath();const R=Math.hypot(W,H)/2;
+ for(let i=0;i<60;i++){const a=Math.random()*7,r0=R*rnd(.35,.8),r1=r0+R*rnd(.08,.3)*f;hx.moveTo(W/2+Math.cos(a)*r0,H/2+Math.sin(a)*r0);hx.lineTo(W/2+Math.cos(a)*r1,H/2+Math.sin(a)*r1)}hx.stroke()}
+// launch overlay: red alert, mission card and countdown while you wait in the tube
+function drawDrop(){const d=player.drop,me=myNat();if(d.fired)return;
+ const pulse=.5+.5*Math.sin(d.t*9),g=hx.createRadialGradient(W/2,H/2,Math.min(W,H)*.25,W/2,H/2,Math.max(W,H)*.75);g.addColorStop(0,'rgba(255,40,20,0)');g.addColorStop(1,`rgba(255,40,20,${.12+.18*pulse})`);hx.fillStyle=g;hx.fillRect(0,0,W,H);
+ const enemies=ships.filter(s=>s.alive&&s.nat!==me).length,foes=nations.filter(n=>n!==me&&nationIn(n)).length;
+ const lines=d.again?['Your carrier is relaunching you.',`Enemy fighters out there: ${enemies}`]
+  :['Destroy the enemy carriers. Protect yours.',`Enemy nations: ${foes} · enemy fighters: ${enemies}`,me.launchQ>0?`Wingmen launching behind you: ${me.launchQ}`:'No wingmen: you fly alone.'];
+ const bw=Math.min(480,W-40),bh=118+lines.length*20,bx=W/2-bw/2,by=H*.12;
+ hx.fillStyle='rgba(8,12,20,.78)';hx.fillRect(bx,by,bw,bh);hx.fillStyle=me.css;hx.fillRect(bx,by,bw,4);hx.textAlign='center';
+ hx.fillStyle='#ff6a50';hx.font='800 12px -apple-system,Segoe UI,sans-serif';hx.fillText(d.again?'◆ RELAUNCH ◆':'◆ LAUNCH STATIONS ◆',W/2,by+22);
+ hx.fillStyle='#fff';hx.font='900 24px -apple-system,Segoe UI,sans-serif';hx.fillText('STAR CLASH',W/2,by+50);
+ hx.font='600 14px -apple-system,Segoe UI,sans-serif';hx.fillStyle='#cfd6e0';lines.forEach((l,i)=>hx.fillText(l,W/2,by+78+i*20));
+ const ly=by+bh-26,ready=locked||AUTOPILOT;
+ if(ready){hx.fillStyle='#ffd27a';hx.font='900 30px ui-monospace,Menlo,monospace';hx.fillText(`LAUNCH IN ${Math.max(1,Math.ceil(d.bay-d.t))}`,W/2,ly);
+  if(d.t<d.bay-.5){hx.font='600 12px -apple-system,Segoe UI,sans-serif';hx.fillStyle='#9aa4b2';hx.fillText('click or press Space to launch now',W/2,ly+20)}}
+ else{hx.fillStyle='#ffd27a';hx.font='900 22px -apple-system,Segoe UI,sans-serif';hx.fillText('CLICK TO TAKE THE CONTROLS',W/2,ly)}
+ hx.font='600 13px -apple-system,Segoe UI,sans-serif'}
+function drawHUD(){
+ hx.setTransform(DPR,0,0,DPR,0,0);hx.clearRect(0,0,W,H);if(state!=='play'&&state!=='paused')return;
+ hx.font='600 13px -apple-system,Segoe UI,sans-serif';hx.textBaseline='middle';
+ const me=myNat();
+ // markers on ships and carriers
+ for(const s of ships){if(!s.alive||s===player)continue;const d=s.pos.distanceTo(camera.position);if(d>2200)continue;const p=toScreen(s.pos);if(p.behind||p.x<0||p.x>W||p.y<0||p.y>H)continue;
+  const sz=clamp(900/d,6,22),col=NATIONS[s.nat.i].css;hx.strokeStyle=col;hx.lineWidth=1.5;
+  if(s.nat===me){hx.globalAlpha=.7;hx.beginPath();hx.arc(p.x,p.y,sz*.6,0,7);hx.stroke();hx.globalAlpha=1}else{hx.strokeRect(p.x-sz/2,p.y-sz/2,sz,sz);
+   // lead marker on every enemy fighter in laser range: aim here to hit it (your target gets the bigger white one below)
+   if(player.alive&&s!==player.target&&s.pos.distanceTo(player.pos)<LEAD_RANGE){leadPoint(player.pos,s,LASER_V+player.speed,_lead);const lp=toScreen(_lead);
+    if(!lp.behind){hx.beginPath();hx.arc(lp.x,lp.y,4,0,7);hx.stroke();hx.globalAlpha=.3;hx.beginPath();hx.moveTo(p.x,p.y);hx.lineTo(lp.x,lp.y);hx.stroke();hx.globalAlpha=1}}}}
+ for(const c of carriers){if(!c.alive)continue;const p=toScreen(_c.set(c.pos.x,c.pos.y+34,c.pos.z));if(p.behind)continue;const w=70;hx.fillStyle=NATIONS[c.nat.i].css;hx.textAlign='center';hx.fillText(c.nat.short+(c.nat.cars>1?` CARRIERS ×${c.nat.cars}`:' CARRIER'),p.x,p.y-12);bar(p.x-w/2,p.y-2,w,5,c.hp/c.max,NATIONS[c.nat.i].css)}
+ if(player.alive){
+  if(player.drop)drawDrop();else{
+  // target box, lead, lock
+  const t=player.target;
+  if(t&&t.alive){const isCar=!!t.turrets;const tp=isCar?closestOnSeg(player.pos,t.a,t.b,new V3()):t.pos;const p=toScreen(tp),col=NATIONS[t.nat.i].css;
+   if(p.behind||p.x<0||p.x>W||p.y<0||p.y>H)edgeArrow(p.x,p.y,p.behind,col);
+   else{const d=tp.distanceTo(player.pos),sz=isCar?40:clamp(1100/d,14,38);hx.strokeStyle=col;hx.lineWidth=2;const c=sz/2,L=sz*.35;
+    for(const [ax,ay] of[[-1,-1],[1,-1],[1,1],[-1,1]]){hx.beginPath();hx.moveTo(p.x+ax*c,p.y+ay*(c-L));hx.lineTo(p.x+ax*c,p.y+ay*c);hx.lineTo(p.x+ax*(c-L),p.y+ay*c);hx.stroke()}
+    hx.fillStyle=col;hx.textAlign='left';hx.fillText(`${t.nat.short}${isCar?' CARRIER':''}  ${Math.round(d)} m`,p.x+c+6,p.y-c+4);if(!isCar)bar(p.x+c+6,p.y-c+14,46,4,t.hp/t.maxHp,col);
+    if(player.lockT>0){const f=Math.min(1,player.lockT/.8),r=sz*(1.6-f*.7);hx.strokeStyle=f>=1?'#ff4040':'#ffd27a';hx.lineWidth=2;hx.beginPath();hx.arc(p.x,p.y,r,0,7);hx.stroke();if(f>=1){hx.fillStyle='#ff4040';hx.textAlign='center';hx.fillText('LOCKED',p.x,p.y+r+12)}}
+    if(!isCar){leadPoint(player.pos,t,LASER_V+player.speed,_lead);const lp=toScreen(_lead);if(!lp.behind){hx.strokeStyle='#fff';hx.lineWidth=1.5;hx.beginPath();hx.arc(lp.x,lp.y,5,0,7);hx.stroke();hx.globalAlpha=.35;hx.beginPath();hx.moveTo(p.x,p.y);hx.lineTo(lp.x,lp.y);hx.stroke();hx.globalAlpha=1}}}}
+  // crosshair at aim point ahead
+  const aim=toScreen(_c.copy(fwdOf(player.q,_f)).multiplyScalar(400).add(player.pos));hx.strokeStyle=assistDir(player)?'#6dff8a':'rgba(180,230,255,.9)';hx.lineWidth=1.5;// green: shots will be aim-assisted
+  hx.beginPath();hx.arc(aim.x,aim.y,11,0,7);hx.moveTo(aim.x-22,aim.y);hx.lineTo(aim.x-14,aim.y);hx.moveTo(aim.x+14,aim.y);hx.lineTo(aim.x+22,aim.y);hx.moveTo(aim.x,aim.y+14);hx.lineTo(aim.x,aim.y+20);hx.stroke();
+  // mouse stick
+  if(!AUTOPILOT){const R=Math.min(W,H)*.16;hx.globalAlpha=.25;hx.strokeStyle='#bfe3ff';hx.beginPath();hx.arc(W/2,H/2,R,0,7);hx.stroke();hx.globalAlpha=.8;hx.fillStyle='#bfe3ff';hx.beginPath();hx.arc(W/2+stick.x*R,H/2+stick.y*R,3.5,0,7);hx.fill();hx.globalAlpha=1}
+  }
+  if(player.speed>170)speedLines(clamp((player.speed-170)/290,0,1));
+  // status panel
+  const x0=18,y0=H-104;hx.fillStyle='rgba(8,12,20,.55)';hx.fillRect(x0-8,y0-14,236,104);hx.textAlign='left';hx.fillStyle='#cfd6e0';
+  hx.fillText('HULL',x0,y0);bar(x0+62,y0-5,150,10,player.hp/player.maxHp,player.hp<player.maxHp*.3?'#ff5050':'#7be07b');
+  hx.fillStyle="#cfd6e0";hx.fillText("SHIELD",x0,y0+18);bar(x0+62,y0+13,150,10,player.sh/player.maxSh,'#5fb6ff');
+  hx.fillStyle="#cfd6e0";hx.fillText("BOOST",x0,y0+36);bar(x0+62,y0+31,150,10,player.boost,'#ffb347');
+  hx.fillStyle="#cfd6e0";hx.fillText(`SPEED ${Math.round(player.speed)}   MISSILES ${player.missiles}`,x0,y0+56);
+  const oc=me.carrier;if(oc.alive&&player.pos.distanceTo(oc.pos)<230){hx.fillStyle='#7be07b';hx.fillText('REPAIRING AT CARRIER',x0,y0+74)}
+ }else if(state==='play'){hx.textAlign='center';hx.fillStyle='#fff';hx.font='800 26px -apple-system,Segoe UI,sans-serif';
+  hx.fillText(me.carrier.alive?`Shot down! Relaunching in ${Math.max(0,Math.ceil(playerRespawn))}...`:'Shot down! Your carrier is gone.',W/2,H*.4);hx.font='600 13px -apple-system,Segoe UI,sans-serif'}
+ // timer
+ const left=Math.max(0,battle.limit-matchT);hx.textAlign='center';hx.fillStyle='#e8ebf0';hx.font='800 22px ui-monospace,Menlo,monospace';hx.fillText(`${Math.floor(left/60)}:${String(Math.floor(left%60)).padStart(2,'0')}`,W/2,26);hx.font='600 13px -apple-system,Segoe UI,sans-serif';
+ // scoreboard
+ const sbx=W-214;let sby=16;hx.fillStyle='rgba(8,12,20,.55)';hx.fillRect(sbx-8,8,212,nations.length*38+10);
+ for(const n of [...nations].sort((a,b)=>score(b)-score(a))){const col=n.css,alive=nationIn(n);hx.globalAlpha=alive?1:.4;hx.fillStyle=col;hx.textAlign='left';hx.fillText((n.isPlayer?'► ':'')+n.short,sbx,sby+6);
+  hx.fillStyle='#cfd6e0';hx.textAlign='right';hx.fillText(score(n),sbx+196,sby+6);bar(sbx,sby+15,120,5,n.carrier.hp/n.carrier.max,col);hx.textAlign='left';hx.fillStyle='#9aa4b2';hx.fillText(`✈ ${ships.filter(s=>s.alive&&s.nat===n).length}`,sbx+128,sby+18);hx.globalAlpha=1;sby+=38}
+ // radar
+ const rr=78,rx=W-rr-20,ry=H-rr-20;hx.fillStyle='rgba(8,12,20,.6)';hx.beginPath();hx.arc(rx,ry,rr,0,7);hx.fill();hx.strokeStyle='rgba(150,190,255,.3)';hx.beginPath();hx.arc(rx,ry,rr,0,7);hx.moveTo(rx+rr/2,ry);hx.arc(rx,ry,rr/2,0,7);hx.stroke();
+ const cp=player.alive?player.pos:deathPos;_iq.copy(camera.quaternion).invert();const rs=rr/1800;
+ const dot=(p,col,sz)=>{_l.subVectors(p,cp).applyQuaternion(_iq);let x=_l.x*rs,y=_l.z*rs;const m=Math.hypot(x,y);if(m>rr-3){x*=(rr-3)/m;y*=(rr-3)/m}hx.fillStyle=col;hx.fillRect(rx+x-sz/2,ry+y-sz/2,sz,sz)};
+ for(const c of carriers)if(c.alive)dot(c.pos,NATIONS[c.nat.i].css,7);for(const s of ships)if(s.alive&&s!==player)dot(s.pos,NATIONS[s.nat.i].css,s===player.target?5:3);
+ hx.fillStyle='#fff';hx.beginPath();hx.moveTo(rx,ry-6);hx.lineTo(rx-4,ry+4);hx.lineTo(rx+4,ry+4);hx.fill();
+ // feed + message
+ hx.textAlign='left';let fy=20;for(const f of feed){hx.globalAlpha=Math.min(1,f.time);hx.fillStyle=f.col;hx.fillText(f.t,16,fy);fy+=19}hx.globalAlpha=1;
+ if(msgT>0){hx.globalAlpha=Math.min(1,msgT);hx.textAlign='center';hx.fillStyle='#ffe2a8';hx.font='800 20px -apple-system,Segoe UI,sans-serif';hx.fillText(msg,W/2,H*.22);hx.globalAlpha=1}
+ if(callT>0&&player.alive){hx.globalAlpha=Math.min(1,callT);hx.textAlign='center';hx.fillStyle='#6dff8a';hx.font='900 40px -apple-system,Segoe UI,sans-serif';hx.fillText('WEAPONS FREE',W/2,H*.3);hx.font='600 13px -apple-system,Segoe UI,sans-serif';hx.globalAlpha=1}
+ if(hitFlash>0){const g=hx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.7);g.addColorStop(0,'rgba(255,0,0,0)');g.addColorStop(1,`rgba(255,30,30,${hitFlash*.5})`);hx.fillStyle=g;hx.fillRect(0,0,W,H)}
+}
+
+// ---------- input ----------
+addEventListener('keydown',e=>{keys[e.code]=true;audioInit();
+ if(e.code==='KeyT'&&state==='play')pickTarget('next');if(e.code==='KeyR'&&state==='play')pickTarget('carrier');
+ if(e.code==='KeyM'){muted=!muted;say(muted?'Sound off':'Sound on',1)}
+ if((e.code==='Escape'||e.code==='KeyP')&&state==='play'&&!locked)setPause(true);else if(e.code==='KeyP'&&state==='paused')resume();
+ if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()});
+addEventListener('keyup',e=>{keys[e.code]=false});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouseL=mouseR=false});
+cv.addEventListener('mousedown',e=>{audioInit();if(state!=='play')return;if(!locked){requestLock();return}if(e.button===0)mouseL=true;if(e.button===2)mouseR=true});
+addEventListener('mouseup',e=>{if(e.button===0)mouseL=false;if(e.button===2)mouseR=false});
+addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('mousemove',e=>{if(state!=='play')return;if(locked){stick.x=clamp(stick.x+e.movementX*MOUSE_SENS,-1,1);stick.y=clamp(stick.y+e.movementY*MOUSE_SENS,-1,1);const m=Math.hypot(stick.x,stick.y);if(m>1){stick.x/=m;stick.y/=m}}});
+function requestLock(){wantLock=true;try{const r=cv.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}}
+document.addEventListener('pointerlockchange',()=>{const was=locked;locked=document.pointerLockElement===cv;document.getElementById('clickHint').classList.toggle('hide',locked||state!=='play');if(was&&!locked&&state==='play')setPause(true)});
+function setPause(p){if(p){state='paused';mouseL=mouseR=false;document.getElementById('pause').classList.remove('hide')}}
+function resume(){document.getElementById('pause').classList.add('hide');state='play';stick.x=stick.y=0;requestLock()}
+document.getElementById('resume').onclick=resume;
+document.getElementById('quit').onclick=()=>{document.getElementById('pause').classList.add('hide');toMenu()};
+document.getElementById('toMenu').onclick=toMenu;
+function toMenu(){state='menu';clearWorld();for(const id of['end','clickHint'])document.getElementById(id).classList.add('hide');document.getElementById('menu').classList.remove('hide');buildMenu()}
+function buildMenu(){
+ document.getElementById('nats').innerHTML=NATIONS.map((n,i)=>`<button class="nat${i===selNat?' sel':''}" style="--c:${n.css}" data-n="${i}"><b>${n.name}</b><span>${n.trait}</span></button>`).join('');
+ document.getElementById('diffs').innerHTML=DIFFS.map((d,i)=>`<button class="opt${i===selDiff?' sel':''}" data-d="${i}">${d.n}</button>`).join('');}
+
+document.getElementById('nats').onclick=e=>{const b=e.target.closest('[data-n]');if(b){selNat=+b.dataset.n;saveSel();buildMenu()}};
+document.getElementById('diffs').onclick=e=>{const b=e.target.closest('[data-d]');if(b){selDiff=+b.dataset.d;saveSel();buildMenu()}};
+document.getElementById('go').onclick=()=>{audioInit();startMatch();requestLock()};
+document.getElementById('again').onclick=()=>{audioInit();startMatch();requestLock()};
+placeAsteroids();
+
+
+buildMenu();
+
+// ---------- loop ----------
+let last=performance.now(),fpsN=0,fpsT=0,fps=60,repT=0,shotDone=false,menuCam=0;
+function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/1000);last=now;sfxBudget=0;fpsN++;fpsT+=dt;if(fpsT>=1){fps=fpsN/fpsT;fpsN=0;fpsT=0}
+ if(state==='play'){const steps=TSCALE;for(let i=0;i<steps&&state==='play';i++)update(dt);if(state==='play'||state==='end')updCamera(dt);hitFlash=Math.max(0,hitFlash-dt*1.5)}
+ else if(state==='menu'){menuCam+=dt*.04;camera.position.set(Math.sin(menuCam)*1500,300,Math.cos(menuCam)*1500);camera.lookAt(0,0,0)}
+ renderer.render(scene,camera);drawHUD();
+ if(SELFTEST&&state==='play'){repT+=dt*TSCALE;if(repT>=10){repT=0;report(`t=${matchT.toFixed(0)} fps=${fps.toFixed(0)} ships=${nations.map(n=>n.short+':'+ships.filter(s=>s.alive&&s.nat===n).length).join(',')} carriers=${carriers.map(c=>Math.round(c.hp)).join(',')} me k${stats.kills}/d${stats.deaths} hp=${Math.round(player.hp)} bolts=${bolts.length} errs=${errCount}`)}
+  if(matchT>=SELFTEST&&state==='play')endMatch(false,'Self-test finished.')}
+ if(SHOT&&!shotDone&&state==='play'&&matchT>=SHOT){shotDone=true;try{const o=document.createElement("canvas");o.width=cv.width;o.height=cv.height;const ox=o.getContext("2d");ox.drawImage(cv,0,0);ox.drawImage(hud,0,0,o.width,o.height);o.toBlob(b=>fetch(LOGURL+"save/sc_shot.jpg",{method:"POST",body:b}),"image/jpeg",.85)}catch(e){report('shot err '+e)}}}
+requestAnimationFrame(frame);
+if(SELFTEST){selNat=+(Q.get('nat')||0);setTimeout(()=>{startMatch();report('selftest start')},300)}
+</script>
+</body>
+</html>
