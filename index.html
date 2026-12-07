@@ -258,9 +258,9 @@ document.getElementById('mgrid').innerHTML=A.GAMES.map(function(gm){var ms=A.MED
 </script>
 <script>
 // Visitor counter (no login needed): adds 1 to free public counters at abacus.jasoncameron.dev.
-// Only on the real site. Every page load counts as a view of that page; each browser also counts once
+// Only on the real site. Every page load counts as a view of that page (home page: the first click into a game also counts as home-clicks, and every view as home-arrivals, both starting Dec 2026, so home-arrivals minus home-clicks = people who left without opening a game); each browser also counts once
 // per day as a visitor (all-time total and per-day) and counts its device type (phone, tablet or computer). Fails silently if the service is down.
-(function(){if(!/(^|\.)fightscramble\.com$/.test(location.hostname))return;var A="https://abacus.jasoncameron.dev/hit/fightscramble-arcade/",p=(location.pathname.replace(/^\/|\.html$/g,"")||"home").replace(/[^a-z0-9-]/gi,"-"),d=new Date().toISOString().slice(0,10),h=function(k){try{fetch(A+k,{keepalive:true}).catch(function(){})}catch(e){}};h("views-"+p);try{if(localStorage.getItem("fsDay")!==d){localStorage.setItem("fsDay",d);h("visitors");h("visitors-"+d);var t=matchMedia("(pointer:coarse)").matches&&!matchMedia("(hover:hover)").matches;h("device-"+(t?(Math.min(screen.width,screen.height)<600?"phone":"tablet"):"computer"))}}catch(e){}})();
+(function(){if(!/(^|\.)fightscramble\.com$/.test(location.hostname))return;var A="https://abacus.jasoncameron.dev/hit/fightscramble-arcade/",p=(location.pathname.replace(/^\/|\.html$/g,"")||"home").replace(/[^a-z0-9-]/gi,"-"),d=new Date().toISOString().slice(0,10),h=function(k){try{fetch(A+k,{keepalive:true}).catch(function(){})}catch(e){}};h("views-"+p);if(p==="home"){h("home-arrivals");var c0=0;document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(!a||c0)return;var u=new URL(a.href,location.href);if(u.hostname===location.hostname&&u.pathname!=="/"){c0=1;h("home-clicks")}},true)}try{if(localStorage.getItem("fsDay")!==d){localStorage.setItem("fsDay",d);h("visitors");h("visitors-"+d);var t=matchMedia("(pointer:coarse)").matches&&!matchMedia("(hover:hover)").matches;h("device-"+(t?(Math.min(screen.width,screen.height)<600?"phone":"tablet"):"computer"))}}catch(e){}})();
 </script>
 </body>
 </html>
