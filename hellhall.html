@@ -166,10 +166,10 @@ window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award
 <div id="stat"><div class="row"><span class="ic">&#10010;</span><div id="hpBar"><i id="hpTrail"></i><i id="hpFill"></i></div><span class="n" id="hpN">100</span></div><div class="row"><span class="ic" id="wpN">&#9646;</span><div id="mag"></div><span class="n" id="amN"></span></div><div id="spare"></div></div>
 <div id="fps"></div>
 <div id="waveBanner" aria-live="polite"></div>
-<div id="msg"><b>Survive the waves</b><span>Fight through ten waves of demons: 12 in wave 1, 18 in wave 2, then 24 in every wave after that. From wave 4 on they hit harder every wave, so each new wave patches you up with 40 health. Clear each wave to bring on the next. Fight through an abandoned small town: Main Street, crashed cars, a strip mall, the housing district, and the big town square, all sealed inside a quarantine fence. WASD to move, mouse or arrow keys to turn, hold click to fire · Space to jump. M mutes all sound, N turns the music on or off. Ammo is short: grab the glowing ammo crates on car hoods and out in the open (yellow on the minimap). Choose your weapon:</span><div class="pick"><button data-w="rifle"><strong>Assault rifle</strong>Full auto · 32-round magazine · 96 total rounds</button><button data-w="shotgun"><strong>Shotgun</strong>15-pellet blast · 5-shell tube · 15 total shells</button></div><small id="cred">Sound effects from OpenGameArt.org: gunshots by Tabasco / Vincent Sevedge (CC-BY 3.0), reloads by SpringySpringo, zombies by artisticdude and ianzazz (CC0). Music: "rocky musicloop" by johndekale (CC0).</small></div>
+<div id="msg"><b>Survive the waves</b><span>Fight through ten waves of demons: 12 in wave 1, 18 in wave 2, then 24 in every wave after that. From wave 4 on they hit harder every wave, so each new wave patches you up with 40 health. Clear each wave to bring on the next. Fight through an abandoned small town: Main Street, crashed cars, a strip mall, the housing district, and the big town square, all sealed inside a quarantine fence. WASD to move, mouse or arrow keys to turn, hold click to fire · Space to jump · V third person. M mutes all sound, N turns the music on or off. Ammo is short: grab the glowing ammo crates on car hoods and out in the open (yellow on the minimap). Choose your weapon:</span><div class="pick"><button data-w="rifle"><strong>Assault rifle</strong>Full auto · 32-round magazine · 96 total rounds</button><button data-w="shotgun"><strong>Shotgun</strong>15-pellet blast · 5-shell tube · 15 total shells</button></div><small id="cred">Sound effects from OpenGameArt.org: gunshots by Tabasco / Vincent Sevedge (CC-BY 3.0), reloads by SpringySpringo, zombies by artisticdude and ianzazz (CC0). Music: "rocky musicloop" by johndekale (CC0).</small></div>
 </div>
 <div id="hud"><div id="kl">Wave 1/10 · 12 left</div></div>
-<p class="help">W/A/S/D move · double-tap W to sprint (3 s, then 5 s rest) · mouse, trackpad or arrow keys look · hold click to fire · Space to jump · press R to reload. Escape releases the cursor.</p>
+<p class="help">W/A/S/D move · double-tap W to sprint (3 s, then 5 s rest) · mouse, trackpad or arrow keys look · hold click to fire · Space to jump · V third person · press R to reload. Escape releases the cursor.</p>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 <script>
 // Hellhall sound effects (AAC, mono 22 kHz), embedded so the game stays one file. Sources and licences: see the SOUND CREDITS comment in the game script.
@@ -1017,7 +1017,7 @@ function advanceReload(dt){if(!reloadActive)return;reloadElapsed+=dt;if(wp==='ri
 function fire(){if(state!=='play'||cool>0||reloadActive)return;if(P.mag<=0){if(wp==='shotgun'&&P.reserve>0)beginReload();else{sfx("click",{vol:.6});cool=.3;if(P.reserve>0)HM={t:RELOADMSG,tm:.9}}return;}P.mag--;var sg=wp==='shotgun';cool=sg?.85:.11;flash=sg?.12:.08;camKick+=sg?.035:.008;sfx(sg?"shotgun":"rifle",{vol:sg?.3:.18,rate:rv(.95,1.05)});if(sg&&P.mag>0)sfx("pump",{delay:.38,vol:.35});
  for(var pl=0;pl<(sg?15:1);pl++){var ox=0,oy=0;if(sg&&pl>0){var inn=pl<7,an2=(inn?pl*1.047:(pl-7)*.785+.39)+(Math.random()-.5)*.4,rr=(inn?.047:.097)*(.85+Math.random()*.3);ox=Math.cos(an2)*rr;oy=Math.sin(an2)*rr}shoot(ox,oy)}}
 var RC=new THREE.Raycaster();
-function shoot(ox,oy){var dir=new THREE.Vector3(Math.tan(ox),Math.tan(oy),-1).normalize().applyQuaternion(camera.quaternion),org=camera.position.clone();
+function shoot(ox,oy){var dir=new THREE.Vector3(Math.tan(ox),Math.tan(oy),-1).normalize().applyQuaternion(camera.quaternion),org=camera.position.clone();if(TP)org.addScaledVector(dir,tpD);
  var hl=Math.hypot(dir.x,dir.z)||1e-6,tMax=Math.min(60,cast(Math.atan2(dir.z,dir.x)).d/hl),kind='wall';
  if(dir.y<-1e-4){var tg=org.y/-dir.y;if(tg<tMax){tMax=tg;kind='ground'}}
  RC.set(org,dir);RC.far=tMax;var hits=RC.intersectObjects(hitList,false),best=null;
@@ -1088,9 +1088,31 @@ function drawMini(){var w=mini.width,ms=w/MW;mg.clearRect(0,0,w,w);mg.fillStyle=
  mg.fillStyle="#ffcf3a";AMMO.forEach(function(a){if(a.on)mg.fillRect(a.x*ms-ms*.4,a.y*ms-ms*.4,ms*.8,ms*.8)});
  E.forEach(function(e){if(e.alive){mg.fillStyle='#ff3a2a';mg.beginPath();mg.arc(e.x*ms,e.y*ms,ms*.35,0,7);mg.fill()}});
  mg.save();mg.translate(P.x*ms,P.y*ms);mg.rotate(P.a);mg.fillStyle='#6f6';mg.beginPath();mg.moveTo(ms*.7,0);mg.lineTo(-ms*.4,ms*.4);mg.lineTo(-ms*.4,-ms*.4);mg.closePath();mg.fill();mg.restore()}
+// Third person (V toggles, remembered): over-the-shoulder camera pulled back from the eye, kept out of walls,
+// and a simple soldier figure in place of the first-person gun.
+var TP=false,tpD=0,hero=null,TPV=new THREE.Vector3(),tpLx=0,tpLy=0,tpSw=0;try{TP=localStorage.getItem('hhTP')==='1'}catch(_){}
+function makeHero(){var g=new THREE.Group(),aim=new THREE.Group(),L={};
+ function mat(c){return new THREE.MeshStandardMaterial({color:c,roughness:.85})}
+ var jacket=mat(0x4b5a3a),pants=mat(0x3a3a32),skin=mat(0xc99a78),boot=mat(0x1e1e1e),helm=mat(0x3c4830),gunm=mat(0x161616);
+ function bx(w,h,d,m,x,y,z,par){var o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;par.add(o);return o}
+ ['L','R'].forEach(function(s){var hip=new THREE.Group();hip.position.set(s==='L'?-.06:.06,.42,0);g.add(hip);bx(.09,.38,.1,pants,0,-.19,0,hip);bx(.1,.06,.15,boot,0,-.39,.025,hip);L[s]=hip});
+ bx(.25,.3,.15,jacket,0,.58,0,g);bx(.26,.05,.16,pants,0,.43,0,g);
+ var head=new THREE.Mesh(new THREE.SphereGeometry(.07,14,10),skin);head.position.set(0,.8,0);head.castShadow=true;g.add(head);
+ var hm=new THREE.Mesh(new THREE.SphereGeometry(.082,14,8,0,Math.PI*2,0,Math.PI/2),helm);hm.position.set(0,.81,0);hm.castShadow=true;g.add(hm);
+ aim.position.set(0,.67,0);g.add(aim);
+ bx(.07,.07,.3,jacket,-.13,0,.13,aim);bx(.07,.07,.3,jacket,.13,0,.13,aim);bx(.06,.06,.06,skin,.03,-.01,.3,aim);
+ bx(.045,.08,.55,gunm,.05,.02,.3,aim);bx(.03,.09,.04,gunm,.05,-.06,.22,aim);
+ g.visible=false;scene.add(g);return{g:g,aim:aim,L:L}}
+function tpCam(dt){if(!hero)hero=makeHero();hero.g.visible=TP;if(!TP){tpD=0;return}
+ TPV.set(.3,.16,1.35).applyQuaternion(camera.quaternion);
+ var hl=Math.hypot(TPV.x,TPV.z)||1e-6,d=cast(Math.atan2(TPV.z,TPV.x)).d-.18;TPV.multiplyScalar(Math.max(.08,Math.min(1,d/hl)));
+ camera.position.add(TPV);if(camera.position.y<.12)camera.position.y=.12;tpD=TPV.length();
+ var mv=Math.hypot(P.x-tpLx,P.y-tpLy)>1e-4;tpLx=P.x;tpLy=P.y;tpSw+=((mv&&!(P.z>0)?1:0)-tpSw)*Math.min(1,dt*10);
+ hero.g.position.set(P.x,P.z||0,P.y);hero.g.rotation.y=Math.PI/2-P.a;hero.aim.rotation.x=-Math.max(-1.2,Math.min(1.2,pitch));
+ var sw=Math.sin(bob)*.6*tpSw+(P.z>0?.5:0);hero.L.L.rotation.x=sw;hero.L.R.rotation.x=P.z>0?-.3:-sw}
 function render(dt){
  camKick=Math.max(0,camKick-dt*.25);
- camera.position.set(P.x,EYE+(P.z||0)+(P.z>0?0:Math.sin(bob)*.012),P.y);camera.rotation.set(Math.max(-1.35,Math.min(1.35,pitch+camKick)),-P.a-Math.PI/2,0);
+ camera.position.set(P.x,EYE+(P.z||0)+(P.z>0?0:Math.sin(bob)*.012),P.y);camera.rotation.set(Math.max(-1.35,Math.min(1.35,pitch+camKick)),-P.a-Math.PI/2,0);tpCam(dt);
  sky.position.copy(camera.position);
  E.forEach(function(e){poseZombie(e,dt);if(QL===QMAX&&Math.hypot(e.x-P.x,e.y-P.y)>FOGFAR+1)e.m.root.visible=false});
  blood.step(dt);dust.step(dt);
@@ -1099,7 +1121,7 @@ function render(dt){
  camera.updateMatrixWorld();
  if(flash>0){gv.set(.2,-.1,-1).applyQuaternion(camera.quaternion);muzzleLight.position.copy(camera.position).add(gv);muzzleLight.intensity=wp==='shotgun'?5:2.5}else muzzleLight.intensity=0;
  poseGun();
- renderer.clear();renderer.render(scene,camera);renderer.clearDepth();renderer.render(gunScene,gunCam);
+ renderer.clear();renderer.render(scene,camera);renderer.clearDepth();if(!TP)renderer.render(gunScene,gunCam);
  hmEl.style.opacity=HM&&HM.tm>0?Math.min(1,HM.tm*3):0;if(HM)hmEl.textContent=HM.t;
  hurtEl.style.opacity=hurt>0?Math.min(.6,hurt*2.4):0;
  drawMini()}
@@ -1172,7 +1194,7 @@ document.addEventListener('mousemove',function(e){
  }
  var k=locked?.0025:.008;P.a+=dx*k;pitch=Math.max(-1.3,Math.min(1.3,pitch-dy*k));
 });
-document.addEventListener('keydown',function(e){keys[e.code]=true;if(e.code==='Space'&&!e.repeat)jumpQ=true;if((e.code==='KeyW'||e.code==='ArrowUp')&&!e.repeat){var tn=performance.now();if(tn-lastW<300&&!sprLock)sprint=true;lastW=tn}if(e.code==='KeyR'){e.preventDefault();if(!e.repeat)beginReload()}if(e.code==="KeyP"&&!e.repeat)FPS.on^=1;if(e.code==="KeyM"&&!e.repeat)sndMute();if(e.code==="KeyN"&&!e.repeat)musicToggle();if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(e.code)>-1)e.preventDefault()});
+document.addEventListener('keydown',function(e){keys[e.code]=true;if(e.code==='KeyV'&&!e.repeat){TP=!TP;try{localStorage.setItem('hhTP',TP?'1':'0')}catch(_){}}if(e.code==='Space'&&!e.repeat)jumpQ=true;if((e.code==='KeyW'||e.code==='ArrowUp')&&!e.repeat){var tn=performance.now();if(tn-lastW<300&&!sprLock)sprint=true;lastW=tn}if(e.code==='KeyR'){e.preventDefault();if(!e.repeat)beginReload()}if(e.code==="KeyP"&&!e.repeat)FPS.on^=1;if(e.code==="KeyM"&&!e.repeat)sndMute();if(e.code==="KeyN"&&!e.repeat)musicToggle();if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(e.code)>-1)e.preventDefault()});
 var sprint=false,lastW=-1e9,jumpQ=false,sprT=0,sprLock=0,sprBar=null;
 // sprint lasts 3 s, then you must wait 5 s; stopping early refills it (full again after 5 s)
 function sprTick(run,dt){if(run){sprT+=dt;if(sprT>=3){sprT=3;sprLock=5;sprint=false}}else if(sprLock>0){sprLock-=dt;if(sprLock<=0){sprLock=0;sprT=0}}else sprT=Math.max(0,sprT-dt*.6);sprShow()}
