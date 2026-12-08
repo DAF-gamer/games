@@ -211,109 +211,156 @@ window.__errors=[];
 window.addEventListener('error',e=>{window.__errors.push(e.message+' @'+e.lineno);});
 
 // ================= WORLD DATA =================
-// The world is 1.8x the original continent, plus new lands wrapping round its south and east (Ostara, Zarhan, Hallgard).
-// It is a wide rectangle (3:2) so the whole map fills a normal screen.
-// All map data below is written in the older 3175 x 2125 coordinates and scaled up by K (6/5) at load (see scaleWorld).
-// Polygons are written with straight edges here and
-// roughened into natural coastlines/borders at load (see roughen) – deterministically, so the map is the same every game.
-const K=6/5,W=3810,H=2550,CS=10,GW=W/CS,GH=H/CS,SC=1.5*K;// SC: how much bigger than the original map (scales AI distances)
-const kx=v=>v*6/5;// old coordinate -> world (exact for the map edges, so they stay straight)
+// A real world map (Mercator projection, 82°N to 66°S) with made-up nations. Coastlines are written in
+// longitude/latitude and projected at load. Countries have no outlines of their own: every piece of land
+// belongs to the nearest city, so borders are the lines halfway between cities of different nations.
+const CS=10,W=4200,H=2810,GW=W/CS,GH=H/CS,SC=1.8;// SC: map size relative to the original game (scales AI distances)
+const LAT_TOP=82,LAT_BOT=-66,LON0=-170;// H is (MERC(LAT_TOP)-MERC(LAT_BOT))*PXR rounded down to the grid
+const MERC=lat=>Math.log(Math.tan(Math.PI/4+lat*Math.PI/360)),PXR=W/(2*Math.PI);
+function proj(lon,lat){if(lon<-169.5)lon+=360;lat=Math.max(LAT_BOT,Math.min(LAT_TOP,lat));
+ return [Math.max(0,Math.min(W,(lon-LON0)/360*W)),lat>=LAT_TOP?0:Math.min(H,(MERC(LAT_TOP)-MERC(lat))*PXR)];}
+const degX=d=>d*W/360, degY=(d,lat)=>d*W/360/Math.cos(lat*Math.PI/180);// sizes in degrees -> pixels at a latitude
 const NATIONS=[
- {id:0,name:'Demeris',color:'#3d7a58',light:'#dbe9df',poly:[[646.5,52.5],[1908,52.5],[2169,216],[1995,772.5],[1297.5,732],[775.5,648]],label:[1140,190],
-  blurb:'Capital Riverbend. Largest but poorest nation – mountains, forests and the source of both rivers. Borders everyone except Aurelia.',
+ {id:0,name:'Demeris',color:'#3d7a58',light:'#dbe9df',label:[-100,60],
+  blurb:'Capital Riverbend. Largest but poorest nation – the frozen north of the western continent: mountains, endless forest and the headwaters of the Luma River.',
   perk:'Forest fighters: land units hit 20% harder from forests & mountains.',flaw:'Poor highland country: cities earn 1/h instead of 3, and builds take 20% longer.',
   good:['inf','aa'],limit:{bmb:0,bb:0,ftr:2}},
- {id:1,name:'Aurelia',color:'#c2852a',light:'#f4e7cd',poly:[[189,750],[429,648],[775.5,648],[450,996],[558,1429.5],[277.5,1470],[124.5,1203]],label:[300,820],
-  blurb:'Capital Aurora. Tech & a busy sea port, but relies on imported food, fuel and metal. One land neighbour – a strong naval start.',
+ {id:1,name:'Aurelia',color:'#c2852a',light:'#f4e7cd',label:[-101,23],
+  blurb:'Capital Aurora. Tech & busy Caribbean sea ports, but relies on imported food, fuel and metal. Bellador to the north, Ostara to the south – a strong naval start.',
   perk:'Research: builds 25% faster.',flaw:'Sea imports: income −40% while enemy warships blockade your ports.',
   good:['dd','bb','ftr'],limit:{tank:4}},
- {id:2,name:'Bellador',color:'#b3473e',light:'#f2dad6',poly:[[775.5,648],[1297.5,732],[1210.5,1078.5],[1362,1429.5],[558,1429.5],[450,996]],label:[860,1090],
-  blurb:'Capital Harveston. Farmland that feeds the region, watered by the Luma River. Surrounded on all sides – the hardest position.',
+ {id:2,name:'Bellador',color:'#b3473e',light:'#f2dad6',label:[-97,37],
+  blurb:'Capital Harveston. Great plains that feed the world, watered by the Luma River. Hemmed in by Demeris, Aurelia and two oceans.',
   perk:'Breadbasket: farm cities you hold give +3 income each.',flaw:'Luma River: farms give half unless you also hold Lumaford upstream.',
   good:['inf','tank'],limit:{bb:0,bmb:1}},
- {id:3,name:'Corinthia',color:'#6e5a8a',light:'#e7e0f0',poly:[[1297.5,732],[1995,772.5],[2235,936],[2235,1404],[1362,1429.5],[1210.5,1078.5]],label:[1590,820],
-  blurb:'Capital Forge City. Industrial east – mines, factories, power plants. Ironridge factories boost income.',
+ {id:3,name:'Corinthia',color:'#6e5a8a',light:'#e7e0f0',label:[6,48.5],
+  blurb:'Capital Forge City. Industrial heart of the old continent – mines, factories, power plants. Ironridge factories boost income.',
   perk:'Heavy industry: Armor & Artillery cost 20% less.',flaw:'Old power plants: lose Ironridge and builds take 50% longer.',
   good:['tank','art'],limit:{bb:1,ftr:3}},
- // late nations: dormant (neutral land) until the player conquers everyone before them
- {id:4,name:'Valdren',late:1,color:'#2f5d9e',light:'#c4d3ee',poly:[[1908,52.5],[2400,52.5],[2400,1404],[2235,1404],[2235,936],[1995,772.5],[2169,216]],label:[2250,610],
-  blurb:'Iron kingdom of the Eastern Lands.',perk:'',flaw:'',good:['tank','aa'],limit:{}},
- {id:5,name:'Kestria',late:1,color:'#2a8c8c',light:'#d6eeee',poly:[[165,255],[255,180],[390,168],[483,232.5],[502.5,352.5],[438,450],[300,483],[177,438],[123,348]],label:[310,215],
-  blurb:'Island fortress in the Western Sea.',perk:'',flaw:'',good:['dd','bb','bmb'],limit:{},sea:1,
-  phase:'Kestria lies across the sea. Your armies cannot march there – build <b>Transports</b> at a port city, load Infantry and Armor, and land them on the island. Warships and bombers can soften its defences first.'},
- // the new lands round the south and east, across the Southern Sea and the Eastern Strait
- {id:6,name:'Ostara',late:1,color:'#6f8f22',light:'#e3ecc6',poly:[[300,1680],[700,1640],[1100,1650],[1450,1700],[1500,1850],[1430,2030],[800,2040],[350,2000],[250,1850]],label:[700,1770],
-  blurb:'Jungle republic across the Southern Sea.',perk:'',flaw:'',good:['inf','dd','sub'],limit:{},sea:1},
- {id:7,name:'Zarhan',late:1,color:'#a33e7d',light:'#f0d6e6',poly:[[1450,1700],[1800,1640],[2300,1620],[2560,1560],[2700,1500],[2900,1560],[3050,1750],[2950,1980],[2800,2040],[1430,2030],[1500,1850]],label:[2330,1720],
-  blurb:'Desert empire of the far south-east.',perk:'',flaw:'',good:['tank','art','bmb'],limit:{},sea:1},
- {id:8,name:'Hallgard',late:1,color:'#7a5230',light:'#ecdccb',poly:[[2560,1560],[2620,1200],[2620,700],[2700,420],[2950,380],[3080,600],[3090,1300],[3050,1750],[2900,1560],[2700,1500]],label:[2860,1050],
-  blurb:'Frozen northern kingdom beyond the Eastern Strait.',perk:'',flaw:'',good:['inf','aa','art'],limit:{},sea:1},
+ // computer-run nations (not playable). No national strengths; their factories build 25% slower and they have unit limits.
+ {id:4,name:'Valdren',late:1,color:'#2f5d9e',light:'#c4d3ee',label:[100,34],blurb:'Iron empire of the eastern lands.',perk:'',flaw:'',good:['tank','aa'],limit:{tank:5,bb:0,bmb:1}},
+ {id:5,name:'Kestria',late:1,color:'#2a8c8c',light:'#d6eeee',label:[134,-24],blurb:'Island realm of the southern seas.',perk:'',flaw:'',good:['dd','bb','bmb'],limit:{tank:4}},
+ {id:6,name:'Ostara',late:1,color:'#6f8f22',light:'#e3ecc6',label:[-56,-11],blurb:'Jungle republic of the southern continent.',perk:'',flaw:'',good:['inf','dd','sub'],limit:{bmb:1,bb:1}},
+ {id:7,name:'Zarhan',late:1,color:'#a33e7d',light:'#f0d6e6',label:[16,12],blurb:'Desert empire of the great southern lands.',perk:'',flaw:'',good:['tank','art','bmb'],limit:{bb:1,ftr:3}},
+ {id:8,name:'Hallgard',late:1,color:'#7a5230',light:'#ecdccb',label:[95,63],blurb:'Frozen kingdom of the endless north.',perk:'',flaw:'',good:['inf','aa','art'],limit:{bb:0,bmb:1}},
 ];
-const isActive=id=>nations.length?!nations[id].dormant:true;// every nation is at war from the start
-const NEUTRAL=[[622.5,0],[2400,0],[2400,52.5],[1908,52.5],[646.5,52.5],[622.5,52.5]];// the Northern Highlands strip
-const CITY_DEFS=[
- {name:'Riverbend',x:1237,y:421,n:0,cap:1,hl:1},{name:'Cliffhaven',x:727,y:393,n:0,port:1,hl:1},{name:'Lumaford',x:937,y:592,n:0,hl:1},
- {name:'Greenhollow',x:1515,y:502,n:0,hl:1},{name:'Highcrest',x:1950,y:330,n:0,hl:1},
- {name:'Aurora',x:358,y:948,n:1,cap:1},{name:'Seagate',x:307,y:1395,n:1,port:1},{name:'Northwatch',x:495,y:717,n:1},{name:'Westfield',x:225,y:1110,n:1},
- {name:'Harveston',x:1033,y:1203,n:2,cap:1,farm:1},{name:'Southmere',x:915,y:1398,n:2,port:1,farm:1},{name:'Goldfield',x:667,y:1200,n:2,farm:1},
- {name:'Marrowgate',x:1080,y:900,n:2,farm:1},{name:'Easthold',x:1200,y:1320,n:2,farm:1},
- {name:'Forge City',x:1746,y:1309,n:3,cap:1},{name:'Ironridge',x:1950,y:1177,n:3,ind:1},{name:'Seramouth',x:2092,y:1387,n:3,port:1},
- {name:'Corin',x:1440,y:975,n:3},{name:'Ashford',x:1725,y:870,n:3},
- // added with the bigger world
- {name:'Pinemoor',x:1420,y:240,n:0,hl:1},{name:'Stonebrook',x:1090,y:640,n:0,hl:1},
- {name:'Brightwater',x:420,y:1200,n:1},
- {name:'Thornfield',x:850,y:1060,n:2,farm:1},{name:'Cresthollow',x:900,y:770,n:2},
- {name:'Coldharbor',x:1550,y:1385,n:3,port:1},{name:'Highmoor',x:2100,y:1010,n:3},
- // late nations last: city ids must stay contiguous (cities[] is indexed by id)
- {name:'Valdhold',x:2220,y:495,n:4,cap:1},{name:'Frostmere',x:2205,y:165,n:4},{name:'Stonegate',x:2145,y:720,n:4},{name:'Rask',x:2265,y:1320,n:4,port:1},{name:'Ironwatch',x:2330,y:1010,n:4},
- {name:'Port Kestra',x:307,y:322,n:5,cap:1,port:1},{name:'Gullrock',x:195,y:375,n:5,port:1},{name:'Saltmere',x:427,y:262,n:5,port:1},
- {name:'Solenne',x:850,y:1850,n:6,cap:1},{name:'Marisport',x:500,y:1725,n:6,port:1},{name:'Fernhollow',x:1250,y:1760,n:6},{name:'Verdance',x:1050,y:1960,n:6},{name:'Tidewell',x:380,y:1930,n:6,port:1},
- {name:'Kesh Zahar',x:2100,y:1830,n:7,cap:1},{name:'Sunport',x:1700,y:1705,n:7,port:1},{name:'Oasis Ryn',x:1750,y:1960,n:7},{name:'Dunemark',x:2500,y:1900,n:7},{name:'Saltreach',x:2930,y:1860,n:7,port:1},
- {name:'Skarholm',x:2850,y:900,n:8,cap:1},{name:'Frostport',x:2760,y:520,n:8,port:1},{name:'Ulfvik',x:2700,y:1150,n:8,port:1},{name:'Granmark',x:2950,y:1250,n:8},{name:'Isvatn',x:3000,y:650,n:8},{name:'Bergholt',x:2800,y:1400,n:8},
+const isActive=id=>true;// every nation is at war from the start
+// coastlines [lon,lat]
+const LAND_LL=[
+ // the Americas (joined at Panama)
+ [[-168,65.6],[-166.5,66.3],[-164.4,67.7],[-166.4,68.9],[-163,69.8],[-156.8,71.3],[-152,70.8],[-148,70.3],[-143,70.1],[-141,69.6],[-137,68.9],[-135,69.4],[-131,69.6],[-128,70.1],[-124,69.4],[-120,69],[-116,68.4],[-112,67.9],[-108,68.2],[-104,68],[-98,67.8],[-95.5,68.6],[-94.5,71.5],[-92.5,70.5],[-91.5,69.3],[-88.5,68.8],[-85.5,69.8],[-82.5,69.4],[-81.5,68],[-83,66.5],[-86,66.2],[-87,64.5],[-90.5,63.6],[-93.2,61.8],[-94.2,59.5],[-93,58.7],[-90.5,57.3],[-88,56.5],[-85,55.3],[-82.3,55.1],[-82,53],[-80.5,51.4],[-79,52],[-78.8,54.5],[-77,55.6],[-76.6,57.5],[-77.5,58.5],[-78.1,60.5],[-77.8,62.3],[-74,62.3],[-71.5,61.2],[-69.6,60.9],[-69.6,59],[-67.5,58.3],[-65.5,59.5],[-64.5,60.3],[-63,58.6],[-61.8,57],[-60.5,55.6],[-58,54.3],[-56,53],[-55.8,52],[-57.2,51.5],[-60,50.25],[-64.5,50.2],[-67,49.3],[-64.5,48.8],[-65.5,47.9],[-64.7,46.8],[-63.5,45.8],[-61.2,45.6],[-60,46.2],[-61,45.3],[-63.6,44.6],[-65.7,43.5],[-66.2,44.5],[-67,44.7],[-69.5,43.8],[-70.7,42.6],[-70,41.7],[-71.5,41.4],[-73.7,40.9],[-74,40.4],[-74.1,39.4],[-75,38.8],[-75.9,37.2],[-75.5,35.3],[-76.8,34.6],[-78,33.8],[-79.9,32.7],[-81.2,31.4],[-81.4,30.3],[-80.6,28.4],[-80.1,26.5],[-80.4,25.2],[-81.1,25.1],[-81.8,26.1],[-82.7,27.7],[-82.7,29],[-84.3,30],[-85.4,29.7],[-87.2,30.4],[-88.6,30.3],[-89.4,29],[-90.5,29.1],[-91.8,29.5],[-93.8,29.7],[-94.8,29.3],[-96.5,28.3],[-97.4,27.6],[-97.2,25.9],[-97.7,24],[-97.8,22.3],[-97.2,20.7],[-96.1,19.2],[-94.5,18.2],[-92.5,18.6],[-90.8,19.3],[-90.4,21],[-88.5,21.5],[-87,21.5],[-87.5,19.5],[-88.2,18],[-88.3,16.3],[-86,15.9],[-83.3,15],[-83.5,12.5],[-83.7,11],[-82.5,10.3],[-81,9.9],[-79.5,10],[-77.8,9.2],[-76.5,8.9],[-75.5,10.4],[-74.2,11.2],[-72.5,11.8],[-71.5,12.4],[-70.2,11.6],[-68.5,10.5],[-66,10.6],[-64,10.7],[-62.5,10.7],[-61.5,9.9],[-60,8.5],[-58.2,6.8],[-55.2,5.9],[-52.5,5.2],[-51.2,4.3],[-50.5,1.8],[-50,0.2],[-48.5,-1],[-44.3,-2.5],[-41.5,-2.9],[-38.5,-3.7],[-35.3,-5.4],[-34.9,-8],[-35.7,-9.6],[-37.2,-11.2],[-38.5,-13],[-39,-15],[-39.2,-17.7],[-40.3,-20.3],[-41.9,-22.9],[-43.2,-23],[-44.7,-23.4],[-46.4,-24],[-48.5,-26],[-48.6,-28.5],[-50.2,-30.4],[-52.1,-32.2],[-53.4,-33.7],[-54.9,-34.9],[-57.2,-35.6],[-56.7,-36.5],[-57.6,-38.2],[-60,-38.9],[-62.3,-38.9],[-62.2,-40.4],[-64.9,-40.8],[-63.8,-42.5],[-65.2,-44.6],[-67.5,-46],[-65.9,-47.7],[-67.6,-49.2],[-68.9,-51.6],[-68.4,-52.4],[-67,-53.6],[-65.3,-54.9],[-68,-55.3],[-71,-55.1],[-73.5,-53.2],[-75.3,-51.5],[-75.5,-48.5],[-74.5,-46.3],[-74,-43.5],[-73.6,-41.5],[-73.6,-38.5],[-73.1,-36.8],[-72.2,-35],[-71.6,-33],[-71.5,-30],[-71.2,-27],[-70.4,-23.6],[-70.1,-20.2],[-70.3,-18.4],[-71.5,-17.3],[-75.2,-15.3],[-76.3,-13.5],[-77.2,-12],[-78.5,-9.5],[-79.5,-7.2],[-81.2,-6],[-81.3,-4.3],[-80.3,-3.4],[-80,-2.2],[-80.9,-1],[-80.1,0.8],[-78.8,1.8],[-77.6,3.5],[-77.3,6.5],[-78,7],[-78.4,7.6],[-79.5,8],[-80.4,7.6],[-80.4,7.2],[-82,7.8],[-83.6,8.5],[-85.7,10],[-85.8,11.2],[-87.5,13],[-89.2,13.5],[-91.5,13.9],[-93.5,15.7],[-94.8,16.2],[-96.5,15.7],[-98.6,16.4],[-99.9,16.8],[-101.9,17.9],[-104.3,19.1],[-105.5,20.5],[-105.3,21.8],[-106.4,23.2],[-108,25],[-109.4,26.2],[-111,27.9],[-112.8,30],[-114.6,31.7],[-114.4,30.2],[-113.1,28.8],[-112.2,27.4],[-111.5,26],[-110.3,24.2],[-109.4,23.2],[-110.2,23.6],[-112.1,24.8],[-112.4,26.5],[-114.3,27.8],[-114.1,28.8],[-115.7,30.3],[-116.6,31.8],[-117.1,32.6],[-118.3,33.8],[-119.5,34.3],[-120.6,34.6],[-121.9,36.6],[-122.5,37.8],[-123.7,39],[-124.3,40.4],[-124.2,42],[-124,44.5],[-124,46.2],[-124.7,48.3],[-123,48.3],[-122.5,49],[-123.8,50.2],[-125.5,51.1],[-127.8,51.8],[-128.8,53.5],[-130.2,54.7],[-131.5,55.5],[-133,57],[-135,58.3],[-136.6,58.2],[-138.5,59.1],[-140.5,59.8],[-143.9,60],[-146.5,60.7],[-148.7,60.4],[-150,59.6],[-151.8,59.2],[-153.5,58.6],[-155.5,57.6],[-158.5,56],[-161.5,55.2],[-164.5,54.6],[-162.5,55.6],[-160,56.4],[-157.5,57.5],[-157.6,58.7],[-160.5,58.6],[-162,58.6],[-162.2,60],[-165.2,60.6],[-165.3,61.8],[-164.6,63.2],[-161.2,63.6],[-160.9,64.6],[-163.8,64.6],[-166.2,64.6]],
+ // Europe, Asia and Africa (joined at Suez; the Black Sea and Caspian are lakes)
+ [[-6.1,37],[-7.4,37.2],[-8.9,37],[-8.8,38.7],[-9.5,39.4],[-8.9,41],[-8.9,42],[-9.3,43],[-8,43.7],[-5.8,43.6],[-3.8,43.5],[-1.8,43.4],[-1.3,44.6],[-1.2,45.7],[-2.2,47.2],[-4.7,48],[-3,48.8],[-1.6,48.7],[-1.9,49.7],[0.2,49.5],[1.6,50.7],[3.2,51.3],[4.2,52],[4.8,53],[7,53.5],[8.6,53.9],[8.6,55.5],[8.2,56.9],[10.6,57.7],[10.3,56.2],[10.9,55.3],[10.9,54.4],[13.5,54.4],[16,54.3],[18.6,54.6],[21.1,55.7],[21,57],[22.6,57.6],[24.2,57],[23.6,58.4],[23.5,59.2],[24.7,59.5],[28,59.6],[30.2,60],[28.5,60.6],[26.9,60.4],[22.5,60],[21.4,61],[21.5,63.2],[25,65],[25.3,65.8],[23,65.8],[21,64.2],[17.5,62.5],[17.2,61],[18.7,60.1],[18,59.3],[16.6,57.5],[16,56.1],[14.2,55.4],[12.9,55.6],[12.5,56.3],[11.9,57.7],[11.1,58.9],[10.7,59.9],[10,59],[8,58.1],[5.6,58.8],[5,60.4],[5,62],[7.5,63.2],[10,64.5],[12.5,66],[14.5,67.8],[16.5,68.8],[19,70],[23.5,70.9],[25.8,71.1],[28.5,71],[31,70.3],[33,69.4],[36.5,69.1],[40.5,67.8],[41.2,66.5],[38.5,66.1],[35,66],[34.8,64.5],[37.5,63.9],[40.5,64.6],[43.5,66.3],[44,68.4],[46.5,68.2],[53.5,68.6],[58,68.9],[60.5,69.8],[64.5,69.4],[66.8,69.5],[68.4,72.9],[71.5,72.9],[72.5,71],[72.8,68.8],[75,72.3],[78.5,72.4],[80.5,73.5],[86.5,74],[89,75.5],[95,76.2],[100,77],[104.3,77.7],[107,76.7],[112,75],[113.5,73.7],[118,73.6],[123,73.4],[126.5,73.4],[128.5,72.4],[130.5,71],[135.5,71.6],[139.5,72.4],[146,72.3],[150,71.6],[154,70.9],[159,70.8],[161.5,69.6],[167,69.8],[170.5,70.1],[176,69.8],[180,68.9],[185,67.4],[190,66],[190,65],[186.5,64.3],[182.5,64.8],[178.5,64.6],[177.5,62.6],[174,61.8],[170,60],[166,60.4],[163.5,59.9],[163.2,57.8],[162,56.2],[162,54.6],[158.6,52.9],[156.7,51],[155.6,54],[155.9,57],[158.5,58],[160,60.5],[159,61.7],[155,59.4],[151,59.5],[147,59.3],[143,59.3],[140.5,58],[138,56.4],[137.5,54],[140.6,53.3],[141.2,52],[140.5,50],[140.3,48.5],[138.5,47],[135.5,43.8],[132.5,42.8],[130.6,42.4],[129.7,40.8],[128.6,38.5],[129.4,36],[129.1,35.1],[127.5,34.6],[126.4,34.5],[126.5,36.5],[126.6,37.5],[125.2,37.8],[124.7,39.8],[121.6,39],[120.5,40.3],[118.8,39.2],[117.7,38.5],[118.9,37.4],[120.8,37.8],[122.6,37.4],[120.3,36],[119.4,35],[120.6,33],[121,32],[121.9,31],[121.9,30],[121.4,28.5],[120,26.5],[119.5,25.5],[118,24.4],[116.5,23.2],[114.2,22.3],[113.5,22.2],[111.5,21.5],[110.2,20.3],[109.7,21.5],[108,21.6],[106.6,20.6],[105.8,19],[106.5,17.5],[108.3,16.1],[109.2,13.5],[109.2,11.6],[108,10.7],[106.7,10.3],[105,8.6],[104.8,10.3],[103,11.3],[102.3,12.3],[100.9,12.7],[100.4,13.5],[99.9,12.5],[99.2,10.3],[100.3,7.5],[101.3,6.9],[102.3,6.2],[103.4,4.8],[103.4,2.9],[104.2,1.4],[103.5,1.3],[102,2.3],[101.3,2.9],[100.6,4.5],[100.3,5.4],[98.7,8],[98.6,10],[98.5,12.5],[97.7,15.8],[97,16.8],[96.2,16.6],[95,15.9],[94.3,16.1],[94.4,18],[93.8,19.4],[92.4,20.8],[91.8,22.3],[90.5,22],[89,21.8],[87,21.6],[86.9,20.8],[85.2,19.4],[82.3,16.6],[80.3,15.3],[80.3,13.1],[79.8,11.5],[79.8,10.3],[78.4,8.9],[77.5,8.1],[76.6,8.9],[76.2,9.9],[75.3,12],[74.4,14.6],[73.4,16.5],[72.9,19],[72.7,21],[72.6,22.2],[72,21.3],[70.4,20.8],[69,22.3],[68.5,23.5],[67.4,24],[66.8,25],[64.5,25.2],[61.6,25.2],[58.8,25.6],[57.3,25.9],[56.6,27],[54.8,26.6],[52.5,27.6],[51.2,28.4],[50.3,29.8],[48.6,30],[48,29.4],[48.7,28],[49.8,26.8],[50.5,25.9],[51.1,24.6],[52.5,24.2],[54.4,24.4],[55.8,25.5],[56.3,26.3],[56.4,24.8],[57.5,23.8],[58.6,23.6],[59.8,22.4],[58.7,20.5],[57.8,19],[56,17.9],[55,17],[52.2,15.6],[49,14.3],[45,12.8],[43.6,13.2],[43,14.6],[42.5,16.8],[41,19.4],[39.2,21.5],[38,23.8],[37.4,24.4],[36,26.5],[35,28],[34.9,29.5],[34.5,28.5],[34.2,27.8],[33.6,28.6],[32.6,29.9],[32.6,29.5],[33.1,28.3],[33.9,26.8],[34.6,25],[35.6,23.5],[36.9,22],[37.3,20.8],[37.3,19],[38.5,18],[39.5,15.6],[40.5,14.6],[41.7,13.3],[42.4,12.3],[43.2,11.5],[44.5,10.4],[47.5,11.1],[51.2,11.8],[51,10.4],[49.5,7.5],[48,5],[46,2],[44,0.7],[42,-0.8],[40.2,-2.8],[39.7,-4.2],[38.8,-6.5],[39.3,-8],[39.7,-10.2],[40.5,-10.8],[40.6,-14.5],[39.8,-16.5],[37,-17.8],[35.3,-21],[35.5,-22.5],[35.5,-24],[32.6,-25.9],[32.8,-27.5],[31,-29.8],[28.5,-32.4],[25.6,-34],[22,-34.1],[20,-34.8],[18.4,-34.3],[17.9,-32.8],[16.5,-28.6],[15.2,-27],[14.5,-22.9],[13.2,-20],[11.8,-17.2],[12.3,-13.5],[13.4,-10.5],[12.3,-6.1],[11.8,-4.8],[9.3,-1],[9.6,2.5],[9.8,4],[8.5,4.6],[6,4.3],[4.7,6.4],[2.4,6.3],[1.2,6.1],[-1.6,5.1],[-4,5.2],[-7.5,4.4],[-10.8,6.3],[-13.2,8.5],[-15.2,11],[-16.7,13.4],[-17.5,14.7],[-16.5,16.5],[-16.1,19],[-17,21],[-16,23.8],[-14.5,26],[-13.2,27.6],[-12,28],[-9.9,30],[-9.6,32.3],[-7.6,33.6],[-6.8,34.1],[-6.4,34.6],[-5.6,34.9],[-4,35.2],[-2.9,35.3],[-1,35.7],[1,36.4],[3,36.8],[6.5,37],[9.9,37.3],[11,36.8],[10.5,35.8],[11.1,35.2],[10.1,34.3],[10.9,33.2],[13.2,32.9],[15.3,32.3],[17,31],[19.2,30.3],[20.1,31.4],[20,32.1],[21.5,32.9],[23.2,32.3],[25.2,31.6],[27.5,31.2],[29.9,31.2],[32.3,31.3],[34.2,31.3],[34.9,32.8],[35.5,34.4],[35.9,35.5],[36,36.6],[35,36.7],[34,36.2],[32.8,36.1],[30.6,36.8],[29.1,36.6],[27.4,37.1],[26.3,38.3],[26.8,39.5],[26.2,40],[26.5,40.9],[24,40.8],[22.9,40.6],[23.7,39.9],[22.9,39.3],[24,38.2],[23.9,37.8],[22.9,37.5],[23,36.5],[21.7,36.8],[21.3,37.6],[21.1,38.3],[20.2,39.4],[19.4,40.4],[19.5,41.8],[18.5,42.5],[16.4,43.5],[15,44.3],[14.3,45.2],[13.7,45.7],[12.3,45.3],[12.3,44.4],[13.6,43.6],[15.1,42],[16.1,41.9],[17.2,40.9],[18.5,40.1],[17.2,39.9],[16.5,39.6],[17.1,38.9],[16.1,38],[15.6,38.3],[15.8,39.5],[14.3,40.6],[13,41.2],[12.2,41.8],[11.1,42.4],[10.5,43.3],[9.8,44.1],[8.8,44.4],[7.5,43.8],[6,43.1],[4.6,43.4],[3.1,43],[3.2,42.3],[2.2,41.4],[0.9,41],[0,39.9],[0.2,38.8],[-0.5,38.3],[-0.8,37.6],[-2.1,36.7],[-4.4,36.7],[-5.3,36.9]],
+ // islands
+ [[-73,78.3],[-66,83],[-30,83],[-18,81],[-17.5,79],[-19.5,77],[-18.5,75],[-21.5,72.5],[-22,70.3],[-25.5,68.6],[-31.5,68.1],[-37,65.6],[-40,64.5],[-41.5,62.5],[-42.8,60.6],[-44,59.8],[-46.5,60.6],[-49,62],[-51,63.5],[-52.6,65.5],[-53.6,67],[-51.5,68.6],[-54.5,70.5],[-55.5,72.5],[-58,75.2],[-63,76.2],[-68.5,76.4],[-71.5,77.4]],// Greenland
+ [[-80,73.7],[-76,72.8],[-71,71],[-68,70],[-66.5,68.3],[-62,66.8],[-64.5,65],[-65.5,63],[-68.5,62.8],[-71.5,63.7],[-73.5,64.5],[-78,64.8],[-74.5,67.2],[-77.5,69.5],[-81,69.8],[-85.5,70.8],[-89.5,72.2],[-85.5,73.3]],// Baffin
+ [[-118.5,71.2],[-117,73.4],[-111,73],[-105,73.2],[-101,72],[-101.5,70.3],[-105,69.1],[-109,68.8],[-114,69.3],[-117.5,70.3]],// Victoria
+ [[-125.5,71.9],[-121.5,74.4],[-117.5,74.3],[-115.5,73.3],[-120.5,71.4]],// Banks
+ [[-90,83],[-69,83],[-63,82],[-71,78.5],[-78,76.5],[-85,76.4],[-89.5,77]],// Ellesmere
+ [[-91,76.5],[-80.5,76.5],[-79.5,74.7],[-91,74.6]],// Devon
+ [[-59.4,47.6],[-55.7,51.6],[-55.4,49.5],[-53.5,49.3],[-52.6,47.5],[-53.8,46.7],[-56,47.6],[-58.7,47.5]],// Newfoundland
+ [[-128.2,50.7],[-125.6,50.2],[-123.6,48.5],[-124.9,48.6],[-127,49.8]],// Vancouver Island
+ [[-84.9,21.9],[-82,23.2],[-79,22.5],[-74.2,20.2],[-77.7,19.9],[-80.5,21.7],[-82.5,21.6]],// Cuba
+ [[-74.4,18.5],[-72.8,19.9],[-69.9,19.7],[-68.3,18.6],[-71.4,17.6],[-74.4,18.3]],// Hispaniola
+ [[-22.7,65.5],[-21,66.2],[-18,66.2],[-14.5,66.4],[-13.6,65.1],[-15,64.2],[-18.8,63.4],[-22.7,63.8],[-24,64.8]],// Iceland
+ [[-5.7,50.1],[-3.5,50.3],[-1.2,50.7],[1.4,51.2],[1.6,52.6],[0.2,53.5],[-0.6,54.5],[-1.6,55.6],[-2.1,57.1],[-1.8,57.6],[-3.3,58.6],[-5,58.6],[-5.7,57],[-5.6,56],[-4.9,55],[-3.2,54.9],[-3.4,54.3],[-2.9,53.4],[-4.6,53.3],[-4.1,52.4],[-5.3,51.8],[-4.2,51.6],[-3.1,51.4],[-4.5,51.1]],// Great Britain
+ [[-6,52.2],[-6,53.3],[-5.6,54.6],[-7.3,55.4],[-8.5,54.7],[-10,54.2],[-9.5,53],[-10.3,51.9],[-8.5,51.6]],// Ireland
+ [[10.8,79.5],[18,80.3],[27,80.1],[22,78.3],[17,76.6],[13.5,78]],// Svalbard
+ [[52,71.5],[55,73],[60,76],[68.5,76.9],[64,75.8],[57,73],[54.5,70.7]],// Novaya Zemlya
+ [[93,79.5],[100,81],[105,79],[100,78.2]],// Severnaya Zemlya
+ [[12.4,38.1],[15.6,38.3],[15.3,37],[14.3,36.8],[12.5,37.6]],// Sicily
+ [[8.2,41.1],[9.6,41.1],[9.7,39.2],[8.4,39],[8.4,40.4]],// Sardinia
+ [[8.6,42.9],[9.4,43],[9.5,42],[9.2,41.4],[8.6,41.9]],// Corsica
+ [[23.5,35.6],[26.3,35.3],[26.1,35],[23.6,35.2]],// Crete
+ [[32.3,35.1],[34.6,35.7],[34,34.8],[32.6,34.7]],// Cyprus
+ [[49.3,-12],[50.5,-15.5],[49.5,-17.7],[48.5,-20.5],[47.1,-24.8],[45.2,-25.6],[43.6,-23.5],[43.3,-21.8],[44.4,-19.6],[44,-17.6],[46.2,-15.7],[47.9,-13.6]],// Madagascar
+ [[79.8,7],[80.2,9.8],[81.9,7.5],[81.6,6.2],[80.6,5.9]],// Sri Lanka
+ [[130.7,31],[129.7,33.2],[130.9,34],[132.5,35.4],[135.5,35.6],[136.8,37.3],[138.5,37.4],[139.8,38.9],[140,40.5],[141.4,41.4],[141.9,40],[142,39],[140.9,37.9],[140.9,36],[140.8,35.1],[139.8,35],[138.8,34.6],[137,34.6],[135.4,33.5],[134.2,33.2],[132.6,32.8],[131.7,31.5]],// Japan
+ [[140,42],[140.5,41.5],[141.2,41.8],[143.2,42],[145.5,43.3],[144.3,44.2],[141.9,45.5],[141.3,43.3],[140,43.2]],// Hokkaido
+ [[142,54.3],[143.2,52.8],[143.1,50],[144.6,49],[143.5,46.6],[142,46],[142.1,49],[141.9,51.5]],// Sakhalin
+ [[120.1,23],[121,25.3],[122,25],[121.5,22.5],[120.8,21.9]],// Taiwan
+ [[108.6,19.2],[110.3,20.1],[111,19.6],[109.6,18.2]],// Hainan
+ [[120.6,18.5],[122.2,18.5],[122.2,16],[121.6,14],[124,13],[123.5,12.7],[120.6,14.2],[119.8,16.3]],// Luzon
+ [[122,7],[124,8.5],[125.5,9.8],[126.6,7.2],[125.5,5.6],[124,6.2],[122.1,6.9]],// Mindanao
+ [[109,1.8],[109.6,0],[110,-2.9],[114.5,-3.8],[116.2,-3.5],[116.8,-1],[117.9,1],[119,1],[117.6,4.2],[119.2,5.3],[117,6.9],[115.5,5.3],[113,3.2],[111,1.7]],// Borneo
+ [[95.3,5.6],[97.5,5.2],[100,1.6],[103.7,-1],[105.8,-4.6],[104.5,-5.9],[102.3,-4],[100.3,-0.5],[98.7,1.7],[95.2,3.8]],// Sumatra
+ [[105.2,-6.8],[106.8,-6],[108.5,-6.4],[110.4,-6.9],[112.7,-6.9],[114.4,-7.7],[114.5,-8.7],[111,-8.2],[108,-7.8],[105.4,-6.9]],// Java
+ [[119.4,-5.5],[119.5,-3.5],[118.8,-2.6],[119.8,0],[120.8,1.3],[124.9,1.5],[123,0.5],[121.5,-1],[123.4,-0.9],[122,-2.5],[122.5,-4.5],[121,-3],[120.4,-5.6]],// Sulawesi
+ [[131,-1.3],[132.5,-0.4],[135,-3.3],[138,-1.7],[141,-2.6],[145.7,-5.2],[147.6,-6.1],[150.5,-10.5],[148,-10],[146,-8.1],[143.7,-9.1],[142.5,-9.3],[141,-9.1],[138.5,-8.4],[137.7,-5.2],[135,-4.4],[133.1,-4],[132,-2.9]],// New Guinea
+ [[114.1,-21.8],[116.8,-20.6],[121,-19.5],[122.2,-17.9],[123.6,-16.3],[125.5,-14.4],[127.4,-14],[128.5,-14.8],[129.7,-14.8],[130.8,-12.4],[132.5,-11.5],[136.3,-11.9],[136.7,-12.3],[135.9,-13.6],[135.6,-15],[137.7,-16.4],[140.6,-17.5],[141.6,-15],[141.6,-12.6],[142.5,-10.7],[143.5,-12.5],[145.3,-14.9],[146,-17.8],[146.8,-19.2],[149.2,-21.3],[150.8,-23],[153.2,-25],[153.6,-28.2],[153,-31],[151.3,-33.9],[150.1,-36.3],[149.9,-37.5],[147.5,-38],[146.3,-39.1],[144.9,-37.9],[143.5,-38.8],[140.5,-38],[139.5,-36.6],[138.5,-35.6],[137.7,-35.1],[136.5,-35],[135.5,-34.8],[134.1,-32.6],[131.2,-31.5],[126,-32.3],[123.6,-33.9],[119.5,-34.4],[117.9,-35.1],[115,-34.3],[115.7,-32],[114.9,-29.2],[113.5,-26.5],[113.7,-24.5],[113.4,-22.3]],// Australia
+ [[144.6,-40.7],[148.3,-40.9],[148,-43.2],[146.8,-43.6],[145.2,-42.2]],// Tasmania
+ [[172.7,-34.4],[174.8,-36.8],[175.9,-37.5],[178.5,-37.7],[177.9,-39.3],[176.9,-39.6],[174.9,-41.4],[174.3,-41.3],[174.8,-39.9],[173.8,-39.2],[174.6,-37.5],[173,-35.3]],// New Zealand north
+ [[172.7,-40.5],[174.3,-41.7],[173.2,-43],[171.2,-44.4],[170.6,-45.9],[168.4,-46.6],[166.5,-45.8],[168.3,-44],[170.8,-42.5],[172.1,-40.9]],// New Zealand south
 ];
-const RIVERS=[
- {name:'Luma River',pts:[[921,364.5],[1020,499.5],[1045.5,660],[972,787.5],[886.5,897],[732,955.5],[555,1003.5],[415.5,1092],[310.5,1203],[105,1203]],label:[1150,590]},
- {name:'Sera River',pts:[[1603.5,357],[1699.5,483],[1791,642],[1819.5,766.5],[1899,862.5],[2034,969],[2127,1114.5],[2169,1407],[2172,1432.5]],label:[1878,531]},
- {name:'Sol River',pts:[[1150,1930],[1050,1850],[960,1770],[900,1700],[880,1590]],label:[1080,1915]},
+// cities [lon,lat]; flags: cap capital, port, farm, ind industry, hl highlands (poor land)
+const CITY_LL=[
+ {name:'Riverbend',ll:[-97.1,49.9],n:0,cap:1,hl:1},{name:'Cliffhaven',ll:[-122.4,49.6],n:0,port:1,hl:1},{name:'Lumaford',ll:[-95,47.3],n:0,hl:1},
+ {name:'Greenhollow',ll:[-73.6,45.6],n:0,hl:1},{name:'Highcrest',ll:[-113.5,53.5],n:0,hl:1},{name:'Pinemoor',ll:[-147.7,64.8],n:0,hl:1},{name:'Stonebrook',ll:[-51.5,64.3],n:0,hl:1,port:1},
+ {name:'Aurora',ll:[-99.1,19.4],n:1,cap:1},{name:'Seagate',ll:[-82.4,22.9],n:1,port:1},{name:'Northwatch',ll:[-106.1,28.6],n:1},{name:'Westfield',ll:[-103.4,20.7],n:1},{name:'Brightwater',ll:[-87.2,14.1],n:1},
+ {name:'Harveston',ll:[-96,39],n:2,cap:1,farm:1},{name:'Southmere',ll:[-90.1,30.2],n:2,port:1,farm:1},{name:'Goldfield',ll:[-104.8,39.7],n:2,farm:1},{name:'Marrowgate',ll:[-89.6,40.7],n:2,farm:1},
+ {name:'Easthold',ll:[-77.5,38.2],n:2,farm:1},{name:'Thornfield',ll:[-121,38.2],n:2,farm:1},{name:'Cresthollow',ll:[-82,28.8],n:2},
+ {name:'Forge City',ll:[8.7,50.1],n:3,cap:1},{name:'Ironridge',ll:[7,51.5],n:3,ind:1},{name:'Seramouth',ll:[-0.8,51.6],n:3,port:1},{name:'Coldharbor',ll:[10.6,59.8],n:3,port:1},
+ {name:'Corin',ll:[2.35,48.85],n:3},{name:'Ashford',ll:[-3.7,40.4],n:3},{name:'Highmoor',ll:[11.3,43.8],n:3},
+ {name:'Valdhold',ll:[116.4,39.9],n:4,cap:1},{name:'Frostmere',ll:[126.6,45.8],n:4},{name:'Stonegate',ll:[104.1,30.7],n:4},{name:'Rask',ll:[121.2,31.2],n:4,port:1},
+ {name:'Ironwatch',ll:[113.3,23.2],n:4,port:1},{name:'Delhara',ll:[77.2,28.6],n:4},{name:'Marath',ll:[73.2,19.1],n:4,port:1},
+ {name:'Port Kestra',ll:[151,-33.8],n:5,cap:1,port:1},{name:'Gullrock',ll:[116,-31.9],n:5,port:1},{name:'Saltmere',ll:[106.8,-6.4],n:5,port:1},
+ {name:'Reefhold',ll:[131,-12.6],n:5,port:1},{name:'Southwatch',ll:[174.8,-37],n:5,port:1},{name:'Isla',ll:[121.1,14.7],n:5,port:1},
+ {name:'Solenne',ll:[-47.9,-15.8],n:6,cap:1},{name:'Marisport',ll:[-43.3,-22.7],n:6,port:1},{name:'Fernhollow',ll:[-60,-3.1],n:6},
+ {name:'Verdance',ll:[-59,-34.2],n:6},{name:'Tidewell',ll:[-76.4,-11.8],n:6,port:1},{name:'Cordara',ll:[-74.1,4.7],n:6},
+ {name:'Kesh Zahar',ll:[31.2,29.9],n:7,cap:1},{name:'Sunport',ll:[-7.5,33.5],n:7,port:1},{name:'Oasis Ryn',ll:[12.5,30.5],n:7},{name:'Saltreach',ll:[3,36.3],n:7,port:1},{name:'Dunemark',ll:[46.7,24.7],n:7},
+ {name:'Kongara',ll:[15.3,-4.3],n:7},{name:'Marabi',ll:[36.8,-1.3],n:7},{name:'Capehold',ll:[18.6,-33.8],n:7,port:1},
+ {name:'Skarholm',ll:[37.6,55.75],n:8,cap:1},{name:'Frostport',ll:[33.1,68.9],n:8,port:1},{name:'Ulfvik',ll:[30.3,59.9],n:8,port:1},{name:'Bergholt',ll:[30.5,50.45],n:8},
+ {name:'Granmark',ll:[82.9,55],n:8},{name:'Isvatn',ll:[104.3,52.3],n:8},{name:'Yarnholm',ll:[129.7,62],n:8},
 ];
-const ROAD_NAMES=[['Aurora','Seagate'],['Aurora','Harveston'],['Harveston','Forge City'],['Riverbend','Forge City'],['Riverbend','Lumaford'],
- ['Lumaford','Cliffhaven'],['Riverbend','Greenhollow'],['Harveston','Southmere'],['Forge City','Seramouth'],['Aurora','Northwatch'],['Forge City','Ironridge'],
- ['Aurora','Brightwater'],['Harveston','Thornfield'],['Marrowgate','Cresthollow'],['Forge City','Coldharbor'],['Ironridge','Highmoor'],
- ['Highcrest','Pinemoor'],['Riverbend','Stonebrook'],['Valdhold','Stonegate'],['Valdhold','Frostmere'],['Rask','Ironwatch'],['Port Kestra','Saltmere'],
- ['Solenne','Marisport'],['Solenne','Verdance'],['Solenne','Fernhollow'],['Solenne','Tidewell'],['Fernhollow','Sunport'],
- ['Kesh Zahar','Sunport'],['Kesh Zahar','Oasis Ryn'],['Kesh Zahar','Dunemark'],['Kesh Zahar','Saltreach'],
- ['Skarholm','Frostport'],['Skarholm','Isvatn'],['Skarholm','Ulfvik'],['Skarholm','Granmark'],['Granmark','Bergholt'],['Bergholt','Dunemark']];
+const RIVERS_LL=[
+ {name:'Luma River',pts:[[-95.2,47.2],[-93.3,45],[-91.5,43.5],[-91,41.5],[-90.2,38.6],[-89.2,37],[-90,35],[-91,32.3],[-91.2,30.6],[-90.1,30],[-89.3,29.1]],label:[-88.5,35.5]},
+ {name:'Sera River',pts:[[9.5,46.8],[7.6,47.6],[8.2,49],[8.3,50],[7,50.9],[6.2,51.85],[4.3,51.95]],label:[9.6,48.3]},
+ {name:'Sol River',pts:[[-73,-4.5],[-70,-3.5],[-65,-3.3],[-60,-3.2],[-55,-2.4],[-51.5,-1.4],[-49.8,-0.6]],label:[-62,-5.4]},
+ {name:'Nile',pts:[[33,0.4],[32.5,9.5],[32.5,15.6],[33.8,19.5],[32.9,24.1],[31.2,30],[31,31.4]],label:[35.2,20]},
+ {name:'Danube',pts:[[8.5,48],[11.5,48.8],[16.4,48.2],[19,47.5],[20.5,44.8],[24,43.7],[28,45.2],[29.7,45.2]],label:[22,45.8]},
+ {name:'Volga',pts:[[33,57.5],[37.5,57],[44,56.3],[49.1,55.8],[50,53.2],[46,49.5],[44.5,48.7],[47.9,46.3],[48.4,45.9]],label:[51.5,52]},
+ {name:'Ob River',pts:[[86.5,51.5],[82.9,55],[78,59],[76.5,61],[69,61],[66.5,66.5],[71,67.5],[72.6,69]],label:[73,63]},
+ {name:'Yangtze',pts:[[91,33],[98,31.5],[104,29],[108,30.5],[114.3,30.6],[118.8,32],[121.7,31.4]],label:[111,29.2]},
+ {name:'Ganges',pts:[[78.2,30],[80.9,26.85],[83,25.3],[88,24.5],[89.5,22.4]],label:[84,23.6]},
+];
+const ROAD_NAMES=[['Riverbend','Highcrest'],['Riverbend','Lumaford'],['Lumaford','Greenhollow'],['Highcrest','Cliffhaven'],['Highcrest','Pinemoor'],
+ ['Harveston','Goldfield'],['Harveston','Marrowgate'],['Harveston','Southmere'],['Marrowgate','Easthold'],['Easthold','Cresthollow'],['Goldfield','Thornfield'],
+ ['Aurora','Westfield'],['Aurora','Northwatch'],['Aurora','Brightwater'],
+ ['Forge City','Ironridge'],['Forge City','Corin'],['Corin','Ashford'],['Forge City','Highmoor'],
+ ['Valdhold','Frostmere'],['Valdhold','Rask'],['Valdhold','Stonegate'],['Stonegate','Ironwatch'],['Delhara','Marath'],
+ ['Port Kestra','Reefhold'],
+ ['Solenne','Marisport'],['Solenne','Fernhollow'],['Solenne','Verdance'],['Fernhollow','Cordara'],['Cordara','Tidewell'],
+ ['Kesh Zahar','Oasis Ryn'],['Oasis Ryn','Saltreach'],['Saltreach','Sunport'],['Kesh Zahar','Dunemark'],['Marabi','Kongara'],['Kongara','Capehold'],
+ ['Skarholm','Ulfvik'],['Skarholm','Bergholt'],['Skarholm','Granmark'],['Granmark','Isvatn'],['Isvatn','Yarnholm'],['Skarholm','Frostport']];
 // terrain types: 0 grassland, 1 open plains, 2 forest, 3 mountains, 4 hills, 5 swamp, 6 desert.  lake:1 = water inside the land.
-// Each feature is an irregular blob around an ellipse (see inBlob), so edges look natural.
+// Each feature is an irregular blob around an ellipse (see inBlob). Centre and size in degrees.
 const T_NAMES=['Grassland','Open plains','Forest','Mountains','Hills','Swamp','Desert'];
-const TERRAIN=[
- {x:885,y:322,rx:150,ry:72,t:3,name:'Cloudpeak Mountains',lx:860,ly:432},
- {x:1600,y:150,rx:150,ry:55,t:3,name:'Northfell Peaks',lx:1600,ly:225},
- {x:2310,y:640,rx:62,ry:190,t:3,name:'Eastern Spine',lx:2310,ly:850},
- {x:1898,y:1068,rx:135,ry:66,t:4,name:'Ironridge Hills',lx:1898,ly:1002},
- {x:300,y:830,rx:90,ry:60,t:4,name:'Aurelian Downs',lx:290,ly:775},
- {x:990,y:820,rx:85,ry:45,t:4,name:'Marrow Hills',lx:960,ly:850},
- {x:1560,y:382,rx:200,ry:90,t:2,name:'Greenwood Forest',lx:1538,ly:300},
- {x:190,y:1300,rx:75,ry:85,t:2,name:'Westwood',lx:190,ly:1240},
- {x:1110,y:1290,rx:70,ry:45,t:2,name:'Easthold Woods',lx:1080,ly:1360},
- {x:340,y:390,rx:65,ry:40,t:2,name:'Kestrian Pines',lx:340,ly:440},
- {x:717,y:1278,rx:158,ry:72,t:1,name:'Golden Plains',lx:717,ly:1368},
- {x:600,y:1035,rx:95,ry:45,t:5,name:'Luma Marshes',lx:600,ly:1100},
- {x:2075,y:1280,rx:65,ry:45,t:5,name:'Sera Fens',lx:2000,ly:1270},
- {x:1640,y:1035,rx:140,ry:60,t:6,name:'Ashen Waste',lx:1640,ly:1035},
- {x:2330,y:1170,rx:55,ry:110,t:6,name:'Red Barrens',lx:2330,ly:1170},
- {x:1495,y:640,rx:62,ry:36,lake:1,name:'Lake Mirren',lx:1495,ly:644},
- {x:1560,y:1185,rx:60,ry:34,lake:1,name:'Silverlake',lx:1560,ly:1189},
- {x:2318,y:330,rx:44,ry:30,lake:1,name:'Frost Lake',lx:2318,ly:334},
- // new lands
- {x:1000,y:1790,rx:160,ry:70,t:2,name:'Ostaran Jungle',lx:1000,ly:1700},
- {x:560,y:1880,rx:90,ry:55,t:5,name:'Mirewater Swamp',lx:560,ly:1950},
- {x:1640,y:1830,rx:60,ry:45,t:4,name:'Red Mesa',lx:1640,ly:1900},
- {x:2180,y:1960,rx:300,ry:58,t:6,name:'Great Zahar Desert',lx:2180,ly:1965},
- {x:2350,y:1730,rx:45,ry:28,lake:1,name:'Lake Sahra',lx:2350,ly:1734},
- {x:2715,y:800,rx:38,ry:130,t:3,name:'Frostfang Mountains',lx:2715,ly:980},
- {x:2960,y:1080,rx:80,ry:110,t:2,name:'Pale Woods',lx:2960,ly:990},
+const TERRAIN_LL=[
+ {ll:[-116,53],r:[4,5],t:3,name:'Rocky Mountains'},{ll:[-108,40],r:[3.5,5],t:3,name:'Southern Rockies'},
+ {ll:[-100,57],r:[16,5],t:2,name:'Boreal Forest'},{ll:[-99,44],r:[4.5,4],t:1,name:'Great Plains'},
+ {ll:[-80.5,38],r:[2.5,4],t:4,name:'Appalachians'},{ll:[-104.5,24],r:[2.5,4.5],t:3,name:'Sierra Madre'},
+ {ll:[-62,-6],r:[11,6],t:2,name:'Great Jungle'},{ll:[-69.5,-22],r:[2.2,12],t:3,name:'Andes'},{ll:[-63,-35],r:[4.5,3.5],t:1,name:'Pampas'},
+ {ll:[10,47],r:[3.2,1.1],t:3,name:'Alps'},{ll:[14,64],r:[3,4],t:3,name:'Northern Fells'},{ll:[59.5,58],r:[1.4,7],t:3,name:'Ural Mountains'},
+ {ll:[100,62],r:[22,5.5],t:2,name:'Taiga'},{ll:[75,61],r:[6,2.5],t:5,name:'Great Marsh'},
+ {ll:[10,23],r:[18,6.5],t:6,name:'Sahara'},{ll:[46,22],r:[5.5,4.5],t:6,name:'Arabian Desert'},{ll:[22,-1],r:[7,5],t:2,name:'Congo Jungle'},
+ {ll:[22,-23],r:[4,3.5],t:6,name:'Kalahari'},{ll:[39,9],r:[2.5,3],t:4,name:'Highlands'},{ll:[-5,31.5],r:[3.5,1.3],t:3,name:'Atlas'},
+ {ll:[88,31],r:[7,2],t:3,name:'Himalayas'},{ll:[105,43],r:[7.5,2.5],t:6,name:'Gobi'},{ll:[77,16],r:[3.5,3.5],t:4,name:'Deccan'},
+ {ll:[55,32.5],r:[5,3.5],t:4,name:'Zagros'},{ll:[133,-25],r:[11,5.5],t:6,name:'Outback'},
+ {ll:[-87.6,47.6],r:[3.3,0.8],lake:1,name:'Lake Superior'},{ll:[-86.9,44.2],r:[0.7,1.6],lake:1,name:'Lake Michigan'},
+ {ll:[-82.3,44.8],r:[1.1,1],lake:1,name:'Lake Huron'},{ll:[-81.2,42.2],r:[1.9,0.45],lake:1,name:'Lake Erie'},
+ {ll:[34.6,43.3],r:[6,1.9],lake:1,name:'Black Sea'},{ll:[50.6,41.8],r:[2.2,4.1],lake:1,name:'Caspian Sea'},
+ {ll:[33,-1.2],r:[1.1,1.1],lake:1,name:'Lake Victoria'},{ll:[108.2,53.5],r:[1,1.6],lake:1,name:'Lake Baikal'},{ll:[60,45],r:[1.1,0.9],lake:1,name:'Aral Sea'},
 ];
+const SEA_LABELS=[['ATLANTIC OCEAN',-38,30],['ATLANTIC OCEAN',-18,-22],['PACIFIC OCEAN',-140,10],['PACIFIC OCEAN',168,25],['INDIAN OCEAN',78,-18],
+ ['ARCTIC OCEAN',-5,77],['SOUTHERN OCEAN',60,-55],['SOUTHERN OCEAN',-110,-55],['MEDITERRANEAN SEA',18,34.4],['CARIBBEAN SEA',-76,15]];
+// ---- project everything to map pixels ----
+const LAND=LAND_LL.map(p=>p.map(([lo,la])=>proj(lo,la)));
+const CITY_DEFS=CITY_LL.map(c=>{const [x,y]=proj(c.ll[0],c.ll[1]);return {...c,x,y};});
+const RIVERS=RIVERS_LL.map(r=>({name:r.name,pts:r.pts.map(p=>proj(p[0],p[1])),label:proj(r.label[0],r.label[1])}));
+const TERRAIN=TERRAIN_LL.map(e=>{const [x,y]=proj(e.ll[0],e.ll[1]);const rx=degX(e.r[0]),ry=degY(e.r[1],e.ll[1]);
+ return {x,y,rx,ry,t:e.t,lake:e.lake,name:e.name,lx:x,ly:y+(e.lake?4:0)};});
+for(const n of NATIONS)n.label=proj(n.label[0],n.label[1]);
+
 // ---- deterministic randomness for the map (seeded, so the map is the same every game) ----
 function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 // wiggly blob edge: radius multiplier at a given angle, fixed per feature
@@ -323,11 +370,11 @@ function blobPts(e){const p=[];for(let k=0;k<72;k++){const a=k/72*Math.PI*2,r=bl
 // Natural coastlines: midpoint displacement on every edge. Each edge is generated in a canonical direction from
 // a seed based on its endpoints, so a border shared by two nations wiggles identically for both of them.
 // Wiggles are damped near cities so no town ends up in the sea, and map-edge lines stay straight.
-function roughen(poly,amp=.2){const out=[];
- const nearCity=(x,y)=>CITY_DEFS.some(c=>Math.hypot(c.x-x,c.y-y)<85*K);
+function roughen(poly,amp=.2,cap=45){const out=[];
+ const nearCity=(x,y)=>CITY_DEFS.some(c=>Math.hypot(c.x-x,c.y-y)<40);
  const edge=(x,v)=>v===0||(x?v===W:v===H);
  function disp(P,Q,rng,acc){const dx=Q[0]-P[0],dy=Q[1]-P[1],L=Math.hypot(dx,dy);if(L<14)return;
-  let o=(rng()*2-1)*L*amp;o=clamp(o,-45,45);const mx=(P[0]+Q[0])/2,my=(P[1]+Q[1])/2;if(nearCity(mx,my))o*=.12;
+  let o=(rng()*2-1)*L*amp;o=clamp(o,-cap,cap);const mx=(P[0]+Q[0])/2,my=(P[1]+Q[1])/2;if(nearCity(mx,my))o*=.12;
   const M=[mx-dy/L*o,my+dx/L*o];disp(P,M,rng,acc);acc.push(M);disp(M,Q,rng,acc);}
  for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];out.push(a);
   if((a[0]===b[0]&&(edge(1,a[0])))||(a[1]===b[1]&&edge(0,a[1])))continue;
@@ -340,7 +387,7 @@ function meander(pts){const out=[pts[0]];// rivers: same idea, smaller wiggles
   (function d(A,B){const dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<16)return;const o=(rng()*2-1)*L*.18,M=[(A[0]+B[0])/2-dy/L*o,(A[1]+B[1])/2+dx/L*o];d(A,M);seg.push(M);d(M,B);})(P,Q);
   out.push(...seg,Q);}return out;}
 // shown on the start screen; update it with each feature or fix so testers know which build they have
-const VERSION='Wide map, all 9 nations at war, starts zoomed out · Dec 7, 2026';
+const VERSION='Real-world continents, fairer computer nations · Dec 7, 2026';
 const touchDev=('ontouchstart' in window)||navigator.maxTouchPoints>0;// phone / tablet: show tap-style help and the on-map buttons
 if(touchDev)document.body.classList.add('touch');
 // Full screen on phones/tablets. Browsers only allow it from a tap, so go full screen on the player's first tap
@@ -397,16 +444,8 @@ const DIFFS={easy:{mult:.75,aggro:0,fc:.4,label:'Easy'},normal:{mult:1,aggro:40,
 // ================= HELPERS =================
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
-// scaleWorld: the map data above is in the older, smaller coordinates; stretch it to the full world size
-(function scaleWorld(){const s=p=>{p[0]=kx(p[0]);p[1]=kx(p[1]);};
- for(const n of NATIONS){n.poly.forEach(s);s(n.label);}
- NEUTRAL.forEach(s);
- for(const c of CITY_DEFS){c.x=kx(c.x);c.y=kx(c.y);}
- for(const r of RIVERS){r.pts.forEach(s);s(r.label);}
- for(const e of TERRAIN)for(const k of ['x','y','rx','ry','lx','ly'])e[k]=kx(e[k]);})();
-// shape the world once at load (deterministic): natural coasts/borders, meandering rivers
-for(const n of NATIONS)n.poly=roughen(n.poly);
-NEUTRAL.splice(0,NEUTRAL.length,...roughen(NEUTRAL));
+// shape the world once at load (deterministic): slightly natural coastlines, meandering rivers
+for(let k=0;k<LAND.length;k++)LAND[k]=roughen(LAND[k],.1,6);
 for(const r of RIVERS)r.pts=meander(r.pts);
 const LAKES=TERRAIN.filter(e=>e.lake),LAND_T=TERRAIN.filter(e=>!e.lake);
 const rnd=r=>(Math.random()*2-1)*r;
@@ -422,22 +461,28 @@ function clipHalf(poly,a,b){const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,nx=b.x-a.x,ny=b.
 // ================= GRID & PATHFINDING =================
 const gType=new Uint8Array(GW*GH),gNat=new Int8Array(GW*GH).fill(-1),gTerr=new Uint8Array(GW*GH),gRiver=new Uint8Array(GW*GH),gRoad=new Uint8Array(GW*GH);
 let ROADS=[];
+let LAND_MASK=null,NEAR_CITY=null;
+function buildLand(){// which grid squares are land (scanline fill of every coastline), and the nearest city to each
+ LAND_MASK=new Uint8Array(GW*GH);NEAR_CITY=new Int16Array(GW*GH).fill(-1);
+ for(let gy=0;gy<GH;gy++){const y=gy*CS+CS/2;
+  for(const P of LAND){const xs=[];for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>y)!==(b[1]>y))xs.push(a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1]));}
+   xs.sort((p,q)=>p-q);for(let k=0;k+1<xs.length;k+=2){const g0=Math.max(0,Math.ceil(xs[k]/CS-.5)),g1=Math.min(GW-1,Math.floor(xs[k+1]/CS-.5));for(let gx=g0;gx<=g1;gx++)LAND_MASK[gy*GW+gx]=1;}}}
+ for(let i=0;i<GW*GH;i++){if(!LAND_MASK[i])continue;const x=cellX(i),y=cellY(i);let b=-1,bd=1e18;
+  for(let k=0;k<CITY_DEFS.length;k++){const c=CITY_DEFS[k],d=(c.x-x)*(c.x-x)+(c.y-y)*(c.y-y);if(d<bd){bd=d;b=k;}}NEAR_CITY[i]=b;}}
 function buildGrid(){
  ROADS=ROAD_NAMES.map(([a,b])=>{const A=CITY_DEFS.find(c=>c.name===a),B=CITY_DEFS.find(c=>c.name===b);const r=[[A.x,A.y],[B.x,B.y]];r.on=()=>isActive(A.n)&&isActive(B.n);return r;});
- for(let gy=0;gy<GH;gy++)for(let gx=0;gx<GW;gx++){
-  const i=gy*GW+gx,x=gx*CS+CS/2,y=gy*CS+CS/2;
-  let nat=-1;for(const n of NATIONS)if(isActive(n.id)&&pip(x,y,n.poly)){nat=n.id;break;}
-  gNat[i]=-1;
-  if(nat>=0){gType[i]=1;gNat[i]=nat;}else if(pip(x,y,NEUTRAL)||NATIONS.some(n=>!isActive(n.id)&&pip(x,y,n.poly)))gType[i]=2;else gType[i]=0;
-  gTerr[i]=0;gRiver[i]=0;gRoad[i]=0;
-  if(gType[i]!==1)continue;
-  if(LAKES.some(e=>inBlob(x,y,e))){gType[i]=0;gNat[i]=-1;continue;}// lakes: water nobody can march through
+ if(!LAND_MASK)buildLand();
+ for(let i=0;i<GW*GH;i++){const x=cellX(i),y=cellY(i);
+  gNat[i]=-1;gTerr[i]=0;gRiver[i]=0;gRoad[i]=0;
+  if(!LAND_MASK[i]||LAKES.some(e=>inBlob(x,y,e))){gType[i]=0;continue;}// sea and lakes
+  gType[i]=1;gNat[i]=CITY_DEFS[NEAR_CITY[i]].n;
   for(const e of LAND_T)if(inBlob(x,y,e)){gTerr[i]=e.t;break;}
   for(const r of RIVERS)if(distLine(x,y,r.pts)<8)gRiver[i]=1;
   for(const r of ROADS)if(r.on()&&distLine(x,y,r)<7)gRoad[i]=1;
  }
  buildComps();
 }
+
 // Connected areas for each kind of movement (land, armor, sea, small boats). Lets a route search to another
 // continent fail at once instead of flooding the whole map first. Passability only changes when the grid is rebuilt.
 const gComp=new Map();
@@ -553,17 +598,20 @@ function initState(){
  for(const c of cities)cityGeo(c);
  units=[];fx=[];fallout=[];time=0;uid=1;nukeAim=false;peaceUntil=72;peaceOver=false;
  for(const n of nations){const cap=n.capital;
-  if(n.late){const F=LATE_FORCES[n.id];for(const c of cities)if(c.owner===n.id){for(const k of (c===cap?F.cap:F.city))spawnAt(k,n.id,c);if(c.port&&c!==cap)for(const k of F.port)spawnAt(k,n.id,c);}continue;}// AI-only nations: their own armies
   for(let k=0;k<3;k++)spawnAt('inf',n.id,cap);spawnAt('tank',n.id,cap);spawnAt('art',n.id,cap);spawnAt('aa',n.id,cap);spawnAt('ftr',n.id,cap);
   for(const c of cities)if(c.owner===n.id&&c!==cap)spawnAt('inf',n.id,c);
   const port=cities.find(c=>c.owner===n.id&&c.port);if(port)spawnAt('dd',n.id,port);
  }
 }
-function makeCity(d,i){const g=NATIONS[d.n].late?(d.cap?320:200):d.cap?240:d.farm?90:140;
+function makeCity(d,i){const g=d.cap?240:d.farm?90:140;
  return {id:i,name:d.name,x:d.x,y:d.y,isCity:true,owner:d.n,orig:d.n,port:!!d.port,industry:!!d.ind,farm:!!d.farm,highland:!!d.hl,
   garMax:g,gar:g,queue:[],cd:Math.random(),lastHit:-99,capN:-1,capT:0,region:null,seaPt:null,seaD:1e9};}
-function cityGeo(c){// region = voronoi cell within its original nation; seaPt = nearest water for ships
- let p=NATIONS[c.orig].poly.slice();for(const d of cities)if(d!==c&&d.orig===c.orig)p=clipHalf(p,c,d);c.region=p;
+function cellRegion(c,all){// the land nearest this city: its Voronoi cell (clipped to the map), and the neighbour across each edge
+ let p=[[0,0],[W,0],[W,H],[0,H]];for(const d of all)if(d&&d!==c)p=clipHalf(p,c,d);c.region=p;c.edges=[];
+ for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,dc=Math.hypot(mx-c.x,my-c.y);let nb=null,bd=1.5;
+  for(const d of all)if(d&&d!==c){const e=Math.abs(Math.hypot(mx-d.x,my-d.y)-dc);if(e<bd){bd=e;nb=d;}}if(nb)c.edges.push([a,b,nb.id]);}}
+function cityGeo(c){// region = Voronoi cell among all cities; seaPt = nearest water for ships
+ cellRegion(c,cities);
  const s=nearestPass(cellOf(c.x,c.y),CF.sea,14);if(s>=0){c.seaPt={x:cellX(s),y:cellY(s)};c.seaD=dist(c,c.seaPt);}}
 const LATE_FORCES={4:{cap:['inf','inf','inf','inf','inf','tank','tank','tank','art','art','aa','aa','ftr','ftr','bmb'],city:['inf','inf','tank'],port:['dd']},
  5:{cap:['inf','inf','inf','inf','art','art','aa','aa','ftr','ftr','bmb','bb','dd'],city:['inf','inf','aa'],port:['dd']},
@@ -593,7 +641,7 @@ function cityIncome(c){if(fallout.length&&inFallout(c.x,c.y,12))return 0;return 
 // national traits (see NATIONS perk/flaw)
 // strengths (perks, "best at") only help the human player; weaknesses & limits apply to everyone
 function costOf(n,k){return Math.round(UT[k].cost*(n===3&&isHuman(n)&&(k==='tank'||k==='art')?.8:1));}
-function buildMult(n){return n===0?1.2:n===1&&isHuman(n)?.75:n===3&&cities[IRONRIDGE].owner!==3?1.5:1;}
+function buildMult(n){return (NATIONS[n].late?1.25:1)*(n===0?1.2:n===1&&isHuman(n)?.75:n===3&&cities[IRONRIDGE].owner!==3?1.5:1);}// computer-run nations build 25% slower
 const isGood=(n,k)=>isHuman(n)&&NATIONS[n].good.includes(k);
 function unitCount(n,k){let s=0;for(const u of units)if(!u.dead&&u.nation===n&&u.type===k)s++;for(const c of cities)if(c.owner===n)for(const q of c.queue)if(q.type===k)s++;return s;}
 const atLimit=(n,k)=>{const m=NATIONS[n].limit[k];return m!=null&&unitCount(n,k)>=m;};
@@ -954,7 +1002,7 @@ let terrBuilt=false;
 const cam={x:0,y:0,z:1};let vw=800,vh=600;
 function polyPath(m,p){m.beginPath();m.moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length;i++)m.lineTo(p[i][0],p[i][1]);m.closePath();}
 function polyAdd(m,p){m.moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length;i++)m.lineTo(p[i][0],p[i][1]);m.closePath();}
-const LAND_POLYS=()=>[NEUTRAL,...NATIONS.map(n=>n.poly)];
+const LAND_POLYS=()=>LAND;
 // ---- static terrain layer: sea, coasts, ground, forests, mountains, lakes, rivers. Painted once. ----
 function buildTerrain(){terrCv.width=W*MS;terrCv.height=H*MS;const m=terrCv.getContext('2d');m.setTransform(MS,0,0,MS,0,0);
  const R=mulberry(20261117);
@@ -963,7 +1011,7 @@ function buildTerrain(){terrCv.width=W*MS;terrCv.height=H*MS;const m=terrCv.getC
  m.strokeStyle='rgba(255,255,255,.16)';m.lineWidth=1.2;for(let k=0;k<700;k++){const x=R()*W,y=R()*H,w=8+R()*10;m.beginPath();m.arc(x,y,w,Math.PI*1.2,Math.PI*1.8);m.stroke();}
  // shallow water & beaches along every coast
  m.lineJoin='round';m.lineCap='round';
- for(const [w,c] of [[70,'rgba(170,215,232,.35)'],[42,'rgba(185,225,238,.5)'],[20,'rgba(205,236,244,.7)'],[7,'#eadfb5']]){m.strokeStyle=c;m.lineWidth=w;for(const P of LAND_POLYS()){polyPath(m,P);m.stroke();}}
+ for(const [w,c] of [[40,'rgba(170,215,232,.35)'],[24,'rgba(185,225,238,.5)'],[12,'rgba(205,236,244,.7)'],[4,'#eadfb5']]){m.strokeStyle=c;m.lineWidth=w;for(const P of LAND_POLYS()){polyPath(m,P);m.stroke();}}
  // land base
  m.fillStyle='#d9e2bd';m.beginPath();for(const P of LAND_POLYS())polyAdd(m,P);m.fill();
  m.save();m.beginPath();for(const P of LAND_POLYS())polyAdd(m,P);m.clip();
@@ -1008,28 +1056,25 @@ function label(m,txt,x,y,font,col,halo){m.font=font;m.textAlign='center';m.lineJ
 // ---- overlay layer: roads, names, greyed-out lands. Only changes when a nation rises, so it is cached. ----
 const overCv=document.createElement('canvas');let overKey='';
 function buildOverlay(){overCv.width=W*MS;overCv.height=H*MS;const m=overCv.getContext('2d');m.setTransform(MS,0,0,MS,0,0);
- for(const P of [NEUTRAL,...NATIONS.filter(n=>!isActive(n.id)).map(n=>n.poly)]){m.fillStyle='rgba(170,160,140,.45)';polyPath(m,P);m.fill();
-  m.save();polyPath(m,P);m.clip();m.strokeStyle='rgba(110,100,80,.18)';m.lineWidth=1;m.beginPath();for(let k=-H;k<W;k+=14){m.moveTo(k,0);m.lineTo(k+H,H);}m.stroke();m.restore();}
+ m.save();m.beginPath();for(const P of LAND)polyAdd(m,P);m.clip();// borders and roads only on land
  m.lineJoin='round';m.lineCap='round';
- m.strokeStyle='rgba(70,80,86,.75)';m.lineWidth=1.8;m.setLineDash([10,5,2,5]);for(const n of NATIONS)if(isActive(n.id)){polyPath(m,n.poly);m.stroke();}m.setLineDash([]);
+ m.strokeStyle='rgba(70,80,86,.75)';m.lineWidth=1.8;m.setLineDash([10,5,2,5]);m.beginPath();for(const c of cities)for(const [a,b,id] of c.edges||[])if(id>c.id&&CITY_DEFS[id].n!==c.orig){m.moveTo(a[0],a[1]);m.lineTo(b[0],b[1]);}m.stroke();m.setLineDash([]);
  m.strokeStyle='rgba(250,246,232,.9)';m.lineWidth=5;m.beginPath();for(const r of ROADS)if(r.on()){m.moveTo(r[0][0],r[0][1]);m.lineTo(r[1][0],r[1][1]);}m.stroke();
- m.strokeStyle='#8c7f69';m.lineWidth=2.2;m.beginPath();for(const r of ROADS)if(r.on()){m.moveTo(r[0][0],r[0][1]);m.lineTo(r[1][0],r[1][1]);}m.stroke();
+ m.strokeStyle='#8c7f69';m.lineWidth=2.2;m.beginPath();for(const r of ROADS)if(r.on()){m.moveTo(r[0][0],r[0][1]);m.lineTo(r[1][0],r[1][1]);}m.stroke();m.restore();
  for(const e of TERRAIN)label(m,e.name,e.lx,e.ly,`italic ${e.lake?13:14}px Georgia,serif`,e.lake?'#2c5f7d':'#3c4a42','rgba(255,255,255,.6)');
  for(const r of RIVERS)label(m,r.name,r.label[0],r.label[1],'italic 14px Georgia,serif','#2c5f7d','rgba(255,255,255,.6)');
- m.save();m.letterSpacing='6px';for(const n of NATIONS)if(isActive(n.id))label(m,n.name.toUpperCase(),n.label[0],n.label[1],'bold 40px Georgia,serif','rgba(40,52,60,.72)','rgba(255,255,255,.35)');
- m.letterSpacing='8px';for(const [t,x,y] of [['WESTERN SEA',150,600],['SOUTHERN SEA',1150,1550],['NORTHERN OCEAN',2800,190],['SOUTHERN OCEAN',600,2085]])label(m,t,kx(x),kx(y),'italic 22px Georgia,serif','rgba(40,80,110,.6)');m.restore();
- label(m,'NORTHERN HIGHLANDS (neutral – impassable)',kx(1290),kx(34),'bold 17px system-ui,sans-serif','#6f6655','rgba(255,255,255,.5)');
- if(!isActive(4)){m.save();m.translate(kx(2320),kx(700));m.rotate(Math.PI/2);label(m,'EASTERN LANDS',0,0,'bold 26px Georgia,serif','#6f6655','rgba(255,255,255,.5)');m.restore();}
- if(!isActive(5))label(m,'UNCHARTED ISLE',kx(312),kx(320),'bold 20px Georgia,serif','#6f6655','rgba(255,255,255,.5)');
- m.save();m.translate(kx(2510),kx(1000));m.rotate(Math.PI/2);m.letterSpacing='8px';label(m,'EASTERN STRAIT',0,0,'italic 22px Georgia,serif','rgba(40,80,110,.6)');m.restore();}
+ m.save();m.letterSpacing='6px';for(const n of NATIONS)if(isActive(n.id))label(m,n.name.toUpperCase(),n.label[0],n.label[1],'bold 30px Georgia,serif','rgba(40,52,60,.72)','rgba(255,255,255,.35)');
+ m.letterSpacing='8px';for(const [t,lo,la] of SEA_LABELS){const [x,y]=proj(lo,la);label(m,t,x,y,'italic 22px Georgia,serif','rgba(40,80,110,.6)');}m.restore();}
 // ---- ownership: rebuilt whenever a city changes hands, so kept cheap ----
 function buildMap(){if(!terrBuilt)buildTerrain();const key=NATIONS.map(n=>isActive(n.id)?1:0).join('');if(key!==overKey){buildOverlay();overKey=key;}
  mapCv.width=W*MS;mapCv.height=H*MS;const m=mapCv.getContext('2d');m.drawImage(terrCv,0,0);m.setTransform(MS,0,0,MS,0,0);m.lineJoin='round';
+ m.save();m.beginPath();for(const P of LAND)polyAdd(m,P);m.clip();// country colours only on land
  for(const c of cities){m.fillStyle=hexA(nations[c.owner].color,.2);polyPath(m,c.region);m.fill();}
  for(const c of cities)if(c.owner===c.orig){m.strokeStyle=hexA(nations[c.owner].color,.35);m.lineWidth=1.5;polyPath(m,c.region);m.stroke();}
  for(const c of cities)if(c.owner!==c.orig){m.save();polyPath(m,c.region);m.clip();m.strokeStyle=hexA(nations[c.owner].color,.9);m.lineWidth=6;polyPath(m,c.region);m.stroke();m.restore();}// conquered land: thick inner edge
  const mine=player>=0?cities.filter(c=>c.owner===player):[];
- if(mine.length){m.save();m.beginPath();for(const c of mine)polyAdd(m,c.region);m.clip();m.strokeStyle=hexA(nations[player].color,.85);m.lineWidth=8;m.beginPath();for(const n of NATIONS)if(isActive(n.id))polyAdd(m,n.poly);m.stroke();m.restore();}
+ if(mine.length){m.save();m.beginPath();for(const c of mine)polyAdd(m,c.region);m.clip();m.strokeStyle=hexA(nations[player].color,.85);m.lineWidth=8;m.beginPath();for(const c of mine)for(const [a,b,id] of c.edges||[])if(!cities[id]||cities[id].owner!==player){m.moveTo(a[0],a[1]);m.lineTo(b[0],b[1]);}m.stroke();m.restore();}
+ m.restore();
  m.setTransform(1,0,0,1,0,0);m.drawImage(overCv,0,0);
  mapDirty=false;}
 function focusOn(x,y,z){cam.z=z;cam.x=x-vw/z/2;cam.y=y-vh/z/2;clampCam();}
@@ -1334,11 +1379,11 @@ const overlay=document.getElementById('overlay');
 let sPick=3,sDk='normal';
 function showStart(){sPick=3;sDk='normal';started=false;
  const render=()=>{if(started)return;
-  overlay.innerHTML=`<div class="card"><h1>HIGH COMMAND</h1><div style="color:var(--muted);font-size:12px;margin:-6px 0 10px">Version: ${VERSION}</div>${touchDev&&!canFull&&!standalone?'<div style="background:#3a3320;border:1px solid var(--accent);border-radius:6px;padding:8px 10px;font-size:13px;margin:0 0 10px">📱 <b>Play full screen on iPhone:</b> tap the Share button <b>⬆</b>, then <b>Add to Home Screen</b>, and open High Command from your home screen.</div>':''}<p>Nine nations. Three lands. You hold the office of supreme commander — choose your country. Your country's strengths (▲ ★) only work for human commanders – computer-run countries keep their weaknesses and limits, but not their strengths.</p>
+  overlay.innerHTML=`<div class="card"><h1>HIGH COMMAND</h1><div style="color:var(--muted);font-size:12px;margin:-6px 0 10px">Version: ${VERSION}</div>${touchDev&&!canFull&&!standalone?'<div style="background:#3a3320;border:1px solid var(--accent);border-radius:6px;padding:8px 10px;font-size:13px;margin:0 0 10px">📱 <b>Play full screen on iPhone:</b> tap the Share button <b>⬆</b>, then <b>Add to Home Screen</b>, and open High Command from your home screen.</div>':''}<p>Nine nations. One world. You hold the office of supreme commander — choose your country. Your country's strengths (▲ ★) only work for human commanders – computer-run countries keep their weaknesses and limits, but not their strengths.</p>
  <div class="nations">${NATIONS.filter(n=>!n.late).map(n=>`<button class="nbtn ${n.id===sPick?'on':''}" data-n="${n.id}" style="background:linear-gradient(90deg,${hexA(n.color,.35)},#26323c 70%)"><b>${n.name}</b><div>${n.blurb}</div><div class="perk">▲ ${n.perk}</div><div class="flaw">▼ ${n.flaw}</div><div class="perk">★ ${specText(n)[0]}</div><div class="flaw">✖ ${specText(n)[1]}</div></button>`).join('')}</div>
  <div class="diff">Difficulty: ${Object.entries(DIFFS).map(([k,d])=>`<button data-d="${k}" class="${k===sDk?'on':''}">${d.label}</button>`).join('')}</div>
  <button class="go">TAKE COMMAND</button>
- <div class="help">${touchDev?"Tap units to select them (double-tap: all of that type; ▭ Box button: drag a box).<br>Select units, then tap an enemy to attack or the ground to move. Drag to move the map, pinch to zoom.<br>Tap your cities":"Left-click / drag to select units.<br>Select units, then click an enemy to attack or the ground to move.<br>Click your cities"} to build armies, fleets & air wings.<br>Knock a city's garrison to zero, then march infantry or armor in to capture it.<br>Planes patrol a spot and return to base to refuel.<br>Transports carry troops by sea — small ships can sail up rivers.<br>Mountains, forests & hills slow armies but protect infantry. Swamps bog down armor, deserts leave troops exposed, lakes block the way. Roads are fast.<br>Every nation is at war with everyone. Be the last nation standing and nine nations are at war from the first day – four on your continent, five more across the seas.</div></div>`;};
+ <div class="help">${touchDev?"Tap units to select them (double-tap: all of that type; ▭ Box button: drag a box).<br>Select units, then tap an enemy to attack or the ground to move. Drag to move the map, pinch to zoom.<br>Tap your cities":"Left-click / drag to select units.<br>Select units, then click an enemy to attack or the ground to move.<br>Click your cities"} to build armies, fleets & air wings.<br>Knock a city's garrison to zero, then march infantry or armor in to capture it.<br>Planes patrol a spot and return to base to refuel.<br>Transports carry troops by sea — small ships can sail up rivers.<br>Mountains, forests & hills slow armies but protect infantry. Swamps bog down armor, deserts leave troops exposed, lakes block the way. Roads are fast.<br>Every nation is at war with everyone. Be the last nation standing and all nine nations are at war from the first day, across every continent and ocean.</div></div>`;};
  render();overlay.style.display='flex';
  overlay.onclick=e=>{const nb=e.target.closest('[data-n]');if(nb){sPick=+nb.dataset.n;render();return;}
   const db=e.target.closest('[data-d]');if(db){sDk=db.dataset.d;render();return;}
@@ -1385,7 +1430,7 @@ if(/[?&]test/.test(location.search)){
  document.getElementById('testout').textContent=out.join('\n');draw();
 }else{
  nations=NATIONS.map(n=>({...n,alive:true,dormant:false,funds:0,income:0}));cities=CITY_DEFS.map((d,i)=>({id:i,name:d.name,x:d.x,y:d.y,owner:d.n,orig:d.n,port:!!d.port,gar:1,garMax:1,queue:[],region:null}));
- for(const c of cities){let p=NATIONS[c.orig].poly.slice();for(const d of cities)if(d!==c&&d.orig===c.orig)p=clipHalf(p,c,d);c.region=p;}
+ for(const c of cities)cellRegion(c,cities);
  for(const n of nations)n.capital=cities.find(c=>c.owner===n.id&&CITY_DEFS[c.id].cap);
  player=-1;resize();showStart();requestAnimationFrame(frame);
 }
