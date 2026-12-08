@@ -169,7 +169,7 @@ window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award
 <div id="msg"><b>Survive the waves</b><span>Fight through ten waves of demons: 12 in wave 1, 18 in wave 2, then 24 in every wave after that. From wave 4 on they hit harder every wave, so each new wave patches you up with 40 health. Clear each wave to bring on the next. Fight through an abandoned small town: Main Street, crashed cars, a strip mall, the housing district, and the big town square, all sealed inside a quarantine fence. WASD to move, mouse or arrow keys to turn, hold click to fire · Space to jump. M mutes all sound, N turns the music on or off. Ammo is short: grab the glowing ammo crates on car hoods and out in the open (yellow on the minimap). Choose your weapon:</span><div class="pick"><button data-w="rifle"><strong>Assault rifle</strong>Full auto · 32-round magazine · 96 total rounds</button><button data-w="shotgun"><strong>Shotgun</strong>15-pellet blast · 5-shell tube · 15 total shells</button></div><small id="cred">Sound effects from OpenGameArt.org: gunshots by Tabasco / Vincent Sevedge (CC-BY 3.0), reloads by SpringySpringo, zombies by artisticdude and ianzazz (CC0). Music: "rocky musicloop" by johndekale (CC0).</small></div>
 </div>
 <div id="hud"><div id="kl">Wave 1/10 · 12 left</div></div>
-<p class="help">W/A/S/D move · double-tap W to sprint · mouse, trackpad or arrow keys look · hold click to fire · Space to jump · press R to reload. Escape releases the cursor.</p>
+<p class="help">W/A/S/D move · double-tap W to sprint (3 s, then 5 s rest) · mouse, trackpad or arrow keys look · hold click to fire · Space to jump · press R to reload. Escape releases the cursor.</p>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 <script>
 // Hellhall sound effects (AAC, mono 22 kHz), embedded so the game stays one file. Sources and licences: see the SOUND CREDITS comment in the game script.
@@ -1002,7 +1002,7 @@ function showCrate(a,v){a.on=v;a.g.visible=v;if(a.blob)a.blob.visible=v}
 function restockAmmo(){AMMO.forEach(function(a){showCrate(a,true)})}
 function updateAmmo(dt,t){AMMO.forEach(function(a,i){if(!a.on)return;a.f.position.y=(a.car?.1:.15)+.025*Math.sin(t*2.2+i);a.f.rotation.y=t*.8+i;
  if(Math.hypot(P.x-a.x,P.y-a.y)<a.r){showCrate(a,false);var add=MAG_SIZE[wp];P.reserve+=add;HM={t:'+'+add+(wp==='shotgun'?' SHELLS':' AMMO'),tm:.9};hudStat();sfx("pump",{rate:1.25,vol:.6})}})}
-function reset(){PEL=[];pitch=0;camKick=0;reloadActive=false;reloadElapsed=0;reloadDuration=0;reloadTarget=0;reloadLoaded=0;reloadCommitted=false;wave=1;waveDelay=-1;waveNotice=1.8;waveBanner.textContent='WAVE 1';waveBanner.style.display='block';P={x:START[0],y:START[1],a:Math.PI/2,hp:100,mag:MAG_SIZE[wp],reserve:TOTAL_AMMO[wp]-MAG_SIZE[wp]};if(window.FSArcade&&FSArcade.bonus()>=3)P.reserve+=MAG_SIZE[wp];blood.clear();dust.clear();makeWaveEnemies(WAVE_COUNTS[0]);restockAmmo();hudStat()}
+function reset(){sprT=0;sprLock=0;sprint=false;if(sprBar)sprBar.style.display='none';PEL=[];pitch=0;camKick=0;reloadActive=false;reloadElapsed=0;reloadDuration=0;reloadTarget=0;reloadLoaded=0;reloadCommitted=false;wave=1;waveDelay=-1;waveNotice=1.8;waveBanner.textContent='WAVE 1';waveBanner.style.display='block';P={x:START[0],y:START[1],a:Math.PI/2,hp:100,mag:MAG_SIZE[wp],reserve:TOTAL_AMMO[wp]-MAG_SIZE[wp]};if(window.FSArcade&&FSArcade.bonus()>=3)P.reserve+=MAG_SIZE[wp];blood.clear();dust.clear();makeWaveEnemies(WAVE_COUNTS[0]);restockAmmo();hudStat()}
 function kill(e){e.alive=false;var ax=e.x-P.x,ay=e.y-P.y,al=Math.hypot(ax,ay)||1,pow=wp==='shotgun'?1.6:1;ax/=al;ay/=al;e.kx=ax*6*pow;e.ky=ay*6*pow;e.vz=(3+Math.random())*pow;e.z=0;e.fy=Math.atan2(-ax,-ay);sfx("death",{at:e,rate:rv(.85,1.05)})}
 function dmg(e,z){var h=z==='head'?4:z==='chest'?1.5:.6;if(z==='head'||z==='chest')e.hp-=h;else e.hp=Math.max(.5,e.hp-h);e.pain=.15;if(z==='head')HM={t:'HEADSHOT',tm:.6};
 if(z==='armL'||z==='armR'){var k=z==='armL'?'aL':'aR';if(!e[k]){e[k]=true;HM={t:'ARM OFF',tm:.6};spawnArmGib(e,k==='aL'?-1:1)}}
@@ -1024,7 +1024,7 @@ function shoot(ox,oy){var dir=new THREE.Vector3(Math.tan(ox),Math.tan(oy),-1).no
  for(var i=0;i<hits.length;i++){var u=hits[i].object.userData;if(!u.e.alive)continue;if((u.zone==='armL'&&u.e.aL)||(u.zone==='armR'&&u.e.aR))continue;best=hits[i];break}
  PEL.push({o:org,d:dir,dist:best?best.distance:tMax,tr:0,v:wp==='shotgun'?34:70,kind:best?'flesh':kind});
  if(best)dmg(best.object.userData.e,best.object.userData.zone)}
-function update(dt){var fw=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),st=(keys.KeyD?1:0)-(keys.KeyA?1:0),run=sprint&&fw>0,s=3.9*dt*(run?1.6:1);// double-tap W (or Up) and hold to sprint
+function update(dt){var fw=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),st=(keys.KeyD?1:0)-(keys.KeyA?1:0),run=sprint&&fw>0&&!sprLock,s=3.9*dt*(run?1.6:1);sprTick(run,dt);// double-tap W (or Up) and hold to sprint
 var tf=run?66:58;if(Math.abs(camera.fov-tf)>.05){camera.fov+=(tf-camera.fov)*Math.min(1,dt*8);camera.updateProjectionMatrix()}
 if(keys.ArrowLeft)P.a-=2.2*dt;if(keys.ArrowRight)P.a+=2.2*dt;
 var ca=Math.cos(P.a),sa=Math.sin(P.a);if(fw||st){move((ca*fw-sa*st)*s,(sa*fw+ca*st)*s);bob+=dt*(run?15:11)}
@@ -1047,7 +1047,7 @@ document.getElementById('kl').textContent='Wave '+wave+'/'+WAVE_COUNTS.length+' 
 if(P.hp<=0)end('You died','You were overwhelmed. Click to play again.');
 // Out of ammo is not game over: the gun stays empty until you walk over an ammo crate.
 else if(P.mag<=0&&P.reserve<=0&&!reloadActive&&(!HM||HM.tm<=0||HM.t===NOAMMO))HM={t:NOAMMO,tm:.3};}
-function end(t,s){state='over';if(window.FSArcade&&t==="All waves cleared"){FSArcade.award("hh-clear");if(wp==="shotgun")FSArcade.award("hh-shotgun")}musicStop();waveBanner.style.display='none';document.body.classList.remove('game-active');md=false;autoStart(t,s);msg.style.display='flex';if(document.pointerLockElement)document.exitPointerLock()}
+function end(t,s){state='over';if(sprBar)sprBar.style.display='none';if(window.FSArcade&&t==="All waves cleared"){FSArcade.award("hh-clear");if(wp==="shotgun")FSArcade.award("hh-shotgun")}musicStop();waveBanner.style.display='none';document.body.classList.remove('game-active');md=false;autoStart(t,s);msg.style.display='flex';if(document.pointerLockElement)document.exitPointerLock()}
 
 // ---------- drawing ----------
 var gv=new THREE.Vector3(),gv2=new THREE.Vector3(),gv3=new THREE.Vector3();
@@ -1172,8 +1172,12 @@ document.addEventListener('mousemove',function(e){
  }
  var k=locked?.0025:.008;P.a+=dx*k;pitch=Math.max(-1.3,Math.min(1.3,pitch-dy*k));
 });
-document.addEventListener('keydown',function(e){keys[e.code]=true;if(e.code==='Space'&&!e.repeat)jumpQ=true;if((e.code==='KeyW'||e.code==='ArrowUp')&&!e.repeat){var tn=performance.now();if(tn-lastW<300)sprint=true;lastW=tn}if(e.code==='KeyR'){e.preventDefault();if(!e.repeat)beginReload()}if(e.code==="KeyP"&&!e.repeat)FPS.on^=1;if(e.code==="KeyM"&&!e.repeat)sndMute();if(e.code==="KeyN"&&!e.repeat)musicToggle();if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(e.code)>-1)e.preventDefault()});
-var sprint=false,lastW=-1e9,jumpQ=false;
+document.addEventListener('keydown',function(e){keys[e.code]=true;if(e.code==='Space'&&!e.repeat)jumpQ=true;if((e.code==='KeyW'||e.code==='ArrowUp')&&!e.repeat){var tn=performance.now();if(tn-lastW<300&&!sprLock)sprint=true;lastW=tn}if(e.code==='KeyR'){e.preventDefault();if(!e.repeat)beginReload()}if(e.code==="KeyP"&&!e.repeat)FPS.on^=1;if(e.code==="KeyM"&&!e.repeat)sndMute();if(e.code==="KeyN"&&!e.repeat)musicToggle();if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(e.code)>-1)e.preventDefault()});
+var sprint=false,lastW=-1e9,jumpQ=false,sprT=0,sprLock=0,sprBar=null;
+// sprint lasts 3 s, then you must wait 5 s; stopping early refills it (full again after 5 s)
+function sprTick(run,dt){if(run){sprT+=dt;if(sprT>=3){sprT=3;sprLock=5;sprint=false}}else if(sprLock>0){sprLock-=dt;if(sprLock<=0){sprLock=0;sprT=0}}else sprT=Math.max(0,sprT-dt*.6);sprShow()}
+function sprShow(){if(!sprBar){sprBar=document.createElement('div');sprBar.style.cssText='position:fixed;left:50%;bottom:64px;width:160px;height:8px;margin-left:-80px;border-radius:4px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.35);z-index:20;pointer-events:none;overflow:hidden';sprBar.innerHTML='<i style="display:block;height:100%;width:100%"></i>';document.body.appendChild(sprBar)}
+ var on=state==='play'&&(sprT>0||sprLock>0),f=sprLock>0?(5-sprLock)/5:(3-sprT)/3;sprBar.style.display=on?'block':'none';var i=sprBar.firstChild;i.style.width=(f*100).toFixed(1)+'%';i.style.background=sprLock>0?'#d8452a':'#ffd54a'}
 document.addEventListener('keyup',function(e){keys[e.code]=false;if(e.code==='KeyW'||e.code==='ArrowUp')sprint=false});addEventListener('blur',function(){sprint=false});
 
 reset();
