@@ -19,8 +19,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#cfdfe7;font-family:sy
 #speed button.on{background:var(--accent);color:#222;border-color:var(--accent)}
 #auto{background:var(--accent);color:#222;border:1px solid var(--accent);padding:4px 9px;border-radius:4px;cursor:pointer;font-size:13px;font-weight:700}
 #auto.off{background:var(--panel2);color:var(--muted);border-color:var(--line);font-weight:400}
-#standings{display:flex;gap:8px;margin-left:auto}
-.chip{display:flex;align-items:center;gap:6px;background:var(--panel2);padding:3px 9px;border-radius:12px;font-size:12px}
+#standings{display:flex;gap:5px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}/* 9 nations: colour + city count, name on hover */
+.chip{display:flex;align-items:center;gap:5px;background:var(--panel2);padding:3px 8px;border-radius:12px;font-size:12px}
 .sw{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px}
 #game{position:absolute;left:0;top:46px;right:290px;bottom:0;cursor:crosshair}
 canvas{display:block}
@@ -211,11 +211,12 @@ window.__errors=[];
 window.addEventListener('error',e=>{window.__errors.push(e.message+' @'+e.lineno);});
 
 // ================= WORLD DATA =================
-// The world is 1.8x the original continent, plus the Southern Continent across the Southern Sea.
-// All map data below is written in the older 2400 x 2300 coordinates and scaled up by K (6/5) at load (see scaleWorld).
+// The world is 1.8x the original continent, plus new lands wrapping round its south and east (Ostara, Zarhan, Hallgard).
+// It is a wide rectangle (3:2) so the whole map fills a normal screen.
+// All map data below is written in the older 3175 x 2125 coordinates and scaled up by K (6/5) at load (see scaleWorld).
 // Polygons are written with straight edges here and
 // roughened into natural coastlines/borders at load (see roughen) – deterministically, so the map is the same every game.
-const K=6/5,W=2880,H=2760,CS=10,GW=W/CS,GH=H/CS,SC=1.5*K;// SC: how much bigger than the original map (scales AI distances)
+const K=6/5,W=3810,H=2550,CS=10,GW=W/CS,GH=H/CS,SC=1.5*K;// SC: how much bigger than the original map (scales AI distances)
 const kx=v=>v*6/5;// old coordinate -> world (exact for the map edges, so they stay straight)
 const NATIONS=[
  {id:0,name:'Demeris',color:'#3d7a58',light:'#dbe9df',poly:[[646.5,52.5],[1908,52.5],[2169,216],[1995,772.5],[1297.5,732],[775.5,648]],label:[1140,190],
@@ -240,16 +241,16 @@ const NATIONS=[
  {id:5,name:'Kestria',late:1,color:'#2a8c8c',light:'#d6eeee',poly:[[165,255],[255,180],[390,168],[483,232.5],[502.5,352.5],[438,450],[300,483],[177,438],[123,348]],label:[310,215],
   blurb:'Island fortress in the Western Sea.',perk:'',flaw:'',good:['dd','bb','bmb'],limit:{},sea:1,
   phase:'Kestria lies across the sea. Your armies cannot march there – build <b>Transports</b> at a port city, load Infantry and Armor, and land them on the island. Warships and bombers can soften its defences first.'},
- // the Southern Continent, across the Southern Sea
- {id:6,name:'Ostara',late:1,color:'#6f8f22',light:'#e3ecc6',poly:[[180,1760],[520,1700],[900,1690],[1080,1760],[1120,2000],[1010,2250],[300,2250],[150,2050]],label:[640,1790],
-  blurb:'Jungle republic of the Southern Continent.',perk:'',flaw:'',good:['inf','dd','sub'],limit:{},sea:1,
-  phase:'Ostara lies across the <b>Southern Sea</b>. Build <b>Transports</b> at a southern port (Southmere, Coldharbor, Seagate), load Infantry and Armor, and land them on its coast. The shortest crossing is <b>the Narrows</b>, south of Easthold.'},
- {id:7,name:'Zarhan',late:1,color:'#a33e7d',light:'#f0d6e6',poly:[[1080,1760],[1250,1600],[1420,1680],[1900,1700],[2250,1780],[2300,2000],[2150,2250],[1010,2250],[1120,2000]],label:[1700,1810],
-  blurb:'Desert empire of the far south.',perk:'',flaw:'',good:['tank','art','bmb'],limit:{},
-  phase:'Zarhan rules the southern deserts. March in across the Ostaran border, or ship troops across <b>the Narrows</b> to Sunport. Its armour is the strongest you will face.'},
+ // the new lands round the south and east, across the Southern Sea and the Eastern Strait
+ {id:6,name:'Ostara',late:1,color:'#6f8f22',light:'#e3ecc6',poly:[[300,1680],[700,1640],[1100,1650],[1450,1700],[1500,1850],[1430,2030],[800,2040],[350,2000],[250,1850]],label:[700,1770],
+  blurb:'Jungle republic across the Southern Sea.',perk:'',flaw:'',good:['inf','dd','sub'],limit:{},sea:1},
+ {id:7,name:'Zarhan',late:1,color:'#a33e7d',light:'#f0d6e6',poly:[[1450,1700],[1800,1640],[2300,1620],[2560,1560],[2700,1500],[2900,1560],[3050,1750],[2950,1980],[2800,2040],[1430,2030],[1500,1850]],label:[2330,1720],
+  blurb:'Desert empire of the far south-east.',perk:'',flaw:'',good:['tank','art','bmb'],limit:{},sea:1},
+ {id:8,name:'Hallgard',late:1,color:'#7a5230',light:'#ecdccb',poly:[[2560,1560],[2620,1200],[2620,700],[2700,420],[2950,380],[3080,600],[3090,1300],[3050,1750],[2900,1560],[2700,1500]],label:[2860,1050],
+  blurb:'Frozen northern kingdom beyond the Eastern Strait.',perk:'',flaw:'',good:['inf','aa','art'],limit:{},sea:1},
 ];
-const isActive=id=>nations.length?!nations[id].dormant:!NATIONS[id].late;
-const NEUTRAL=[[622.5,0],[2400,0],[2400,1404],[2235,1404],[2235,936],[1995,772.5],[2169,216],[1908,52.5],[646.5,52.5],[622.5,52.5]];
+const isActive=id=>nations.length?!nations[id].dormant:true;// every nation is at war from the start
+const NEUTRAL=[[622.5,0],[2400,0],[2400,52.5],[1908,52.5],[646.5,52.5],[622.5,52.5]];// the Northern Highlands strip
 const CITY_DEFS=[
  {name:'Riverbend',x:1237,y:421,n:0,cap:1,hl:1},{name:'Cliffhaven',x:727,y:393,n:0,port:1,hl:1},{name:'Lumaford',x:937,y:592,n:0,hl:1},
  {name:'Greenhollow',x:1515,y:502,n:0,hl:1},{name:'Highcrest',x:1950,y:330,n:0,hl:1},
@@ -266,20 +267,22 @@ const CITY_DEFS=[
  // late nations last: city ids must stay contiguous (cities[] is indexed by id)
  {name:'Valdhold',x:2220,y:495,n:4,cap:1},{name:'Frostmere',x:2205,y:165,n:4},{name:'Stonegate',x:2145,y:720,n:4},{name:'Rask',x:2265,y:1320,n:4,port:1},{name:'Ironwatch',x:2330,y:1010,n:4},
  {name:'Port Kestra',x:307,y:322,n:5,cap:1,port:1},{name:'Gullrock',x:195,y:375,n:5,port:1},{name:'Saltmere',x:427,y:262,n:5,port:1},
- {name:'Solenne',x:600,y:1960,n:6,cap:1},{name:'Marisport',x:400,y:1790,n:6,port:1},{name:'Fernhollow',x:900,y:1850,n:6},{name:'Verdance',x:820,y:2130,n:6},{name:'Tidewell',x:265,y:2110,n:6,port:1},
- {name:'Kesh Zahar',x:1700,y:1950,n:7,cap:1},{name:'Sunport',x:1300,y:1705,n:7,port:1},{name:'Oasis Ryn',x:1420,y:2140,n:7},{name:'Dunemark',x:1980,y:2140,n:7},{name:'Saltreach',x:2150,y:1840,n:7,port:1},
+ {name:'Solenne',x:850,y:1850,n:6,cap:1},{name:'Marisport',x:500,y:1725,n:6,port:1},{name:'Fernhollow',x:1250,y:1760,n:6},{name:'Verdance',x:1050,y:1960,n:6},{name:'Tidewell',x:380,y:1930,n:6,port:1},
+ {name:'Kesh Zahar',x:2100,y:1830,n:7,cap:1},{name:'Sunport',x:1700,y:1705,n:7,port:1},{name:'Oasis Ryn',x:1750,y:1960,n:7},{name:'Dunemark',x:2500,y:1900,n:7},{name:'Saltreach',x:2930,y:1860,n:7,port:1},
+ {name:'Skarholm',x:2850,y:900,n:8,cap:1},{name:'Frostport',x:2760,y:520,n:8,port:1},{name:'Ulfvik',x:2700,y:1150,n:8,port:1},{name:'Granmark',x:2950,y:1250,n:8},{name:'Isvatn',x:3000,y:650,n:8},{name:'Bergholt',x:2800,y:1400,n:8},
 ];
 const RIVERS=[
  {name:'Luma River',pts:[[921,364.5],[1020,499.5],[1045.5,660],[972,787.5],[886.5,897],[732,955.5],[555,1003.5],[415.5,1092],[310.5,1203],[105,1203]],label:[1150,590]},
  {name:'Sera River',pts:[[1603.5,357],[1699.5,483],[1791,642],[1819.5,766.5],[1899,862.5],[2034,969],[2127,1114.5],[2169,1407],[2172,1432.5]],label:[1878,531]},
- {name:'Sol River',pts:[[860,2010],[770,1920],[700,1860],[640,1780],[640,1640]],label:[770,1985]},
+ {name:'Sol River',pts:[[1150,1930],[1050,1850],[960,1770],[900,1700],[880,1590]],label:[1080,1915]},
 ];
 const ROAD_NAMES=[['Aurora','Seagate'],['Aurora','Harveston'],['Harveston','Forge City'],['Riverbend','Forge City'],['Riverbend','Lumaford'],
  ['Lumaford','Cliffhaven'],['Riverbend','Greenhollow'],['Harveston','Southmere'],['Forge City','Seramouth'],['Aurora','Northwatch'],['Forge City','Ironridge'],
  ['Aurora','Brightwater'],['Harveston','Thornfield'],['Marrowgate','Cresthollow'],['Forge City','Coldharbor'],['Ironridge','Highmoor'],
  ['Highcrest','Pinemoor'],['Riverbend','Stonebrook'],['Valdhold','Stonegate'],['Valdhold','Frostmere'],['Rask','Ironwatch'],['Port Kestra','Saltmere'],
  ['Solenne','Marisport'],['Solenne','Verdance'],['Solenne','Fernhollow'],['Solenne','Tidewell'],['Fernhollow','Sunport'],
- ['Kesh Zahar','Sunport'],['Kesh Zahar','Oasis Ryn'],['Kesh Zahar','Dunemark'],['Kesh Zahar','Saltreach']];
+ ['Kesh Zahar','Sunport'],['Kesh Zahar','Oasis Ryn'],['Kesh Zahar','Dunemark'],['Kesh Zahar','Saltreach'],
+ ['Skarholm','Frostport'],['Skarholm','Isvatn'],['Skarholm','Ulfvik'],['Skarholm','Granmark'],['Granmark','Bergholt'],['Bergholt','Dunemark']];
 // terrain types: 0 grassland, 1 open plains, 2 forest, 3 mountains, 4 hills, 5 swamp, 6 desert.  lake:1 = water inside the land.
 // Each feature is an irregular blob around an ellipse (see inBlob), so edges look natural.
 const T_NAMES=['Grassland','Open plains','Forest','Mountains','Hills','Swamp','Desert'];
@@ -302,13 +305,14 @@ const TERRAIN=[
  {x:1495,y:640,rx:62,ry:36,lake:1,name:'Lake Mirren',lx:1495,ly:644},
  {x:1560,y:1185,rx:60,ry:34,lake:1,name:'Silverlake',lx:1560,ly:1189},
  {x:2318,y:330,rx:44,ry:30,lake:1,name:'Frost Lake',lx:2318,ly:334},
- // Southern Continent
- {x:720,y:1930,rx:150,ry:80,t:2,name:'Ostaran Jungle',lx:700,ly:2040},
- {x:360,y:1960,rx:85,ry:60,t:5,name:'Mirewater Swamp',lx:360,ly:2030},
- {x:1240,y:1960,rx:70,ry:50,t:4,name:'Red Mesa',lx:1240,ly:2035},
- {x:1700,y:2110,rx:230,ry:75,t:6,name:'Great Zahar Desert',lx:1700,ly:2115},
- {x:1980,y:1900,rx:45,ry:95,t:3,name:'Sunspine Mountains',lx:1980,ly:2030},
- {x:1500,y:1925,rx:48,ry:30,lake:1,name:'Lake Sahra',lx:1500,ly:1929},
+ // new lands
+ {x:1000,y:1790,rx:160,ry:70,t:2,name:'Ostaran Jungle',lx:1000,ly:1700},
+ {x:560,y:1880,rx:90,ry:55,t:5,name:'Mirewater Swamp',lx:560,ly:1950},
+ {x:1640,y:1830,rx:60,ry:45,t:4,name:'Red Mesa',lx:1640,ly:1900},
+ {x:2180,y:1960,rx:300,ry:58,t:6,name:'Great Zahar Desert',lx:2180,ly:1965},
+ {x:2350,y:1730,rx:45,ry:28,lake:1,name:'Lake Sahra',lx:2350,ly:1734},
+ {x:2715,y:800,rx:38,ry:130,t:3,name:'Frostfang Mountains',lx:2715,ly:980},
+ {x:2960,y:1080,rx:80,ry:110,t:2,name:'Pale Woods',lx:2960,ly:990},
 ];
 // ---- deterministic randomness for the map (seeded, so the map is the same every game) ----
 function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -336,7 +340,7 @@ function meander(pts){const out=[pts[0]];// rivers: same idea, smaller wiggles
   (function d(A,B){const dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<16)return;const o=(rng()*2-1)*L*.18,M=[(A[0]+B[0])/2-dy/L*o,(A[1]+B[1])/2+dx/L*o];d(A,M);seg.push(M);d(M,B);})(P,Q);
   out.push(...seg,Q);}return out;}
 // shown on the start screen; update it with each feature or fix so testers know which build they have
-const VERSION='Bigger map + Southern Continent · Dec 7, 2026';
+const VERSION='Wide map, all 9 nations at war, starts zoomed out · Dec 7, 2026';
 const touchDev=('ontouchstart' in window)||navigator.maxTouchPoints>0;// phone / tablet: show tap-style help and the on-map buttons
 if(touchDev)document.body.classList.add('touch');
 // Full screen on phones/tablets. Browsers only allow it from a tap, so go full screen on the player's first tap
@@ -432,7 +436,19 @@ function buildGrid(){
   for(const r of RIVERS)if(distLine(x,y,r.pts)<8)gRiver[i]=1;
   for(const r of ROADS)if(r.on()&&distLine(x,y,r)<7)gRoad[i]=1;
  }
+ buildComps();
 }
+// Connected areas for each kind of movement (land, armor, sea, small boats). Lets a route search to another
+// continent fail at once instead of flooding the whole map first. Passability only changes when the grid is rebuilt.
+const gComp=new Map();
+function buildComps(){const N=GW*GH,q=new Int32Array(N);
+ for(const cf of Object.values(CF)){let comp=gComp.get(cf);if(!comp){comp=new Int32Array(N);gComp.set(cf,comp);}comp.fill(0);let id=0;
+  for(let s0=0;s0<N;s0++){if(comp[s0]||cf(s0)===Infinity)continue;id++;let h=0,t=0;q[t++]=s0;comp[s0]=id;
+   while(h<t){const c=q[h++],x=c%GW;
+    if(x>0&&!comp[c-1]&&cf(c-1)!==Infinity){comp[c-1]=id;q[t++]=c-1;}
+    if(x<GW-1&&!comp[c+1]&&cf(c+1)!==Infinity){comp[c+1]=id;q[t++]=c+1;}
+    if(c>=GW&&!comp[c-GW]&&cf(c-GW)!==Infinity){comp[c-GW]=id;q[t++]=c-GW;}
+    if(c+GW<N&&!comp[c+GW]&&cf(c+GW)!==Infinity){comp[c+GW]=id;q[t++]=c+GW;}}}}}
 const cellOf=(x,y)=>clamp((y/CS)|0,0,GH-1)*GW+clamp((x/CS)|0,0,GW-1);
 const cellX=c=>(c%GW)*CS+CS/2, cellY=c=>((c/GW)|0)*CS+CS/2;
 // movement cost per terrain type (grass, plains, forest, mountains, hills, swamp, desert)
@@ -496,6 +512,7 @@ function los(a,b,cf){const ax=a%GW,ay=(a/GW)|0,bx=b%GW,by=(b/GW)|0;const lim=Mat
 function astar(sx,sy,tx,ty,cf){
  let s=nearestPass(cellOf(sx,sy),cf),t=cellOf(tx,ty);if(s<0)return null;
  const exact=cf(t)!==Infinity;if(!exact){t=nearestPass(t,cf);if(t<0)return null;}
+ {const cm=gComp.get(cf);if(cm&&cm[s]!==cm[t])return null;}// different continent / sea: no route
  stampN++;const hp=new Heap();const tx_=t%GW,ty_=(t/GW)|0;
  const heur=(x,y)=>{const dx=Math.abs(x-tx_),dy=Math.abs(y-ty_);return (Math.max(dx,dy)+.4142*Math.min(dx,dy))*.6;};
  gS[s]=0;seen[s]=stampN;came[s]=-1;hp.push(s,0);let found=false,it=0;
@@ -528,14 +545,15 @@ function borderCheck(){// marching into enemy territory during the peace starts 
   for(const c of cities)if(c.owner!==u.nation&&nations[c.owner].alive&&pip(u.x,u.y,c.region)){peaceUntil=time;peaceOver=true;
    log(`<b>Your forces crossed into ${nations[c.owner].name}'s territory – war has begun!</b>`,'#e66',u.nation);return;}}}
 function initState(){
- nations=NATIONS.map(n=>({...n,funds:500,income:0,alive:!n.late,dormant:!!n.late,capital:null,target:null,targetT:-999,lost:0,built:0,blockade:false,mem:newMem(),wave:null,auto:true}));
+ nations=NATIONS.map(n=>({...n,funds:500,income:0,alive:true,dormant:false,capital:null,target:null,targetT:-999,lost:0,built:0,blockade:false,mem:newMem(),wave:null,auto:true}));
  profile=loadProfile();
  buildGrid();
- cities=[];CITY_DEFS.forEach((d,i)=>{if(!NATIONS[d.n].late)cities[i]=makeCity(d,i);});
+ cities=[];CITY_DEFS.forEach((d,i)=>{cities[i]=makeCity(d,i);});
  for(const n of nations)n.capital=cities.find(c=>c.owner===n.id&&CITY_DEFS[c.id].cap)||null;
  for(const c of cities)cityGeo(c);
  units=[];fx=[];fallout=[];time=0;uid=1;nukeAim=false;peaceUntil=72;peaceOver=false;
- for(const n of nations){if(n.dormant)continue;const cap=n.capital;
+ for(const n of nations){const cap=n.capital;
+  if(n.late){const F=LATE_FORCES[n.id];for(const c of cities)if(c.owner===n.id){for(const k of (c===cap?F.cap:F.city))spawnAt(k,n.id,c);if(c.port&&c!==cap)for(const k of F.port)spawnAt(k,n.id,c);}continue;}// AI-only nations: their own armies
   for(let k=0;k<3;k++)spawnAt('inf',n.id,cap);spawnAt('tank',n.id,cap);spawnAt('art',n.id,cap);spawnAt('aa',n.id,cap);spawnAt('ftr',n.id,cap);
   for(const c of cities)if(c.owner===n.id&&c!==cap)spawnAt('inf',n.id,c);
   const port=cities.find(c=>c.owner===n.id&&c.port);if(port)spawnAt('dd',n.id,port);
@@ -550,7 +568,8 @@ function cityGeo(c){// region = voronoi cell within its original nation; seaPt =
 const LATE_FORCES={4:{cap:['inf','inf','inf','inf','inf','tank','tank','tank','art','art','aa','aa','ftr','ftr','bmb'],city:['inf','inf','tank'],port:['dd']},
  5:{cap:['inf','inf','inf','inf','art','art','aa','aa','ftr','ftr','bmb','bb','dd'],city:['inf','inf','aa'],port:['dd']},
  6:{cap:['inf','inf','inf','inf','inf','tank','art','aa','aa','ftr','ftr','dd','sub'],city:['inf','inf','aa'],port:['dd']},
- 7:{cap:['inf','inf','inf','inf','tank','tank','tank','tank','art','art','aa','aa','ftr','ftr','bmb','bmb'],city:['inf','tank','aa'],port:['dd']}};
+ 7:{cap:['inf','inf','inf','inf','tank','tank','tank','tank','art','art','aa','aa','ftr','ftr','bmb','bmb'],city:['inf','tank','aa'],port:['dd']},
+ 8:{cap:['inf','inf','inf','inf','inf','tank','tank','art','art','aa','aa','ftr','ftr','dd'],city:['inf','inf','aa'],port:['dd']}};
 function activateGeo(id){// map side of a nation rising: land, cities, regions
  const n=nations[id];n.dormant=false;n.alive=true;buildGrid();
  const fresh=[];CITY_DEFS.forEach((d,i)=>{if(d.n===id){cities[i]=makeCity(d,i);fresh.push(cities[i]);}});
@@ -930,7 +949,7 @@ function endGame(win){gameOver=true;setSpeed(0);showEnd(win);}
 
 // ================= RENDER =================
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),gameEl=document.getElementById('game');
-const mapCv=document.createElement('canvas'),terrCv=document.createElement('canvas'),MS=Math.min(1.5,Math.sqrt(12.5e6/(W*H)));// map image resolution: capped so the three map canvases stay within phone memory limits
+const mapCv=document.createElement('canvas'),terrCv=document.createElement('canvas'),MS=Math.min(1.5,Math.sqrt(14e6/(W*H)));// map image resolution: capped so the three map canvases stay within phone memory limits
 let terrBuilt=false;
 const cam={x:0,y:0,z:1};let vw=800,vh=600;
 function polyPath(m,p){m.beginPath();m.moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length;i++)m.lineTo(p[i][0],p[i][1]);m.closePath();}
@@ -998,12 +1017,11 @@ function buildOverlay(){overCv.width=W*MS;overCv.height=H*MS;const m=overCv.getC
  for(const e of TERRAIN)label(m,e.name,e.lx,e.ly,`italic ${e.lake?13:14}px Georgia,serif`,e.lake?'#2c5f7d':'#3c4a42','rgba(255,255,255,.6)');
  for(const r of RIVERS)label(m,r.name,r.label[0],r.label[1],'italic 14px Georgia,serif','#2c5f7d','rgba(255,255,255,.6)');
  m.save();m.letterSpacing='6px';for(const n of NATIONS)if(isActive(n.id))label(m,n.name.toUpperCase(),n.label[0],n.label[1],'bold 40px Georgia,serif','rgba(40,52,60,.72)','rgba(255,255,255,.35)');
- m.letterSpacing='8px';for(const [t,x,y] of [['WESTERN SEA',150,600],['SOUTHERN SEA',1700,1560],['EASTERN STRAIT',2330,1500],['THE NARROWS',1250,1530],['DEEP SOUTH SEA',1150,2290]])label(m,t,kx(x),kx(y),'italic 22px Georgia,serif','rgba(40,80,110,.6)');m.restore();
+ m.letterSpacing='8px';for(const [t,x,y] of [['WESTERN SEA',150,600],['SOUTHERN SEA',1150,1550],['NORTHERN OCEAN',2800,190],['SOUTHERN OCEAN',600,2085]])label(m,t,kx(x),kx(y),'italic 22px Georgia,serif','rgba(40,80,110,.6)');m.restore();
  label(m,'NORTHERN HIGHLANDS (neutral – impassable)',kx(1290),kx(34),'bold 17px system-ui,sans-serif','#6f6655','rgba(255,255,255,.5)');
  if(!isActive(4)){m.save();m.translate(kx(2320),kx(700));m.rotate(Math.PI/2);label(m,'EASTERN LANDS',0,0,'bold 26px Georgia,serif','#6f6655','rgba(255,255,255,.5)');m.restore();}
  if(!isActive(5))label(m,'UNCHARTED ISLE',kx(312),kx(320),'bold 20px Georgia,serif','#6f6655','rgba(255,255,255,.5)');
- if(!isActive(6))label(m,'SOUTHERN CONTINENT',kx(600),kx(1880),'bold 24px Georgia,serif','#6f6655','rgba(255,255,255,.5)');
- if(!isActive(7))label(m,'UNCHARTED DESERTS',kx(1700),kx(1880),'bold 24px Georgia,serif','#6f6655','rgba(255,255,255,.5)');}
+ m.save();m.translate(kx(2510),kx(1000));m.rotate(Math.PI/2);m.letterSpacing='8px';label(m,'EASTERN STRAIT',0,0,'italic 22px Georgia,serif','rgba(40,80,110,.6)');m.restore();}
 // ---- ownership: rebuilt whenever a city changes hands, so kept cheap ----
 function buildMap(){if(!terrBuilt)buildTerrain();const key=NATIONS.map(n=>isActive(n.id)?1:0).join('');if(key!==overKey){buildOverlay();overKey=key;}
  mapCv.width=W*MS;mapCv.height=H*MS;const m=mapCv.getContext('2d');m.drawImage(terrCv,0,0);m.setTransform(MS,0,0,MS,0,0);m.lineJoin='round';
@@ -1018,7 +1036,7 @@ function focusOn(x,y,z){cam.z=z;cam.x=x-vw/z/2;cam.y=y-vh/z/2;clampCam();}
 function fitCam(){const z=Math.min(vw/W,vh/H);cam.z=z;cam.x=-(vw/z-W)/2;cam.y=-(vh/z-H)/2;}
 function resize(){const r=gameEl.getBoundingClientRect();vw=r.width;vh=r.height;const dpr=window.devicePixelRatio||1;cv.width=vw*dpr;cv.height=vh*dpr;cv.style.width=vw+'px';cv.style.height=vh+'px';
  const first=!resize.done;resize.done=1;if(first)fitCam();else clampCam();}
-function clampCam(){const minZ=Math.min(vw/W,vh/H)*.9;cam.z=clamp(cam.z,minZ,4);const mw=vw/cam.z,mh=vh/cam.z;
+function clampCam(){const minZ=Math.min(vw/W,vh/H);cam.z=clamp(cam.z,minZ,4);const mw=vw/cam.z,mh=vh/cam.z;
  cam.x=mw>=W?-(mw-W)/2:clamp(cam.x,0,W-mw);cam.y=mh>=H?-(mh-H)/2:clamp(cam.y,0,H-mh);}
 const toWorld=(sx,sy)=>({x:sx/cam.z+cam.x,y:sy/cam.z+cam.y});
 const iconS=()=>clamp(1/cam.z,.45,1.45);
@@ -1100,7 +1118,7 @@ function drawCity(c,s){const n=nations[c.owner],cap=n.capital===c;ctx.save();ctx
  if(c.capT>0&&c.capN>=0){ctx.strokeStyle=nations[c.capN].color;ctx.lineWidth=3.5*s;ctx.beginPath();ctx.arc(0,0,10*s,-Math.PI/2,-Math.PI/2+Math.PI*2*c.capT/3);ctx.stroke();}
  if(c.queue.length&&c.owner===player){ctx.fillStyle='#f2c94c';ctx.beginPath();ctx.arc(-9*s,-8*s,2.6*s,0,7);ctx.fill();}
  ctx.restore();}
-function draw(){const dpr=window.devicePixelRatio||1;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#cfdfe7';ctx.fillRect(0,0,vw,vh);
+function draw(){const dpr=window.devicePixelRatio||1;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#8ebfd8';ctx.fillRect(0,0,vw,vh);// sea colour, so any sliver round the map blends in
  if(mapDirty)buildMap();
  ctx.save();ctx.scale(cam.z,cam.z);ctx.translate(-cam.x,-cam.y);ctx.drawImage(mapCv,0,0,W,H);
  const s=iconS();
@@ -1310,17 +1328,17 @@ autoBtn.addEventListener('click',()=>{const n=nations[player];if(started&&!gameO
 function renderTop(){const n=nations[player];showAuto(n.auto!==false);document.getElementById('nat').innerHTML=`<span class="sw" style="background:${n.color}"></span> <b>${n.name}</b>`;
  document.getElementById('funds').textContent='$'+Math.floor(n.funds);document.getElementById('inc').textContent=`+${n.income.toFixed(0)}/h`;
  document.getElementById('date').textContent=dateStr()+(atPeace()?` · Peace: ${Math.ceil(peaceUntil-time)}h left`:'');
- document.getElementById('standings').innerHTML=nations.filter(x=>x.alive).map(x=>`<span class="chip"><span class="sw" style="background:${x.color}"></span>${x.name} ${cities.filter(c=>c.owner===x.id).length}</span>`).join('');}
+ document.getElementById('standings').innerHTML=nations.filter(x=>x.alive).map(x=>`<span class="chip" title="${x.name}: ${cities.filter(c=>c.owner===x.id).length} cities"><span class="sw" style="background:${x.color}"></span>${x.id===player?"<b>You</b> ":""}${cities.filter(c=>c.owner===x.id).length}</span>`).join('');}
 const overlay=document.getElementById('overlay');
 // ---- start screen ----
 let sPick=3,sDk='normal';
 function showStart(){sPick=3;sDk='normal';started=false;
  const render=()=>{if(started)return;
-  overlay.innerHTML=`<div class="card"><h1>HIGH COMMAND</h1><div style="color:var(--muted);font-size:12px;margin:-6px 0 10px">Version: ${VERSION}</div>${touchDev&&!canFull&&!standalone?'<div style="background:#3a3320;border:1px solid var(--accent);border-radius:6px;padding:8px 10px;font-size:13px;margin:0 0 10px">📱 <b>Play full screen on iPhone:</b> tap the Share button <b>⬆</b>, then <b>Add to Home Screen</b>, and open High Command from your home screen.</div>':''}<p>Four nations. One continent. You hold the office of supreme commander — choose your country. Your country's strengths (▲ ★) only work for human commanders – computer-run countries keep their weaknesses and limits, but not their strengths.</p>
+  overlay.innerHTML=`<div class="card"><h1>HIGH COMMAND</h1><div style="color:var(--muted);font-size:12px;margin:-6px 0 10px">Version: ${VERSION}</div>${touchDev&&!canFull&&!standalone?'<div style="background:#3a3320;border:1px solid var(--accent);border-radius:6px;padding:8px 10px;font-size:13px;margin:0 0 10px">📱 <b>Play full screen on iPhone:</b> tap the Share button <b>⬆</b>, then <b>Add to Home Screen</b>, and open High Command from your home screen.</div>':''}<p>Nine nations. Three lands. You hold the office of supreme commander — choose your country. Your country's strengths (▲ ★) only work for human commanders – computer-run countries keep their weaknesses and limits, but not their strengths.</p>
  <div class="nations">${NATIONS.filter(n=>!n.late).map(n=>`<button class="nbtn ${n.id===sPick?'on':''}" data-n="${n.id}" style="background:linear-gradient(90deg,${hexA(n.color,.35)},#26323c 70%)"><b>${n.name}</b><div>${n.blurb}</div><div class="perk">▲ ${n.perk}</div><div class="flaw">▼ ${n.flaw}</div><div class="perk">★ ${specText(n)[0]}</div><div class="flaw">✖ ${specText(n)[1]}</div></button>`).join('')}</div>
  <div class="diff">Difficulty: ${Object.entries(DIFFS).map(([k,d])=>`<button data-d="${k}" class="${k===sDk?'on':''}">${d.label}</button>`).join('')}</div>
  <button class="go">TAKE COMMAND</button>
- <div class="help">${touchDev?"Tap units to select them (double-tap: all of that type; ▭ Box button: drag a box).<br>Select units, then tap an enemy to attack or the ground to move. Drag to move the map, pinch to zoom.<br>Tap your cities":"Left-click / drag to select units.<br>Select units, then click an enemy to attack or the ground to move.<br>Click your cities"} to build armies, fleets & air wings.<br>Knock a city's garrison to zero, then march infantry or armor in to capture it.<br>Planes patrol a spot and return to base to refuel.<br>Transports carry troops by sea — small ships can sail up rivers.<br>Mountains, forests & hills slow armies but protect infantry. Swamps bog down armor, deserts leave troops exposed, lakes block the way. Roads are fast.<br>Every nation is at war with everyone. Be the last nation standing and new enemies rise – an island kingdom, then a whole continent across the Southern Sea.</div></div>`;};
+ <div class="help">${touchDev?"Tap units to select them (double-tap: all of that type; ▭ Box button: drag a box).<br>Select units, then tap an enemy to attack or the ground to move. Drag to move the map, pinch to zoom.<br>Tap your cities":"Left-click / drag to select units.<br>Select units, then click an enemy to attack or the ground to move.<br>Click your cities"} to build armies, fleets & air wings.<br>Knock a city's garrison to zero, then march infantry or armor in to capture it.<br>Planes patrol a spot and return to base to refuel.<br>Transports carry troops by sea — small ships can sail up rivers.<br>Mountains, forests & hills slow armies but protect infantry. Swamps bog down armor, deserts leave troops exposed, lakes block the way. Roads are fast.<br>Every nation is at war with everyone. Be the last nation standing and nine nations are at war from the first day – four on your continent, five more across the seas.</div></div>`;};
  render();overlay.style.display='flex';
  overlay.onclick=e=>{const nb=e.target.closest('[data-n]');if(nb){sPick=+nb.dataset.n;render();return;}
   const db=e.target.closest('[data-d]');if(db){sDk=db.dataset.d;render();return;}
@@ -1329,7 +1347,7 @@ function startGame(p,dk){player=p;humans=[p];diff=DIFFS[dk];initState();if(windo
  document.getElementById('log').innerHTML='';const n=nations[player];
  showLog(`You have taken command of <b style="color:${n.color}">${n.name}</b>. You have 3 days of peace to build your army – war begins on Day 4, or as soon as your forces cross into enemy territory.`,n.color);
  showLog(`Auto-build is ON – your cities build units automatically. Turn it off in the top bar to choose yourself.`);showLog(`Click ${n.capital.name} to start building forces.`);
- focusOn(n.capital.x,n.capital.y,1);
+ fitCam();
  if(profile)showLog(`Enemy staffs have studied your ${profile.games} past campaign${profile.games>1?"s":""} and will plan against your habits.`,"#e9a");setSpeed(1);panelDirty=true;}
 function showPhase(n){setSpeed(0);if(!nations[player].alive)return;overlay.style.display='flex';
  overlay.innerHTML=`<div class="card"><h1 style="color:${n.color}">${n.name.toUpperCase()}</h1><p>The four nations have fallen to you – but a new enemy rises. <b>${n.name}</b>, ${n.blurb.toLowerCase().replace(/\.$/,'')}, has declared war.</p>
@@ -1366,7 +1384,7 @@ if(/[?&]test/.test(location.search)){
  out.push('built: '+nations.map(n=>n.name+'='+n.built+'/lost='+n.lost).join(' '));
  document.getElementById('testout').textContent=out.join('\n');draw();
 }else{
- nations=NATIONS.map(n=>({...n,alive:!n.late,dormant:!!n.late,funds:0,income:0}));cities=CITY_DEFS.filter(d=>!NATIONS[d.n].late).map((d,i)=>({id:i,name:d.name,x:d.x,y:d.y,owner:d.n,orig:d.n,port:!!d.port,gar:1,garMax:1,queue:[],region:null}));
+ nations=NATIONS.map(n=>({...n,alive:true,dormant:false,funds:0,income:0}));cities=CITY_DEFS.map((d,i)=>({id:i,name:d.name,x:d.x,y:d.y,owner:d.n,orig:d.n,port:!!d.port,gar:1,garMax:1,queue:[],region:null}));
  for(const c of cities){let p=NATIONS[c.orig].poly.slice();for(const d of cities)if(d!==c&&d.orig===c.orig)p=clipHalf(p,c,d);c.region=p;}
  for(const n of nations)n.capital=cities.find(c=>c.owner===n.id&&CITY_DEFS[c.id].cap);
  player=-1;resize();showStart();requestAnimationFrame(frame);
