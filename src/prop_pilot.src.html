@@ -47,33 +47,12 @@ var GAMES=[
  {id:'prop-pilot',name:'Prop Pilot',genre:'Flight combat',c:'#e8a33d',d:'Defend your runway and unlock the F-16 and F-22.'},
  {id:'high-command',name:'High Command',genre:'Real-time strategy',c:'#5fa8e8',d:'Lead a nation to war and conquer the map.'},
  {id:'fourth-and-goal',name:'Fourth & Goal',genre:'Football',c:'#ffcc33',d:'Quarterback a team through a season and the playoffs.'}];
-var MEDALS=[
- {id:'hh-wave5',g:'hellhall',n:'Still Standing',h:'Reach wave 5'},
- {id:'hh-clear',g:'hellhall',n:'Quarantine Lifted',h:'Clear all ten waves'},
- {id:'hh-shotgun',g:'hellhall',n:'Boomstick',h:'Clear all ten waves with the shotgun'},
- {id:'wl-home',g:'lookalikes',n:'Morning Bus',h:'Survive the night and ride the bus home'},
- {id:'wl-catch5',g:'lookalikes',n:'Sharp Eyes',h:'Catch 5 lookalikes at the register in one night'},
- {id:'wl-a',g:'lookalikes',n:'Employee of the Month',h:'Make it home with a store rating of A or better'},
- {id:'pp-wave1',g:'prop-pilot',n:'First Sortie',h:'Clear a wave'},
- {id:'pp-wave5',g:'prop-pilot',n:'Ace',h:'Clear 5 waves in one flight'},
- {id:'pp-jet',g:'prop-pilot',n:'Jet Age',h:'Buy a jet in the hangar'},
- {id:'hc-win',g:'high-command',n:'Conqueror',h:'Win a war'},
- {id:'hc-hard',g:'high-command',n:'Iron Will',h:'Win a war on Hard'},
- {id:'fg-win',g:'fourth-and-goal',n:'In the Win Column',h:'Win a game you play'},
- {id:'fg-playoff',g:'fourth-and-goal',n:'Playoff Football',h:'Win a playoff game you play'},
- {id:'fg-champ',g:'fourth-and-goal',n:'Grand Bowl Champions',h:'Win the Grand Bowl'}];
-var REWARDS=[
- {g:'prop-pilot',need:1,t:'+500 hangar points for every medal you earn in another game'},
- {g:'hellhall',need:3,t:'Start every run with an extra magazine'},
- {g:'high-command',need:3,t:'Start every war with +250 funds'}];
 function get(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v&&typeof v==='object'?v:d}catch(e){return d}}
 function put(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 var FILE=location.protocol==='file:';
 function href(id){return id==='home'?(FILE?'index.html':'/'):(FILE?id+'.html':'/'+id)}
 function game(id){for(var i=0;i<GAMES.length;i++)if(GAMES[i].id===id)return GAMES[i];return null}
-function medals(){return get('fsMedals',{})}
-function bonus(g){g=g||HERE;var m=medals(),n=0;MEDALS.forEach(function(x){if(m[x.id]&&x.g!==g)n++});return n}
 
 var css='.fsa-strip{box-sizing:border-box;width:100%;max-width:600px;margin:16px auto 0;padding:14px 16px 12px;border-radius:14px;background:#11151c;border:1px solid #2a313c;color:#e8ebf0;text-align:left;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;cursor:default}'
 +'.fsa-strip .fsa-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 10px;font-weight:800;letter-spacing:.08em;font-size:12px;color:#9aa4b2;text-transform:uppercase}'
@@ -99,24 +78,12 @@ function nextToast(){var x=tq.shift();if(!x){tOn=false;return}tOn=true;
  t.innerHTML='<div>'+esc(x[0])+'</div>'+esc(x[1]);void t.offsetWidth;t.className='on';
  setTimeout(function(){t.className='';setTimeout(nextToast,400)},3600)}
 
-function award(id){var m=medals();if(m[id])return false;var x=null;MEDALS.forEach(function(q){if(q.id===id)x=q});if(!x)return false;
- m[id]=new Date().toISOString().slice(0,10);put('fsMedals',m);
- var have=0;for(var k in m)have++;
- toast('🏅 Medal: '+x.n,x.h+' · '+have+' of '+MEDALS.length+' medals. Medals unlock bonuses in the other games.');
- return true}
-
 function picks(){var p=get('fsPlayed',{});return GAMES.filter(function(g){return g.id!==HERE}).map(function(g){return{g:g,t:p[g.id]||0,r:Math.random()}})
  .sort(function(a,b){return a.t-b.t||a.r-b.r}).slice(0,3)}
-function strip(){var m=medals(),have=0;for(var k in m)have++;
- var mine=MEDALS.filter(function(x){return x.g===HERE}),gotHere=mine.filter(function(x){return m[x.id]}).length;
- var next=mine.filter(function(x){return!m[x.id]})[0];
- var rw=REWARDS.filter(function(r){return r.g===HERE})[0];
- var line='Medals: <em>'+have+' / '+MEDALS.length+'</em>'+(mine.length?' · this game '+gotHere+' / '+mine.length:'')+(next?' · next: '+esc(next.h):'');
- if(rw)line+='<br>Bonus here from medals in other games: '+esc(rw.t)+(bonus()>=rw.need?' <em>(active)</em>':' (needs '+rw.need+')');
- else line+='<br>Medals from this game unlock bonuses in Prop Pilot, Hellhall and High Command.';
- return '<div class="fsa-strip" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()"><div class="fsa-h">Keep playing at Fight Scramble<a href="'+href('home')+'">All games &amp; medals →</a></div><div class="fsa-g">'
+function strip(){
+ return '<div class="fsa-strip" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()"><div class="fsa-h">Keep playing at Fight Scramble<a href="'+href('home')+'">All games →</a></div><div class="fsa-g">'
  +picks().map(function(x){var g=x.g;return '<a class="fsa-c" style="--fc:'+g.c+'" href="'+href(g.id)+'"><div class="fsa-k">'+esc(g.genre)+'</div><div class="fsa-n">'+esc(g.name)+(x.t?'':'<i class="fsa-new">NEW</i>')+'</div><div class="fsa-d">'+esc(g.d)+'</div></a>'}).join('')
- +'</div><div class="fsa-m">'+line+'</div></div>'}
+ +'</div></div>'}
 
 var cd=null;
 function cancelCountdown(){if(!cd)return;clearInterval(cd.iv);if(cd.el.parentNode)cd.el.parentNode.removeChild(cd.el);cd=null}
@@ -129,7 +96,7 @@ function countdown(host,label,secs,go,onStop,after){cancelCountdown();if(!host)r
 window.addEventListener('keydown',function(e){if(cd&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();cd.stop()}},true);
 
 if(HERE!=='home'){var p=get('fsPlayed',{});p[HERE]=Date.now();put('fsPlayed',p);try{localStorage.setItem('fsLast',HERE)}catch(e){}}
-window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award,strip:strip,bonus:bonus,medals:medals,href:href,game:game,played:function(){return get('fsPlayed',{})},toast:toast,countdown:countdown,cancelCountdown:cancelCountdown};
+window.FSArcade={here:HERE,GAMES:GAMES,strip:strip,href:href,game:game,played:function(){return get('fsPlayed',{})},toast:toast,countdown:countdown,cancelCountdown:cancelCountdown};
 })();
 </script><!--/fsa-->
 </head><body>
@@ -185,14 +152,12 @@ const bar=(l,v)=>`<span>${l}</span><i><b style="width:${Math.round(cl(v,0,1)*100
 function hangarHTML(){return `<div class="wal">Hangar points: <b>${SAVE.pts.toLocaleString()}</b></div><div class="hgr">`+PLANES.map((p,i)=>{const own=SAVE.own[i],sel=SAVE.sel==i,af=!own&&SAVE.pts>=p.cost;
  return `<button class="pl${sel?' sel':''}${own?'':' lock'}${af?' afford':''}" data-pl="${i}"><svg viewBox="0 0 100 60" aria-hidden="true">${SIL[i](p.col)}</svg><div class="nm">${p.n}</div><div class="ds">${p.d}</div><div class="st">${bar('Speed',(p.base+p.th)/660)}${bar('Turn',p.turn/1.35)}${bar('Armor',p.hull/5)}${bar('Rockets',p.rk/16)}</div><div class="tag">${sel?'Selected':own?'Select':af?'Buy for '+p.cost.toLocaleString()+' pts':'&#128274; '+p.cost.toLocaleString()+' pts'}</div></button>`}).join('')+'</div>'+upHTML()}
 card.addEventListener('click',e=>{if(state==1)return;const ub=e.target.closest('[data-up]');if(ub){const k=ub.dataset.up,lv=SAVE.up[k]|0,c=UPG[k].cost[lv];if(c!==undefined&&SAVE.pts>=c){SAVE.pts-=c;SAVE.up[k]=lv+1;svSave();};setCard();return}const b=e.target.closest('[data-pl]');
- if(b){const i=+b.dataset.pl,p=PLANES[i];if(SAVE.own[i])SAVE.sel=i;else if(SAVE.pts>=p.cost){SAVE.pts-=p.cost;SAVE.own[i]=1;SAVE.sel=i;if(i>0&&window.FSArcade)FSArcade.award("pp-jet");}else{return}svSave();setCard();return}
+ if(b){const i=+b.dataset.pl,p=PLANES[i];if(SAVE.own[i])SAVE.sel=i;else if(SAVE.pts>=p.cost){SAVE.pts-=p.cost;SAVE.own[i]=1;SAVE.sel=i;}else{return}svSave();setCard();return}
  if(e.target.closest('#go'))start()});
 svLoad();
-// medals earned in the OTHER Fight Scramble games pay 500 hangar points each, once per medal (SAVE.fsa lists the ones already paid)
-let medalPts=0;if(window.FSArcade){const m=FSArcade.medals(),paid=SAVE.fsa||[];for(const x of FSArcade.MEDALS)if(m[x.id]&&x.g!=="prop-pilot"&&paid.indexOf(x.id)<0){paid.push(x.id);medalPts+=500}SAVE.fsa=paid;if(medalPts){SAVE.pts+=medalPts;svSave()}if(SAVE.own[1]||SAVE.own[2])FSArcade.award("pp-jet")}
 function reset(){aam=MA();tg=[];selT=null;OC.clear();combo=1;comboT=0;bossKills=0;b2=null;wm=null;wmCD=0;wbul=[];gbL=[];radarDown=false;msgQ=[];BASE=null;chainQ=[];mTime=0;gunBtn=0;rocBtn=0;gH=0;gOH=0;lpf=0;bullets=[];rockets=[];booms=[];trail=[];ruins=[];dead={};rk=PL().rk;rkT=0;runPts=0;lkT=null;lkP=0;fl=[];fc=MF();fcT=0;fcd=0;dmgP=0;onGround=true;airT=0;bonus=0;landed=false;X=0;Z=-150;alt=14;yaw=0;pitch=0;roll=0;speed=0;thr=0;stX=0;stY=0;dist=0;hull=MX();inv=0;flash=0;shake=0;birds=[];bT=4;msg='';wave=1;newMission();spawnRadar()}
 function setCard(){document.body.classList.toggle('fly',state==1);document.getElementById('fire').style.display=state==1?'flex':'none';card.parentElement.style.display=state==1?'none':'flex';
- if(state==0)card.innerHTML='<h1>Prop Pilot</h1>'+(medalPts?'<p style="background:#ffe9a8;border:2px solid var(--ink);border-radius:6px;padding:6px 8px">&#127941; Medals from other Fight Scramble games: <b>+'+medalPts.toLocaleString()+' hangar points</b>!</p>':'')+hangarHTML()+'<button id="go">Take off &#9654;</button><p style="font-size:13px;margin-top:10px">Clear waves of enemies to earn hangar points and unlock jets.'+(MOB?'':' Space also takes off.')+'</p>'+(MOB&&IOS&&!STANDALONE?'<p style="font-size:13px;background:#ffe9a8;border:2px solid var(--ink);border-radius:6px;padding:6px 8px"><b>Play fullscreen on iPhone:</b> tap the Share button, then <b>Add to Home Screen</b>, and open Prop Pilot from the new icon.</p>':'')+(MOB?'<p style="font-size:13px"><b>Phone controls:</b> hold your phone sideways. Drag with your left thumb to steer: push up to climb, down to dive. Slide the THR bar to throttle up. Hold GUN to shoot, hold BRAKE to stop on the runway.</p>':'')+'<p style="font-size:12px;margin:4px 0"><a href="?'+(MOB?'desktop':'mobile')+'=1">Switch to '+(MOB?'desktop':'phone')+' controls</a></p><details><summary>How to fly</summary><p>You start on the runway. Throttle up, roll down the strip, and pull back once you reach take-off speed (130 in the prop plane, faster in the jets). Your mission: hunt down tanks, trucks, AA guns, radar, fuel tanks, bunkers and helicopters to clear each wave. AA guns and helicopters shoot back.</p><p><b>Stick:</b> drag anywhere, or arrow keys. Pull back (down) to climb, and keep holding it to loop the loop!<br><b>Throttle:</b> W / S, or drag the lever on the left. <br><b>Fire:</b> F = machine gun, R = rocket. Keep a target in your sight until it locks (a box, then a circle) and your rockets will home in.<br>The left monitor zooms in on your target.<br><b>Targets:</b> T cycles targets nearest-first (cyan brackets; the lock and pod follow your pick, and pressing past the last one goes back to auto). A cyan LEAD ring shows where to aim guns at helicopters and fighters. The THREAT scope on the left of the dash shows who can shoot at you.<br><b>Flares:</b> X. <b>Wingmen:</b> G calls 2 friendly fighters that attack every enemy with their guns for 75 s, aircraft first, then ground targets. Once every 4 minutes. <b>AAM (air-to-air missile):</b> V. You carry 2. A green diamond marks the aircraft it will chase (the one nearest your nose, or your T pick). Just fire: it locks instantly, flies very fast, leads its target, mostly ignores flares and kills on a hit. Reload on the runway. They only reload when you land on the runway.<br><b>Brake:</b> B or Space. <b>FPS counter:</b> P shows or hides it.</p><p><b>Repair &amp; rearm:</b> land on the runway and stop. <b>Missions:</b> every wave has an enemy base. Its armor depot sends tank columns at your runway, and each one that gets through costs a hull point. While the base AA guns stand, rockets cannot lock onto anything inside the base. Fuel tanks blow up in chains. Bunkers can only be hurt while their doors are open (or by a fuel-tank chain blast). Every 2nd wave brings a boss (an armored train): kill 3 bosses and a friendly B-2 fleet flattens every ground target. Quick kills build a combo multiplier.</p></details>';
+ if(state==0)card.innerHTML='<h1>Prop Pilot</h1>'+hangarHTML()+'<button id="go">Take off &#9654;</button><p style="font-size:13px;margin-top:10px">Clear waves of enemies to earn hangar points and unlock jets.'+(MOB?'':' Space also takes off.')+'</p>'+(MOB&&IOS&&!STANDALONE?'<p style="font-size:13px;background:#ffe9a8;border:2px solid var(--ink);border-radius:6px;padding:6px 8px"><b>Play fullscreen on iPhone:</b> tap the Share button, then <b>Add to Home Screen</b>, and open Prop Pilot from the new icon.</p>':'')+(MOB?'<p style="font-size:13px"><b>Phone controls:</b> hold your phone sideways. Drag with your left thumb to steer: push up to climb, down to dive. Slide the THR bar to throttle up. Hold GUN to shoot, hold BRAKE to stop on the runway.</p>':'')+'<p style="font-size:12px;margin:4px 0"><a href="?'+(MOB?'desktop':'mobile')+'=1">Switch to '+(MOB?'desktop':'phone')+' controls</a></p><details><summary>How to fly</summary><p>You start on the runway. Throttle up, roll down the strip, and pull back once you reach take-off speed (130 in the prop plane, faster in the jets). Your mission: hunt down tanks, trucks, AA guns, radar, fuel tanks, bunkers and helicopters to clear each wave. AA guns and helicopters shoot back.</p><p><b>Stick:</b> drag anywhere, or arrow keys. Pull back (down) to climb, and keep holding it to loop the loop!<br><b>Throttle:</b> W / S, or drag the lever on the left. <br><b>Fire:</b> F = machine gun, R = rocket. Keep a target in your sight until it locks (a box, then a circle) and your rockets will home in.<br>The left monitor zooms in on your target.<br><b>Targets:</b> T cycles targets nearest-first (cyan brackets; the lock and pod follow your pick, and pressing past the last one goes back to auto). A cyan LEAD ring shows where to aim guns at helicopters and fighters. The THREAT scope on the left of the dash shows who can shoot at you.<br><b>Flares:</b> X. <b>Wingmen:</b> G calls 2 friendly fighters that attack every enemy with their guns for 75 s, aircraft first, then ground targets. Once every 4 minutes. <b>AAM (air-to-air missile):</b> V. You carry 2. A green diamond marks the aircraft it will chase (the one nearest your nose, or your T pick). Just fire: it locks instantly, flies very fast, leads its target, mostly ignores flares and kills on a hit. Reload on the runway. They only reload when you land on the runway.<br><b>Brake:</b> B or Space. <b>FPS counter:</b> P shows or hides it.</p><p><b>Repair &amp; rearm:</b> land on the runway and stop. <b>Missions:</b> every wave has an enemy base. Its armor depot sends tank columns at your runway, and each one that gets through costs a hull point. While the base AA guns stand, rockets cannot lock onto anything inside the base. Fuel tanks blow up in chains. Bunkers can only be hurt while their doors are open (or by a fuel-tank chain blast). Every 2nd wave brings a boss (an armored train): kill 3 bosses and a friendly B-2 fleet flattens every ground target. Quick kills build a combo multiplier.</p></details>';
  if(state==2)card.innerHTML=`<h1>Mission over</h1><p>You cleared <b>${wave-1}</b> wave${wave==2?'':'s'} and scored <b>${score()}</b>. Best: <b>${best}</b>.</p><p>Hangar points earned this flight: <b>+${runPts.toLocaleString()}</b></p>`+hangarHTML()+'<button id="go">Fly again &#9654;</button>'+(window.FSArcade?FSArcade.strip():"")}
 const score=()=>Math.round(dist/40+bonus);
 // phones: go fullscreen and lock sideways on take-off (needs the tap's user gesture; iPhone Safari has no fullscreen API,
@@ -449,7 +414,7 @@ function newMission(){mDone=false;hSpawn=false;ebul=[];tg=tg.filter(q=>q.keep&&q
 function spawnRadar(){PAD=null;if(!GLT)return;let best=null,bh=1e9;const a0=Math.random()*6.28;for(let i=0;i<40;i++){const a=a0+i*.157,r=8600+(i%3)*300,x=Math.sin(a)*r,z=Math.cos(a)*r,h=TH0(x,z);if(h>150&&h<bh){bh=h;best=[x,z]}}
  if(!best)return;const[x,z]=best;PAD=[x,z,bh,200];tg.push(mkT(8,x,z,{y:bh,keep:1}));for(const[a,b]of[[55,30],[-45,-40]])tg.push(mkT(2,x+a,z+b,{y:bh,keep:1}));}
 function checkClear(){const WT=tg.filter(q=>!q.keep);if(!hSpawn&&WT.filter(q=>!q.alive).length>=Math.ceil(WT.length/2))spawnHeli();
- if(WT.every(q=>!q.alive)&&!mDone){bonus+=500;const hp=earn(250+250*wave);wave++;if(window.FSArcade){FSArcade.award("pp-wave1");if(wave>5)FSArcade.award("pp-wave5");}newMission();msg='Base destroyed! Wave cleared! +'+hp+' hangar pts';msgT=4;}}
+ if(WT.every(q=>!q.alive)&&!mDone){bonus+=500;const hp=earn(250+250*wave);wave++;newMission();msg='Base destroyed! Wave cleared! +'+hp+' hangar pts';msgT=4;}}
 // friendly B-2 fleet: one straight formation pass over the battlefield; every ground target gets a guided bomb as the fleet passes it
 const gndT=a=>a.alive&&!a.keep&&!a.dying&&a.t!=6&&a.t!=7;
 function callB2(why){const q=tg.filter(gndT);hSpawn=true;const n=4,h=yaw,fx=Math.sin(h),fz=Math.cos(h),rx=Math.cos(h),rz=-Math.sin(h);let mx=0,mz=600;

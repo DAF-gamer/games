@@ -105,33 +105,12 @@ var GAMES=[
  {id:'prop-pilot',name:'Prop Pilot',genre:'Flight combat',c:'#e8a33d',d:'Defend your runway and unlock the F-16 and F-22.'},
  {id:'high-command',name:'High Command',genre:'Real-time strategy',c:'#5fa8e8',d:'Lead a nation to war and conquer the map.'},
  {id:'fourth-and-goal',name:'Fourth & Goal',genre:'Football',c:'#ffcc33',d:'Quarterback a team through a season and the playoffs.'}];
-var MEDALS=[
- {id:'hh-wave5',g:'hellhall',n:'Still Standing',h:'Reach wave 5'},
- {id:'hh-clear',g:'hellhall',n:'Quarantine Lifted',h:'Clear all ten waves'},
- {id:'hh-shotgun',g:'hellhall',n:'Boomstick',h:'Clear all ten waves with the shotgun'},
- {id:'wl-home',g:'lookalikes',n:'Morning Bus',h:'Survive the night and ride the bus home'},
- {id:'wl-catch5',g:'lookalikes',n:'Sharp Eyes',h:'Catch 5 lookalikes at the register in one night'},
- {id:'wl-a',g:'lookalikes',n:'Employee of the Month',h:'Make it home with a store rating of A or better'},
- {id:'pp-wave1',g:'prop-pilot',n:'First Sortie',h:'Clear a wave'},
- {id:'pp-wave5',g:'prop-pilot',n:'Ace',h:'Clear 5 waves in one flight'},
- {id:'pp-jet',g:'prop-pilot',n:'Jet Age',h:'Buy a jet in the hangar'},
- {id:'hc-win',g:'high-command',n:'Conqueror',h:'Win a war'},
- {id:'hc-hard',g:'high-command',n:'Iron Will',h:'Win a war on Hard'},
- {id:'fg-win',g:'fourth-and-goal',n:'In the Win Column',h:'Win a game you play'},
- {id:'fg-playoff',g:'fourth-and-goal',n:'Playoff Football',h:'Win a playoff game you play'},
- {id:'fg-champ',g:'fourth-and-goal',n:'Grand Bowl Champions',h:'Win the Grand Bowl'}];
-var REWARDS=[
- {g:'prop-pilot',need:1,t:'+500 hangar points for every medal you earn in another game'},
- {g:'hellhall',need:3,t:'Start every run with an extra magazine'},
- {g:'high-command',need:3,t:'Start every war with +250 funds'}];
 function get(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v&&typeof v==='object'?v:d}catch(e){return d}}
 function put(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 var FILE=location.protocol==='file:';
 function href(id){return id==='home'?(FILE?'index.html':'/'):(FILE?id+'.html':'/'+id)}
 function game(id){for(var i=0;i<GAMES.length;i++)if(GAMES[i].id===id)return GAMES[i];return null}
-function medals(){return get('fsMedals',{})}
-function bonus(g){g=g||HERE;var m=medals(),n=0;MEDALS.forEach(function(x){if(m[x.id]&&x.g!==g)n++});return n}
 
 var css='.fsa-strip{box-sizing:border-box;width:100%;max-width:600px;margin:16px auto 0;padding:14px 16px 12px;border-radius:14px;background:#11151c;border:1px solid #2a313c;color:#e8ebf0;text-align:left;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;cursor:default}'
 +'.fsa-strip .fsa-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 10px;font-weight:800;letter-spacing:.08em;font-size:12px;color:#9aa4b2;text-transform:uppercase}'
@@ -157,24 +136,12 @@ function nextToast(){var x=tq.shift();if(!x){tOn=false;return}tOn=true;
  t.innerHTML='<div>'+esc(x[0])+'</div>'+esc(x[1]);void t.offsetWidth;t.className='on';
  setTimeout(function(){t.className='';setTimeout(nextToast,400)},3600)}
 
-function award(id){var m=medals();if(m[id])return false;var x=null;MEDALS.forEach(function(q){if(q.id===id)x=q});if(!x)return false;
- m[id]=new Date().toISOString().slice(0,10);put('fsMedals',m);
- var have=0;for(var k in m)have++;
- toast('🏅 Medal: '+x.n,x.h+' · '+have+' of '+MEDALS.length+' medals. Medals unlock bonuses in the other games.');
- return true}
-
 function picks(){var p=get('fsPlayed',{});return GAMES.filter(function(g){return g.id!==HERE}).map(function(g){return{g:g,t:p[g.id]||0,r:Math.random()}})
  .sort(function(a,b){return a.t-b.t||a.r-b.r}).slice(0,3)}
-function strip(){var m=medals(),have=0;for(var k in m)have++;
- var mine=MEDALS.filter(function(x){return x.g===HERE}),gotHere=mine.filter(function(x){return m[x.id]}).length;
- var next=mine.filter(function(x){return!m[x.id]})[0];
- var rw=REWARDS.filter(function(r){return r.g===HERE})[0];
- var line='Medals: <em>'+have+' / '+MEDALS.length+'</em>'+(mine.length?' · this game '+gotHere+' / '+mine.length:'')+(next?' · next: '+esc(next.h):'');
- if(rw)line+='<br>Bonus here from medals in other games: '+esc(rw.t)+(bonus()>=rw.need?' <em>(active)</em>':' (needs '+rw.need+')');
- else line+='<br>Medals from this game unlock bonuses in Prop Pilot, Hellhall and High Command.';
- return '<div class="fsa-strip" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()"><div class="fsa-h">Keep playing at Fight Scramble<a href="'+href('home')+'">All games &amp; medals →</a></div><div class="fsa-g">'
+function strip(){
+ return '<div class="fsa-strip" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()"><div class="fsa-h">Keep playing at Fight Scramble<a href="'+href('home')+'">All games →</a></div><div class="fsa-g">'
  +picks().map(function(x){var g=x.g;return '<a class="fsa-c" style="--fc:'+g.c+'" href="'+href(g.id)+'"><div class="fsa-k">'+esc(g.genre)+'</div><div class="fsa-n">'+esc(g.name)+(x.t?'':'<i class="fsa-new">NEW</i>')+'</div><div class="fsa-d">'+esc(g.d)+'</div></a>'}).join('')
- +'</div><div class="fsa-m">'+line+'</div></div>'}
+ +'</div></div>'}
 
 var cd=null;
 function cancelCountdown(){if(!cd)return;clearInterval(cd.iv);if(cd.el.parentNode)cd.el.parentNode.removeChild(cd.el);cd=null}
@@ -187,7 +154,7 @@ function countdown(host,label,secs,go,onStop,after){cancelCountdown();if(!host)r
 window.addEventListener('keydown',function(e){if(cd&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();cd.stop()}},true);
 
 if(HERE!=='home'){var p=get('fsPlayed',{});p[HERE]=Date.now();put('fsPlayed',p);try{localStorage.setItem('fsLast',HERE)}catch(e){}}
-window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award,strip:strip,bonus:bonus,medals:medals,href:href,game:game,played:function(){return get('fsPlayed',{})},toast:toast,countdown:countdown,cancelCountdown:cancelCountdown};
+window.FSArcade={here:HERE,GAMES:GAMES,strip:strip,href:href,game:game,played:function(){return get('fsPlayed',{})},toast:toast,countdown:countdown,cancelCountdown:cancelCountdown};
 })();
 </script><!--/fsa-->
 </head>
@@ -387,7 +354,7 @@ function meander(pts){const out=[pts[0]];// rivers: same idea, smaller wiggles
   (function d(A,B){const dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<16)return;const o=(rng()*2-1)*L*.18,M=[(A[0]+B[0])/2-dy/L*o,(A[1]+B[1])/2+dx/L*o];d(A,M);seg.push(M);d(M,B);})(P,Q);
   out.push(...seg,Q);}return out;}
 // shown on the start screen; update it with each feature or fix so testers know which build they have
-const VERSION='Real-world continents, fairer computer nations · Dec 7, 2026';
+const VERSION='Medals removed · Dec 7, 2026';
 const touchDev=('ontouchstart' in window)||navigator.maxTouchPoints>0;// phone / tablet: show tap-style help and the on-map buttons
 if(touchDev)document.body.classList.add('touch');
 // Full screen on phones/tablets. Browsers only allow it from a tap, so go full screen on the player's first tap
@@ -1388,7 +1355,7 @@ function showStart(){sPick=3;sDk='normal';started=false;
  overlay.onclick=e=>{const nb=e.target.closest('[data-n]');if(nb){sPick=+nb.dataset.n;render();return;}
   const db=e.target.closest('[data-d]');if(db){sDk=db.dataset.d;render();return;}
   if(e.target.closest('.go'))startGame(sPick,sDk);};}
-function startGame(p,dk){player=p;humans=[p];diff=DIFFS[dk];initState();if(window.FSArcade&&FSArcade.bonus()>=3)nations[p].funds+=250;started=true;gameOver=false;selection.clear();selCity=null;mapDirty=true;overlay.style.display='none';
+function startGame(p,dk){player=p;humans=[p];diff=DIFFS[dk];initState();started=true;gameOver=false;selection.clear();selCity=null;mapDirty=true;overlay.style.display='none';
  document.getElementById('log').innerHTML='';const n=nations[player];
  showLog(`You have taken command of <b style="color:${n.color}">${n.name}</b>. You have 3 days of peace to build your army – war begins on Day 4, or as soon as your forces cross into enemy territory.`,n.color);
  showLog(`Auto-build is ON – your cities build units automatically. Turn it off in the top bar to choose yourself.`);showLog(`Click ${n.capital.name} to start building forces.`);
@@ -1401,7 +1368,7 @@ function showPhase(n){setSpeed(0);if(!nations[player].alive)return;overlay.style
  <p>You have <b>2 days</b> to prepare before the fighting starts.</p>
  <button class="go">TO WAR</button></div>`;
  overlay.onclick=e=>{if(e.target.closest('.go')){overlay.style.display='none';setSpeed(1);}};}
-function showEnd(win){saveProfile();const n=nations[player];const dk=Object.keys(DIFFS).find(k=>DIFFS[k]===diff)||"normal";if(win&&window.FSArcade){FSArcade.award("hc-win");if(dk==="hard")FSArcade.award("hc-hard");}overlay.style.display='flex';
+function showEnd(win){saveProfile();const n=nations[player];const dk=Object.keys(DIFFS).find(k=>DIFFS[k]===diff)||"normal";overlay.style.display='flex';
  overlay.innerHTML=`<div class="card"><h1>${win?'VICTORY':'DEFEAT'}</h1><p>${win?`${n.name} rules every land and island after ${Math.floor(time/24)+1} days of war.`:`${n.name} has fallen.`}</p>
  <div class="row"><span>Units built</span><span>${n.built}</span></div><div class="row"><span>Units lost</span><span>${n.lost}</span></div><br><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="go again">PLAY AGAIN: ${n.name}, ${DIFFS[dk].label}</button><button class="go">NEW GAME</button></div>${window.FSArcade?FSArcade.strip():""}</div>`;
  overlay.onclick=e=>{const b=e.target.closest(".go");if(!b)return;if(b.classList.contains("again"))startGame(player,dk);else showStart();};}

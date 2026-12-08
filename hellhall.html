@@ -68,33 +68,12 @@ var GAMES=[
  {id:'prop-pilot',name:'Prop Pilot',genre:'Flight combat',c:'#e8a33d',d:'Defend your runway and unlock the F-16 and F-22.'},
  {id:'high-command',name:'High Command',genre:'Real-time strategy',c:'#5fa8e8',d:'Lead a nation to war and conquer the map.'},
  {id:'fourth-and-goal',name:'Fourth & Goal',genre:'Football',c:'#ffcc33',d:'Quarterback a team through a season and the playoffs.'}];
-var MEDALS=[
- {id:'hh-wave5',g:'hellhall',n:'Still Standing',h:'Reach wave 5'},
- {id:'hh-clear',g:'hellhall',n:'Quarantine Lifted',h:'Clear all ten waves'},
- {id:'hh-shotgun',g:'hellhall',n:'Boomstick',h:'Clear all ten waves with the shotgun'},
- {id:'wl-home',g:'lookalikes',n:'Morning Bus',h:'Survive the night and ride the bus home'},
- {id:'wl-catch5',g:'lookalikes',n:'Sharp Eyes',h:'Catch 5 lookalikes at the register in one night'},
- {id:'wl-a',g:'lookalikes',n:'Employee of the Month',h:'Make it home with a store rating of A or better'},
- {id:'pp-wave1',g:'prop-pilot',n:'First Sortie',h:'Clear a wave'},
- {id:'pp-wave5',g:'prop-pilot',n:'Ace',h:'Clear 5 waves in one flight'},
- {id:'pp-jet',g:'prop-pilot',n:'Jet Age',h:'Buy a jet in the hangar'},
- {id:'hc-win',g:'high-command',n:'Conqueror',h:'Win a war'},
- {id:'hc-hard',g:'high-command',n:'Iron Will',h:'Win a war on Hard'},
- {id:'fg-win',g:'fourth-and-goal',n:'In the Win Column',h:'Win a game you play'},
- {id:'fg-playoff',g:'fourth-and-goal',n:'Playoff Football',h:'Win a playoff game you play'},
- {id:'fg-champ',g:'fourth-and-goal',n:'Grand Bowl Champions',h:'Win the Grand Bowl'}];
-var REWARDS=[
- {g:'prop-pilot',need:1,t:'+500 hangar points for every medal you earn in another game'},
- {g:'hellhall',need:3,t:'Start every run with an extra magazine'},
- {g:'high-command',need:3,t:'Start every war with +250 funds'}];
 function get(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v&&typeof v==='object'?v:d}catch(e){return d}}
 function put(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 var FILE=location.protocol==='file:';
 function href(id){return id==='home'?(FILE?'index.html':'/'):(FILE?id+'.html':'/'+id)}
 function game(id){for(var i=0;i<GAMES.length;i++)if(GAMES[i].id===id)return GAMES[i];return null}
-function medals(){return get('fsMedals',{})}
-function bonus(g){g=g||HERE;var m=medals(),n=0;MEDALS.forEach(function(x){if(m[x.id]&&x.g!==g)n++});return n}
 
 var css='.fsa-strip{box-sizing:border-box;width:100%;max-width:600px;margin:16px auto 0;padding:14px 16px 12px;border-radius:14px;background:#11151c;border:1px solid #2a313c;color:#e8ebf0;text-align:left;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;cursor:default}'
 +'.fsa-strip .fsa-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 10px;font-weight:800;letter-spacing:.08em;font-size:12px;color:#9aa4b2;text-transform:uppercase}'
@@ -120,24 +99,12 @@ function nextToast(){var x=tq.shift();if(!x){tOn=false;return}tOn=true;
  t.innerHTML='<div>'+esc(x[0])+'</div>'+esc(x[1]);void t.offsetWidth;t.className='on';
  setTimeout(function(){t.className='';setTimeout(nextToast,400)},3600)}
 
-function award(id){var m=medals();if(m[id])return false;var x=null;MEDALS.forEach(function(q){if(q.id===id)x=q});if(!x)return false;
- m[id]=new Date().toISOString().slice(0,10);put('fsMedals',m);
- var have=0;for(var k in m)have++;
- toast('🏅 Medal: '+x.n,x.h+' · '+have+' of '+MEDALS.length+' medals. Medals unlock bonuses in the other games.');
- return true}
-
 function picks(){var p=get('fsPlayed',{});return GAMES.filter(function(g){return g.id!==HERE}).map(function(g){return{g:g,t:p[g.id]||0,r:Math.random()}})
  .sort(function(a,b){return a.t-b.t||a.r-b.r}).slice(0,3)}
-function strip(){var m=medals(),have=0;for(var k in m)have++;
- var mine=MEDALS.filter(function(x){return x.g===HERE}),gotHere=mine.filter(function(x){return m[x.id]}).length;
- var next=mine.filter(function(x){return!m[x.id]})[0];
- var rw=REWARDS.filter(function(r){return r.g===HERE})[0];
- var line='Medals: <em>'+have+' / '+MEDALS.length+'</em>'+(mine.length?' · this game '+gotHere+' / '+mine.length:'')+(next?' · next: '+esc(next.h):'');
- if(rw)line+='<br>Bonus here from medals in other games: '+esc(rw.t)+(bonus()>=rw.need?' <em>(active)</em>':' (needs '+rw.need+')');
- else line+='<br>Medals from this game unlock bonuses in Prop Pilot, Hellhall and High Command.';
- return '<div class="fsa-strip" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()"><div class="fsa-h">Keep playing at Fight Scramble<a href="'+href('home')+'">All games &amp; medals →</a></div><div class="fsa-g">'
+function strip(){
+ return '<div class="fsa-strip" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()"><div class="fsa-h">Keep playing at Fight Scramble<a href="'+href('home')+'">All games →</a></div><div class="fsa-g">'
  +picks().map(function(x){var g=x.g;return '<a class="fsa-c" style="--fc:'+g.c+'" href="'+href(g.id)+'"><div class="fsa-k">'+esc(g.genre)+'</div><div class="fsa-n">'+esc(g.name)+(x.t?'':'<i class="fsa-new">NEW</i>')+'</div><div class="fsa-d">'+esc(g.d)+'</div></a>'}).join('')
- +'</div><div class="fsa-m">'+line+'</div></div>'}
+ +'</div></div>'}
 
 var cd=null;
 function cancelCountdown(){if(!cd)return;clearInterval(cd.iv);if(cd.el.parentNode)cd.el.parentNode.removeChild(cd.el);cd=null}
@@ -150,7 +117,7 @@ function countdown(host,label,secs,go,onStop,after){cancelCountdown();if(!host)r
 window.addEventListener('keydown',function(e){if(cd&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();cd.stop()}},true);
 
 if(HERE!=='home'){var p=get('fsPlayed',{});p[HERE]=Date.now();put('fsPlayed',p);try{localStorage.setItem('fsLast',HERE)}catch(e){}}
-window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award,strip:strip,bonus:bonus,medals:medals,href:href,game:game,played:function(){return get('fsPlayed',{})},toast:toast,countdown:countdown,cancelCountdown:cancelCountdown};
+window.FSArcade={here:HERE,GAMES:GAMES,strip:strip,href:href,game:game,played:function(){return get('fsPlayed',{})},toast:toast,countdown:countdown,cancelCountdown:cancelCountdown};
 })();
 </script><!--/fsa-->
 </head>
@@ -1002,7 +969,7 @@ function showCrate(a,v){a.on=v;a.g.visible=v;if(a.blob)a.blob.visible=v}
 function restockAmmo(){AMMO.forEach(function(a){showCrate(a,true)})}
 function updateAmmo(dt,t){AMMO.forEach(function(a,i){if(!a.on)return;a.f.position.y=(a.car?.1:.15)+.025*Math.sin(t*2.2+i);a.f.rotation.y=t*.8+i;
  if(Math.hypot(P.x-a.x,P.y-a.y)<a.r){showCrate(a,false);var add=MAG_SIZE[wp];P.reserve+=add;HM={t:'+'+add+(wp==='shotgun'?' SHELLS':' AMMO'),tm:.9};hudStat();sfx("pump",{rate:1.25,vol:.6})}})}
-function reset(){PEL=[];pitch=0;camKick=0;reloadActive=false;reloadElapsed=0;reloadDuration=0;reloadTarget=0;reloadLoaded=0;reloadCommitted=false;wave=1;waveDelay=-1;waveNotice=1.8;waveBanner.textContent='WAVE 1';waveBanner.style.display='block';P={x:START[0],y:START[1],a:Math.PI/2,hp:100,mag:MAG_SIZE[wp],reserve:TOTAL_AMMO[wp]-MAG_SIZE[wp]};if(window.FSArcade&&FSArcade.bonus()>=3)P.reserve+=MAG_SIZE[wp];blood.clear();dust.clear();makeWaveEnemies(WAVE_COUNTS[0]);restockAmmo();hudStat()}
+function reset(){PEL=[];pitch=0;camKick=0;reloadActive=false;reloadElapsed=0;reloadDuration=0;reloadTarget=0;reloadLoaded=0;reloadCommitted=false;wave=1;waveDelay=-1;waveNotice=1.8;waveBanner.textContent='WAVE 1';waveBanner.style.display='block';P={x:START[0],y:START[1],a:Math.PI/2,hp:100,mag:MAG_SIZE[wp],reserve:TOTAL_AMMO[wp]-MAG_SIZE[wp]};blood.clear();dust.clear();makeWaveEnemies(WAVE_COUNTS[0]);restockAmmo();hudStat()}
 function kill(e){e.alive=false;var ax=e.x-P.x,ay=e.y-P.y,al=Math.hypot(ax,ay)||1,pow=wp==='shotgun'?1.6:1;ax/=al;ay/=al;e.kx=ax*6*pow;e.ky=ay*6*pow;e.vz=(3+Math.random())*pow;e.z=0;e.fy=Math.atan2(-ax,-ay);sfx("death",{at:e,rate:rv(.85,1.05)})}
 function dmg(e,z){var h=z==='head'?4:z==='chest'?1.5:.6;if(z==='head'||z==='chest')e.hp-=h;else e.hp=Math.max(.5,e.hp-h);e.pain=.15;if(z==='head')HM={t:'HEADSHOT',tm:.6};
 if(z==='armL'||z==='armR'){var k=z==='armL'?'aL':'aR';if(!e[k]){e[k]=true;HM={t:'ARM OFF',tm:.6};spawnArmGib(e,k==='aL'?-1:1)}}
@@ -1038,14 +1005,14 @@ e.ph+=Math.hypot(e.x-ox,e.y-oy)*(e.cr?9:7.5)+dt*.4;
 if(vis&&d<.75&&e.cd<=0){e.cd=1;P.hp-=hitDmg();hurt=.25;sfx("attack",{at:e,rate:rv(.9,1.1)})}});
 hudStat();
 // When the last enemy falls, start a short break before the next wave.
-if(left===0&&state==='play'){if(wave<WAVE_COUNTS.length){if(waveDelay<0)waveDelay=3.0;waveDelay-=dt;if(waveDelay<=0){wave++;if(wave>=5&&window.FSArcade)FSArcade.award("hh-wave5");var heal=Math.min(40,100-P.hp);P.hp+=heal;HM={t:(heal>0?"+"+heal+" HEALTH \u00B7 ":"")+(wave>3?"ZOMBIES HIT HARDER: "+hitDmg()+" PER HIT":"WAVE "+wave),tm:2.5};hudStat();makeWaveEnemies(WAVE_COUNTS[wave-1]);restockAmmo();waveDelay=-1;waveNotice=1.8;waveBanner.textContent='WAVE '+wave;}}else{end('All waves cleared','You survived all ten waves. Click to play again.');}}
+if(left===0&&state==='play'){if(wave<WAVE_COUNTS.length){if(waveDelay<0)waveDelay=3.0;waveDelay-=dt;if(waveDelay<=0){wave++;var heal=Math.min(40,100-P.hp);P.hp+=heal;HM={t:(heal>0?"+"+heal+" HEALTH \u00B7 ":"")+(wave>3?"ZOMBIES HIT HARDER: "+hitDmg()+" PER HIT":"WAVE "+wave),tm:2.5};hudStat();makeWaveEnemies(WAVE_COUNTS[wave-1]);restockAmmo();waveDelay=-1;waveNotice=1.8;waveBanner.textContent='WAVE '+wave;}}else{end('All waves cleared','You survived all ten waves. Click to play again.');}}
 if(waveDelay>=0){waveBanner.textContent='WAVE '+(wave+1)+' INCOMING';waveBanner.style.display='block';}else if(waveNotice>0&&state==='play'){waveNotice-=dt;waveBanner.textContent='WAVE '+wave;waveBanner.style.display='block';}else if(state==='play'){waveBanner.style.display='none';}
 var currentLeft=E.reduce(function(n,e){return n+(e.alive?1:0)},0);
 document.getElementById('kl').textContent='Wave '+wave+'/'+WAVE_COUNTS.length+' · '+(waveDelay>=0?0:currentLeft)+' left';
 if(P.hp<=0)end('You died','You were overwhelmed. Click to play again.');
 // Out of ammo is not game over: the gun stays empty until you walk over an ammo crate.
 else if(P.mag<=0&&P.reserve<=0&&!reloadActive&&(!HM||HM.tm<=0||HM.t===NOAMMO))HM={t:NOAMMO,tm:.3};}
-function end(t,s){state='over';if(window.FSArcade&&t==="All waves cleared"){FSArcade.award("hh-clear");if(wp==="shotgun")FSArcade.award("hh-shotgun")}musicStop();waveBanner.style.display='none';document.body.classList.remove('game-active');md=false;autoStart(t,s);msg.style.display='flex';if(document.pointerLockElement)document.exitPointerLock()}
+function end(t,s){state='over';musicStop();waveBanner.style.display='none';document.body.classList.remove('game-active');md=false;autoStart(t,s);msg.style.display='flex';if(document.pointerLockElement)document.exitPointerLock()}
 
 // ---------- drawing ----------
 var gv=new THREE.Vector3(),gv2=new THREE.Vector3(),gv3=new THREE.Vector3();
