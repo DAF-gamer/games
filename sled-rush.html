@@ -41,7 +41,7 @@ body.touch #tc{display:flex}
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 <script>
 'use strict';
-const VERSION='Snowy valley · Dec 10, 2026';
+const VERSION='Rocky valley walls · Dec 10, 2026';
 const TEST=/[?&]selftest/.test(location.search);
 const TRACK=16,VIEW=170,GRAV=25,JUMP_V=9;
 const BKEY='sledRush.best';
@@ -66,13 +66,25 @@ function mesh(g,m,sx,sy,sz,x,y,z){const o=new THREE.Mesh(g,m);o.scale.set(sx,sy,
 function snowTex(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#f3f8fc';g.fillRect(0,0,256,256);
  for(let i=0;i<3200;i++){const v=190+Math.random()*50|0;g.fillStyle=`rgba(,,,.5)`;g.fillRect(Math.random()*256,Math.random()*256,1+Math.random()*3,1+Math.random()*3);}
  for(let i=0;i<30;i++){g.fillStyle='rgba(150,180,212,.3)';g.fillRect(Math.random()*256,0,1+Math.random(),256);}
- const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(24,42);return t;}
-const GW=300,GL=420;
-// valley walls: the floor is flat across the run, then the snow rises steeply on both sides
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(24,14);return t;}
+// valley walls: the floor is flat across the run, then the snow rises steeply on both sides into craggy, rocky slopes
 function wallH(x){const d=Math.abs(x)-(TRACK+3);return d<=0?0:Math.min(d*d*.06,40+d*.8);}
-const groundTex=snowTex();
-function valleyGeo(){const g=new THREE.PlaneGeometry(GW,GL,150,40),p=g.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,wallH(p.getX(i)));g.computeVertexNormals();return g;}
-const ground=new THREE.Mesh(valleyGeo(),new THREE.MeshLambertMaterial({map:groundTex,color:0xe3edf6}));ground.rotation.x=-Math.PI/2;scene.add(ground);
+function hash(i,j){const s=Math.sin(i*127.1+j*311.7)*43758.5453;return s-Math.floor(s);}
+function vnoise(x,z){const i=Math.floor(x),j=Math.floor(z),fx=x-i,fz=z-j,u=fx*fx*(3-2*fx),v=fz*fz*(3-2*fz);
+ return (hash(i,j)*(1-u)+hash(i+1,j)*u)*(1-v)+(hash(i,j+1)*(1-u)+hash(i+1,j+1)*u)*v;}
+function terrain(x,z){const d=Math.abs(x)-(TRACK+3);if(d<=0)return 0;const a=Math.min(1,d/10);
+ return wallH(x)+a*(vnoise(x*.07,z*.05)*9+vnoise(x*.22,z*.18)*3.5-6);}
+// the slopes come in chunks fixed to the world; a chunk the sled has passed is rebuilt further down the valley
+const GW=300,CH=140,NCH=4,groundTex=snowTex(),groundMat=new THREE.MeshLambertMaterial({map:groundTex,color:0xe3edf6,vertexColors:true});
+const chunks=[];
+function buildChunk(m,zc){m.position.z=zc;m.userData.zc=zc;const g=m.geometry,p=g.attributes.position,nm=g.attributes.normal,col=g.attributes.color,e=.8;
+ for(let i=0;i<p.count;i++){const x=p.getX(i),z=zc-p.getY(i),h=terrain(x,z);p.setZ(i,h);
+  const nx=-(terrain(x+e,z)-terrain(x-e,z))/(2*e),nz=-(terrain(x,z+e)-terrain(x,z-e))/(2*e),l=Math.hypot(nx,1,nz);nm.setXYZ(i,nx/l,-nz/l,1/l);
+  const up=1/l,rock=Math.abs(x)<TRACK+5?0:Math.max(0,Math.min(1,(.6-up)*5+(vnoise(x*.25,z*.12)-.5)*2.2));
+  const g2=.42+vnoise(x*.5,z*.5)*.12;col.setXYZ(i,1+(g2-1)*rock,1+(g2+.02-1)*rock,1+(g2+.06-1)*rock);}
+ p.needsUpdate=nm.needsUpdate=col.needsUpdate=true;g.computeBoundingSphere();}
+for(let k=0;k<NCH;k++){const g=new THREE.PlaneGeometry(GW,CH,150,35);g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*3),3));
+ const m=new THREE.Mesh(g,groundMat);m.rotation.x=-Math.PI/2;buildChunk(m,40-CH/2-k*CH);scene.add(m);chunks.push(m);}
 
 function pine(h){const g=new THREE.Group();g.add(mesh(geo.cyl,mats.trunk,h*.045,h*.22,h*.045,0,h*.11,0));
  for(let i=0;i<3;i++){const s=1-i*.27,y=h*(.34+i*.21);g.add(mesh(geo.cone,i%2?mats.pine2:mats.pine,h*.3*s,h*.38*s,h*.3*s,0,y,0));}
@@ -100,7 +112,9 @@ const shadow=mesh(geo.disc,mats.shadow,.8,1.3,1);shadow.rotation.x=-Math.PI/2;sc
 // scenery that moves along with the run: edge flags, border forest, far mountains
 const flags=[];for(let i=0;i<36;i++){const s=i%2?1:-1,g=new THREE.Group();g.add(mesh(geo.cyl,mats.pole[(i>>1)%2],.06,1.6,.06,0,.8,0));g.add(mesh(geo.box,mats.pole[(i>>1)%2],.02,.4,.55,0,1.4,.27));g.position.set(s*(TRACK+1.6),0,-(i>>1)*10);scene.add(g);flags.push(g);}
 function wallPine(h){const g=new THREE.Group();g.add(mesh(geo.cyl,mats.trunk,h*.05,h*.2,h*.05,0,h*.1,0));g.add(mesh(geo.cone,mats.pine,h*.28,h*.85,h*.28,0,h*.55,0));g.add(mesh(geo.cone,mats.snow,h*.1,h*.15,h*.1,0,h*.92,0));return g;}
-const border=[];for(let i=0;i<190;i++){const s=i%2?1:-1,near=i<70,x=s*(TRACK+6.5+(near?Math.random()*14:14+Math.random()*75)),t=near?pine(5+Math.random()*6):wallPine(5+Math.random()*7);t.position.set(x,wallH(x)-.3,-Math.random()*(VIEW+40)+20);t.rotation.y=Math.random()*6;scene.add(t);border.push(t);}
+const border=[];for(let i=0;i<190;i++){const s=i%2?1:-1,near=i<70,x=s*(TRACK+6.5+(near?Math.random()*14:14+Math.random()*75)),t=near?pine(5+Math.random()*6):wallPine(5+Math.random()*7);t.userData.sink=near?.3:.8;const z=-Math.random()*(VIEW+40)+20;t.position.set(x,terrain(x,z)-t.userData.sink,z);t.rotation.y=Math.random()*6;scene.add(t);border.push(t);}
+// big snow-capped boulders and crags poking out of the valley walls
+for(let i=0;i<60;i++){const s=i%2?1:-1,x=s*(TRACK+9+Math.random()*70),z=-Math.random()*(VIEW+40)+20,r=2+Math.random()*5,c=rock(r,r*(1.2+Math.random()));c.userData.sink=r*.6;c.position.set(x,terrain(x,z)-c.userData.sink,z);c.rotation.y=Math.random()*6;scene.add(c);border.push(c);}
 const mtns=new THREE.Group();scene.add(mtns);
 for(let i=0;i<11;i++){const h=55+Math.random()*70,x=(i-5)*85+(Math.random()-.5)*40,z=-470-Math.random()*80,b=-45;mtns.add(mesh(geo.cone,mats.mtn,h*.9,h,h*.9,x,b+h/2,z));mtns.add(mesh(geo.cone,mats.mtnSnow,h*.34,h*.37,h*.34,x,b+h-h*.18+.5,z));}
 
@@ -169,10 +183,10 @@ function render(dt){
  body.rotation.set(state==='crash'?pl.spin*.3:-pl.vy*.02,-pl.vx*.018,state==='crash'?pl.spin:-pl.vx*.028);
  if(state==='crash')body.position.y=Math.sin(Math.min(1,crashT)*Math.PI)*1.2;else body.position.y=0;
  shadow.position.set(pl.x,.03,pl.z);const ss=1/(1+pl.y*.5);shadow.scale.set(.8*ss,1.3*ss,1);
- ground.position.z=pl.z-140;groundTex.offset.y=-ground.position.z*42/GL;
+ for(const m of chunks)if(m.userData.zc-CH/2>pl.z+10)buildChunk(m,m.userData.zc-NCH*CH);
  mtns.position.z=pl.z;
  for(const f of flags)if(f.position.z>pl.z+12)f.position.z-=180;
- for(const t of border)if(t.position.z>pl.z+20)t.position.z-=VIEW+40;
+ for(const t of border)if(t.position.z>pl.z+20){t.position.z-=VIEW+40;t.position.y=terrain(t.position.x,t.position.z)-t.userData.sink;}
  const sa=spray.geometry.attributes.position.array;
  for(let i=0;i<SPN;i++){const p=sp[i];if(p.life>0){p.life-=dt;p.vy-=9*dt;p.x+=p.vx*dt;p.y=Math.max(0,p.y+p.vy*dt);p.z+=p.vz*dt;}sa[i*3]=p.x;sa[i*3+1]=p.life>0?p.y:-99;sa[i*3+2]=p.z;}
  spray.geometry.attributes.position.needsUpdate=true;
