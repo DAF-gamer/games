@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Sled Rush</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#cfe3f2;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#13324a;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{display:block;width:100vw;height:100vh}
+#hud{position:fixed;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;font-weight:700;text-shadow:0 1px 0 #fff8}
+#hud .big{font-size:30px;line-height:1}
+#hud .small{font-size:13px;opacity:.75;font-weight:600}
+#toast{position:fixed;top:22%;left:0;right:0;text-align:center;font-size:26px;font-weight:800;color:#1d6fb8;text-shadow:0 2px 0 #fff;opacity:0;transition:opacity .25s;pointer-events:none}
+#panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(#0d2b4a55,#0d2b4a88)}
+#panel .box{background:#f7fbff;border-radius:18px;padding:26px 30px;max-width:420px;width:calc(100% - 32px);text-align:center;box-shadow:0 12px 40px #0004}
+#panel h1{margin:0;font-size:44px;letter-spacing:2px;color:#1d6fb8}
+#panel h2{margin:0 0 6px;font-size:30px;color:#c0392b}
+#panel .ver{font-size:12px;opacity:.6;margin-top:2px}
+#panel p{margin:10px 0;line-height:1.45}
+#panel .keys{font-size:14px;background:#e6f0f9;border-radius:10px;padding:10px;text-align:left}
+#panel .go{display:inline-block;margin-top:12px;padding:12px 26px;border-radius:30px;background:#1d6fb8;color:#fff;font-weight:800;font-size:18px;cursor:pointer;border:0}
+#panel .score{font-size:40px;font-weight:800;color:#13324a}
+#panel .newbest{color:#e67e22;font-weight:800}
+#tc{position:fixed;left:0;right:0;bottom:0;display:none;justify-content:space-between;padding:0 14px calc(14px + env(safe-area-inset-bottom));pointer-events:none}
+body.touch #tc{display:flex}
+#tc button{pointer-events:auto;width:82px;height:82px;border-radius:50%;border:0;background:#ffffffaa;color:#13324a;font-size:30px;font-weight:800;box-shadow:0 4px 14px #0003}
+#tc #tj{width:110px;height:110px;font-size:20px;background:#1d6fb8cc;color:#fff}
+#tc .l{display:flex;gap:12px}
+#testout{position:fixed;left:0;bottom:0;margin:0;font-size:11px;background:#fff;display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div><div class="big"><span id="score">0</span></div><div class="small"><span id="dist">0</span> m · <span id="spd">0</span> km/h</div></div><div style="text-align:right"><div class="small">BEST</div><div class="big" id="best">0</div></div></div>
+<div id="toast"></div>
+<div id="panel"><div class="box" id="pbox"></div></div>
+<div id="tc"><div class="l"><button id="tl">◀</button><button id="tr">▶</button></div><button id="tj">JUMP</button></div>
+<pre id="testout"></pre>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
+<script>
+'use strict';
+const VERSION='First run · Dec 10, 2026';
+const TEST=/[?&]selftest/.test(location.search);
+const TRACK=16,VIEW=170,GRAV=25,JUMP_V=9;
+const BKEY='sledRush.best';
+let best=+(localStorage.getItem(BKEY)||0);
+
+// ================= SCENE =================
+const canvas=document.getElementById('c');
+let renderer=null;
+if(!TEST){try{renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));}catch(e){renderer=null;}}
+const SKY=0xcfe3f2;
+const scene=new THREE.Scene();scene.background=new THREE.Color(SKY);scene.fog=new THREE.Fog(SKY,45,VIEW);
+const camera=new THREE.PerspectiveCamera(62,1,.1,900);
+scene.add(new THREE.HemisphereLight(0xffffff,0x93a9bf,.72));
+const sun=new THREE.DirectionalLight(0xffffff,.5);sun.position.set(-30,50,25);scene.add(sun);
+
+const M=(c,o)=>new THREE.MeshLambertMaterial(Object.assign({color:c},o||{}));
+const mats={trunk:M(0x6b4a2f),pine:M(0x2e6a44),pine2:M(0x3b7c51),snow:M(0xffffff),rock:M(0x868d96),wood:M(0xb5793f),runner:M(0x8a3b2a),
+ jacket:M(0xd93b30),pants:M(0x24476e),skin:M(0xf1c7a1),hat:M(0x1d6fb8),scarf:M(0xf2c230),pole:[M(0xd93b30),M(0x1d6fb8)],mtn:M(0x9fb3c6,{fog:false}),mtnSnow:M(0xffffff,{fog:false}),shadow:new THREE.MeshBasicMaterial({color:0x5a7890,transparent:true,opacity:.35,depthWrite:false})};
+const geo={cone:new THREE.ConeGeometry(1,1,8),cyl:new THREE.CylinderGeometry(1,1,1,7),rock:new THREE.DodecahedronGeometry(1,0),box:new THREE.BoxGeometry(1,1,1),ball:new THREE.SphereGeometry(1,10,8),disc:new THREE.CircleGeometry(1,20)};
+function mesh(g,m,sx,sy,sz,x,y,z){const o=new THREE.Mesh(g,m);o.scale.set(sx,sy,sz);o.position.set(x||0,y||0,z||0);return o;}
+
+function snowTex(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#f3f8fc';g.fillRect(0,0,256,256);
+ for(let i=0;i<3200;i++){const v=190+Math.random()*50|0;g.fillStyle=`rgba(,,,.5)`;g.fillRect(Math.random()*256,Math.random()*256,1+Math.random()*3,1+Math.random()*3);}
+ for(let i=0;i<30;i++){g.fillStyle='rgba(150,180,212,.3)';g.fillRect(Math.random()*256,0,1+Math.random(),256);}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(24,42);return t;}
+const GW=260,GL=420;
+const groundTex=snowTex();
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(GW,GL),new THREE.MeshLambertMaterial({map:groundTex,color:0xe3edf6}));ground.rotation.x=-Math.PI/2;scene.add(ground);
+
+function pine(h){const g=new THREE.Group();g.add(mesh(geo.cyl,mats.trunk,h*.045,h*.22,h*.045,0,h*.11,0));
+ for(let i=0;i<3;i++){const s=1-i*.27,y=h*(.34+i*.21);g.add(mesh(geo.cone,i%2?mats.pine2:mats.pine,h*.3*s,h*.38*s,h*.3*s,0,y,0));}
+ g.add(mesh(geo.cone,mats.snow,h*.1,h*.12,h*.1,0,h*.87,0));return g;}
+function rock(r,h){const g=new THREE.Group();const m=mesh(geo.rock,mats.rock,r,h*.62,r*.9,0,h*.38,0);m.rotation.set(Math.random(),Math.random()*6,Math.random()*.4);g.add(m);
+ g.add(mesh(geo.ball,mats.snow,r*.7,h*.18,r*.6,0,h*.82,0));return g;}
+function shrub(h){const g=new THREE.Group();g.add(mesh(geo.cone,mats.pine2,h*.5,h*.8,h*.5,0,h*.42,0));g.add(mesh(geo.cone,mats.snow,h*.22,h*.25,h*.22,0,h*.78,0));return g;}
+
+// sled + rider
+const sled=new THREE.Group();scene.add(sled);
+const body=new THREE.Group();sled.add(body);
+body.add(mesh(geo.box,mats.wood,1,.12,1.9,0,.32,0));
+for(const s of[-1,1]){body.add(mesh(geo.box,mats.runner,.08,.08,2.1,s*.42,.16,.05));body.add(mesh(geo.box,mats.runner,.08,.3,.08,s*.42,.28,-.55));body.add(mesh(geo.box,mats.runner,.08,.3,.08,s*.42,.28,.6));
+ const curl=new THREE.Mesh(new THREE.TorusGeometry(.22,.04,6,10,Math.PI),mats.runner);curl.rotation.y=Math.PI/2;curl.position.set(s*.42,.38,-1.05);body.add(curl);}
+const rider=new THREE.Group();body.add(rider);
+rider.add(mesh(geo.box,mats.pants,.7,.28,1.0,0,.52,-.35));
+rider.add(mesh(geo.box,mats.jacket,.72,.85,.5,0,.95,.3));
+rider.add(mesh(geo.box,mats.scarf,.6,.12,.48,0,1.36,.3));
+rider.add(mesh(geo.ball,mats.skin,.27,.28,.27,0,1.62,.25));
+rider.add(mesh(geo.cone,mats.hat,.27,.35,.27,0,1.92,.27));
+rider.add(mesh(geo.ball,mats.snow,.1,.1,.1,0,2.1,.27));
+for(const s of[-1,1]){const arm=mesh(geo.box,mats.jacket,.18,.18,.7,s*.42,.95,-.05);arm.rotation.x=.5;rider.add(arm);}
+const shadow=mesh(geo.disc,mats.shadow,.8,1.3,1);shadow.rotation.x=-Math.PI/2;scene.add(shadow);
+
+// scenery that moves along with the run: edge flags, border forest, far mountains
+const flags=[];for(let i=0;i<36;i++){const s=i%2?1:-1,g=new THREE.Group();g.add(mesh(geo.cyl,mats.pole[(i>>1)%2],.06,1.6,.06,0,.8,0));g.add(mesh(geo.box,mats.pole[(i>>1)%2],.02,.4,.55,0,1.4,.27));g.position.set(s*(TRACK+1.6),0,-(i>>1)*10);scene.add(g);flags.push(g);}
+const border=[];for(let i=0;i<110;i++){const s=i%2?1:-1,t=pine(5+Math.random()*6);t.position.set(s*(TRACK+6.5+Math.random()*60),0,-Math.random()*(VIEW+40)+20);t.rotation.y=Math.random()*6;scene.add(t);border.push(t);}
+const mtns=new THREE.Group();scene.add(mtns);
+for(let i=0;i<11;i++){const h=55+Math.random()*70,x=(i-5)*85+(Math.random()-.5)*40,z=-470-Math.random()*80,b=-45;mtns.add(mesh(geo.cone,mats.mtn,h*.9,h,h*.9,x,b+h/2,z));mtns.add(mesh(geo.cone,mats.mtnSnow,h*.34,h*.37,h*.34,x,b+h-h*.18+.5,z));}
+
+// particles: snow spray from the runners, and falling snow
+function points(n,size,op){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));
+ const p=new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size,transparent:true,opacity:op,depthWrite:false}));p.frustumCulled=false;scene.add(p);return p;}
+const SPN=260,spray=points(SPN,.22,.9),sp=[];for(let i=0;i<SPN;i++)sp.push({x:0,y:-99,z:0,vx:0,vy:0,vz:0,life:0});let spI=0;
+const FLN=1400,fall=points(FLN,.1,.85),fl=fall.geometry.attributes.position.array;
+for(let i=0;i<FLN;i++){fl[i*3]=(Math.random()-.5)*80;fl[i*3+1]=Math.random()*30;fl[i*3+2]=-Math.random()*90+10;}
+function puff(x,y,z,n,f){for(let k=0;k<n;k++){const p=sp[spI=(spI+1)%SPN];p.x=x+(Math.random()-.5)*.8;p.y=y+.1;p.z=z+.9;p.vx=(Math.random()-.5)*f*2;p.vy=1+Math.random()*f;p.vz=Math.random()*f*.6;p.life=.5+Math.random()*.4;}}
+
+// ================= SOUND =================
+let ac=null,muted=false,wind=null;
+function audio(){if(ac||TEST)return;try{ac=new(window.AudioContext||window.webkitAudioContext)();
+ const b=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ const s=ac.createBufferSource();s.buffer=b;s.loop=true;const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=500;const g=ac.createGain();g.gain.value=0;s.connect(f);f.connect(g);g.connect(ac.destination);s.start();wind={g,f};}catch(e){ac=null;}}
+function tone(f0,f1,t,type,vol){if(!ac||muted)return;const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.type=type||'sine';o.frequency.setValueAtTime(f0,n);o.frequency.exponentialRampToValueAtTime(f1,n+t);g.gain.setValueAtTime(vol||.15,n);g.gain.exponentialRampToValueAtTime(.001,n+t);o.connect(g);g.connect(ac.destination);o.start(n);o.stop(n+t);}
+function thud(){if(!ac||muted)return;const n=ac.currentTime,b=ac.createBuffer(1,ac.sampleRate*.5,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
+ const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=700;g.gain.value=.6;s.connect(f);f.connect(g);g.connect(ac.destination);s.start(n);tone(160,40,.4,'triangle',.3);}
+
+// ================= GAME =================
+let state='menu',P,obs=[],nextZ,noSpawn=false,toastT=0,crashT=0,crashBy='';
+const keys={l:false,r:false};let jumpBuf=0;
+function newRun(){P={x:0,y:0,z:0,vx:0,vy:0,spd:18,air:false,dist:0,bonus:0,jumps:0,spin:0};
+ for(const o of obs)scene.remove(o.mesh);obs=[];nextZ=-70;crashT=0;jumpBuf=0;keys.l=keys.r=false;
+ for(const p of sp)p.life=0;}
+// obstacle kinds: rocks and small firs can be jumped, the big pines must be steered around
+const KINDS={rock:{jump:true},shrub:{jump:true},pine:{jump:false}};
+function addObs(kind,x,z){let o;
+ if(kind==='rock'){const r=.8+Math.random()*.5,h=.75+Math.random()*.3;o={kind,x,z,r,h,mesh:rock(r,h)};}
+ else if(kind==='shrub'){const h=1.25;o={kind,x,z,r:.65,h,mesh:shrub(h)};}
+ else{const h=6+Math.random()*3.5;o={kind,x,z,r:1.0,h:99,mesh:pine(h)};o.mesh.rotation.y=Math.random()*6;}
+ o.mesh.position.set(x,0,z);scene.add(o.mesh);obs.push(o);return o;}
+function spawnRow(z){const lvl=Math.min(1,P.dist/2500),n=1+Math.floor(Math.random()*(1.6+lvl*2.4)),xs=[];
+ for(let k=0;k<n;k++){let x,tries=0;do{x=(Math.random()*2-1)*(TRACK-1);}while(tries++<12&&xs.some(v=>Math.abs(v-x)<4.5));xs.push(x);
+  const r=Math.random();addObs(r<.45?'pine':r<.8?'rock':'shrub',x,z+(Math.random()-.5)*4);}
+ // sometimes aim one straight at the rider so the slope can't be ridden by sitting still
+ if(Math.random()<.35){const r=Math.random();addObs(r<.5?'pine':'rock',clamp(P.x+(Math.random()-.5)*2,-TRACK+1,TRACK-1),z-6);}}
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+function jump(){jumpBuf=.15;}
+function update(dt){
+ if(state==='crash'){crashT+=dt;P.spin+=dt*8*Math.max(0,1-crashT);if(crashT>1.3)gameOver();return;}
+ if(state!=='play')return;
+ const steer=(keys.r?1:0)-(keys.l?1:0);
+ P.vx+=(steer*15-P.vx)*Math.min(1,dt*(P.air?2.2:7));
+ P.x+=P.vx*dt;if(Math.abs(P.x)>TRACK){P.x=Math.sign(P.x)*TRACK;P.vx=0;}
+ P.spd=Math.min(52,18+P.dist*.011);P.z-=P.spd*dt;P.dist+=P.spd*dt;
+ if(jumpBuf>0){jumpBuf-=dt;if(!P.air){P.air=true;P.vy=JUMP_V;jumpBuf=0;tone(300,700,.2,'sine',.12);}}
+ if(P.air){P.vy-=GRAV*dt;P.y+=P.vy*dt;if(P.y<=0){P.y=0;P.vy=0;P.air=false;puff(P.x,0,P.z,14,3);tone(120,60,.12,'triangle',.15);}}
+ else if(Math.abs(P.vx)>3||Math.random()<.4)puff(P.x+(Math.random()-.5)*.6,0,P.z,1+(Math.abs(P.vx)>6?2:0),1.2+Math.abs(P.vx)*.12);
+ for(const o of obs){if(Math.abs(o.z-P.z)<o.r+.9&&Math.abs(o.x-P.x)<o.r+.55){
+   if(P.y<o.h-.05){crash(o);return;}
+   if(!o.cleared){o.cleared=true;P.bonus+=25;P.jumps++;say(o.kind==='rock'?'Over the rock! +25':'Over the fir! +25');}}}
+ while(!noSpawn&&nextZ>P.z-VIEW){spawnRow(nextZ);nextZ-=Math.max(11,P.spd*.62);}
+ for(let i=obs.length-1;i>=0;i--)if(obs[i].z>P.z+15){scene.remove(obs[i].mesh);obs.splice(i,1);}
+ if(toastT>0)toastT-=dt;}
+function crash(o){state='crash';crashT=0;crashBy=o.kind==='pine'?'a pine tree':o.kind==='rock'?'a rock':'a little fir';puff(P.x,P.y,P.z,60,5);thud();}
+const score=()=>Math.floor(P.dist)+P.bonus;
+const toastEl=document.getElementById('toast');
+function say(t){toastT=1.1;toastEl.textContent=t;}
+
+// ================= RENDER =================
+function render(dt){
+ const pl=P||{x:0,y:0,z:0,vx:0,vy:0,spd:0,spin:0,air:false};
+ sled.position.set(pl.x,pl.y,pl.z);
+ body.rotation.set(state==='crash'?pl.spin*.3:-pl.vy*.02,-pl.vx*.018,state==='crash'?pl.spin:-pl.vx*.028);
+ if(state==='crash')body.position.y=Math.sin(Math.min(1,crashT)*Math.PI)*1.2;else body.position.y=0;
+ shadow.position.set(pl.x,.03,pl.z);const ss=1/(1+pl.y*.5);shadow.scale.set(.8*ss,1.3*ss,1);
+ ground.position.z=pl.z-140;groundTex.offset.y=-ground.position.z*42/GL;
+ mtns.position.z=pl.z;
+ for(const f of flags)if(f.position.z>pl.z+12)f.position.z-=180;
+ for(const t of border)if(t.position.z>pl.z+20)t.position.z-=VIEW+40;
+ const sa=spray.geometry.attributes.position.array;
+ for(let i=0;i<SPN;i++){const p=sp[i];if(p.life>0){p.life-=dt;p.vy-=9*dt;p.x+=p.vx*dt;p.y=Math.max(0,p.y+p.vy*dt);p.z+=p.vz*dt;}sa[i*3]=p.x;sa[i*3+1]=p.life>0?p.y:-99;sa[i*3+2]=p.z;}
+ spray.geometry.attributes.position.needsUpdate=true;
+ for(let i=0;i<FLN;i++){let y=fl[i*3+1]-dt*3,z=fl[i*3+2];if(y<0)y+=30;if(z>pl.z+12)z-=90;fl[i*3+1]=y;fl[i*3+2]=z;fl[i*3]+=Math.sin(z*.3+y)*dt*.5;}
+ fall.position.x=pl.x*.6;fall.geometry.attributes.position.needsUpdate=true;
+ const sh=state==='play'?(pl.spd-18)/34*.06:0;
+ camera.position.set(camera.position.x+(pl.x*.8-camera.position.x)*Math.min(1,dt*5)+(Math.random()-.5)*sh,4.4+pl.y*.45+(Math.random()-.5)*sh,pl.z+8.6);
+ camera.lookAt(pl.x*.9,1+pl.y*.4,pl.z-9);
+ if(wind){wind.g.gain.value=muted||state!=='play'?0:.04+pl.spd/52*.12;wind.f.frequency.value=300+pl.spd*18;}
+ if(P){document.getElementById('score').textContent=score();document.getElementById('dist').textContent=Math.floor(P.dist);document.getElementById('spd').textContent=Math.round(P.spd*3.6);}
+ document.getElementById('best').textContent=best;
+ toastEl.style.opacity=toastT>0?1:0;
+ if(renderer)renderer.render(scene,camera);}
+
+// ================= MENUS =================
+const panel=document.getElementById('panel'),pbox=document.getElementById('pbox');
+const KEYS_HTML=`<div class="keys">${'ontouchstart' in window?'<b>◀ ▶</b> steer &nbsp; · &nbsp; <b>JUMP</b> to hop<br>':''}<b>← →</b> or <b>A D</b> — steer &nbsp; · &nbsp; <b>Space</b> or <b>↑</b> — jump<br><b>P</b> pause &nbsp; · &nbsp; <b>M</b> mute<br>Jump the <b>rocks</b> and <b>little firs</b> (+25 each). The <b>big pines</b> are too tall: steer around them.</div>`;
+function showMenu(){state='menu';panel.style.display='flex';
+ pbox.innerHTML=`<h1>SLED RUSH</h1><div class="ver">${VERSION}</div><p>Race down the mountain as far as you can. It gets faster the further you go!</p>${KEYS_HTML}<div class="go" id="go">Start ▶</div><p class="small" style="font-size:13px;opacity:.7">or press Space</p>`;}
+function gameOver(){state='over';const s=score(),nb=s>best;if(nb){best=s;try{localStorage.setItem(BKEY,best);}catch(e){}}
+ panel.style.display='flex';
+ pbox.innerHTML=`<h2>Wipeout!</h2><p>You crashed into ${crashBy}.</p><div class="score">${s}</div><p>${Math.floor(P.dist)} m downhill · ${P.jumps} jump${P.jumps===1?'':'s'} cleared${nb?'<br><span class="newbest">★ NEW BEST! ★</span>':'<br>Best: '+best}</p><div class="go" id="go">Sled again ▶</div><p style="font-size:13px;opacity:.7">or press Space</p>`;}
+function start(){audio();if(ac&&ac.state==='suspended')ac.resume();newRun();state='play';panel.style.display='none';}
+function pause(){if(state==='play'){state='paused';panel.style.display='flex';pbox.innerHTML=`<h2 style="color:#1d6fb8">Paused</h2>${KEYS_HTML}<div class="go" id="go">Keep sledding ▶</div>`;}
+ else if(state==='paused'){state='play';panel.style.display='none';}}
+panel.addEventListener('click',e=>{if(!e.target.closest('#go'))return;fullscreen();if(state==='paused')pause();else start();});
+
+// ================= INPUT =================
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();
+ if(k==='arrowleft'||k==='a')keys.l=true;else if(k==='arrowright'||k==='d')keys.r=true;
+ else if(k===' '||k==='arrowup'||k==='w'){e.preventDefault();if(state==='play')jump();else if(state==='menu'||state==='over')start();else if(state==='paused')pause();}
+ else if(k==='p'||k==='escape')pause();else if(k==='m')muted=!muted;
+ if(k.startsWith('arrow'))e.preventDefault();});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k==='arrowleft'||k==='a')keys.l=false;else if(k==='arrowright'||k==='d')keys.r=false;});
+function fullscreen(){const d=document.documentElement;if(document.fullscreenElement||!('ontouchstart' in window))return;try{(d.requestFullscreen||d.webkitRequestFullscreen||(()=>{})).call(d);}catch(e){}}
+addEventListener('touchstart',()=>{document.body.classList.add('touch');},{passive:true,once:true});
+function hold(id,on,off){const b=document.getElementById(id);b.addEventListener('touchstart',e=>{e.preventDefault();fullscreen();on();},{passive:false});
+ b.addEventListener('touchend',e=>{e.preventDefault();off&&off();},{passive:false});b.addEventListener('touchcancel',()=>off&&off());}
+hold('tl',()=>keys.l=true,()=>keys.l=false);hold('tr',()=>keys.r=true,()=>keys.r=false);hold('tj',()=>{if(state==='play')jump();});
+addEventListener('blur',()=>{keys.l=keys.r=false;if(state==='play')pause();});
+function resize(){const w=innerWidth,h=innerHeight;camera.aspect=w/h;camera.fov=w<h?78:62;camera.updateProjectionMatrix();if(renderer)renderer.setSize(w,h,false);}
+addEventListener('resize',resize);resize();
+
+// ================= LOOP =================
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);render(dt);requestAnimationFrame(frame);}
+
+if(TEST){
+ // headless self-test: scripted runs check that jumps clear rocks and firs, that pines can't be jumped, and that steering avoids them
+ const out=[],run=(name,setup,ctl,want)=>{newRun();noSpawn=true;state='play';const o=setup();let t=0,crashed=false;
+  while(t<4){ctl(o);update(1/60);t+=1/60;if(state!=='play'){crashed=true;break;}}
+  out.push(`${crashed===want?'PASS':'FAIL'} ${name}: ${crashed?'crashed':'clear'}`);};
+ const jumpAt=o=>{if(!P.air&&o.z-P.z>-P.spd*.36-.3&&o.z-P.z<-P.spd*.36+.3)jump();};
+ run('rock, no jump',()=>addObs('rock',0,-30),()=>{},true);
+ run('rock, jump',()=>addObs('rock',0,-30),jumpAt,false);
+ run('fir, jump',()=>addObs('shrub',0,-30),jumpAt,false);
+ run('pine, jump',()=>addObs('pine',0,-30),jumpAt,true);
+ run('pine, steer right',()=>addObs('pine',0,-30),()=>{keys.r=true;},false);
+ // robot rider on the real random slope: steers around pines, jumps the rest
+ newRun();noSpawn=false;state='play';let t=0;
+ while(t<90&&state==='play'){let near=null;for(const o of obs){const dz=P.z-o.z;if(dz>0&&dz<P.spd*.9&&Math.abs(o.x-P.x)<o.r+1.4&&(!near||o.z>near.z))near=o;}
+  keys.l=keys.r=false;if(near){if(near.h<5&&P.z-near.z<P.spd*.4)jump();else if(near.h>5){const goR=near.x<=P.x;if(Math.abs(P.x)>TRACK-2)keys[P.x>0?'l':'r']=true;else keys[goR?'r':'l']=true;}}
+  update(1/60);t+=1/60;}
+ out.push(`robot: ${Math.floor(P.dist)} m, ${P.jumps} jumps, score ${score()}, ${state==='play'?'still going':'crashed into '+crashBy} after ${t.toFixed(0)}s, objects=${obs.length}`);
+ render(1/60);
+ const res=out.join('\n');document.getElementById('testout').textContent=res;document.getElementById('testout').style.display='block';console.log('SELFTEST\n'+res);
+}else{showMenu();requestAnimationFrame(frame);}
+</script>
+</body>
+</html>
