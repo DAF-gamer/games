@@ -146,7 +146,7 @@ window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 <script>
 'use strict';
-const VERSION='Bending tunnels · Dec 11, 2026';
+const VERSION='Tunnels into the rock face · Dec 11, 2026';
 const TEST=/[?&]selftest/.test(location.search);
 const BOOST_V=16,BOOST_T=2.2,BOOST_SPD=22,SLED_W=.38,SLED_L=.85,ROCK_HIT=.72,TRACK=16,VIEW=170,GRAV=25,JUMP_V=11.5;
 const BKEY='sledRush.best';
@@ -183,8 +183,13 @@ function vnoise(x,z){const i=Math.floor(x),j=Math.floor(z),fx=x-i,fz=z-j,u=fx*fx
 // rolling hills and smaller bumps under the whole valley: real height that the sled rides (the scripted self-tests set hillsOn=0 for a flat slope)
 let hillsOn=1;
 function hills(x,z){return hillsOn*((vnoise(x*.018,z*.012)-.5)*8+(vnoise(x*.08,z*.055)-.5)*1.8);}
-function terrain(x,z){const d=Math.abs(x)-(TRACK+3),b=hills(x,z);if(d<=0)return b;const a=Math.min(1,d/10);
+function terrainRaw(x,z){const d=Math.abs(x)-(TRACK+3),b=hills(x,z);if(d<=0)return b;const a=Math.min(1,d/10);
  return b+wallH(x)+a*(vnoise(x*.07,z*.05)*9+vnoise(x*.22,z*.18)*3.5-6);}
+// a tunnel cuts a notch down to the valley floor along its path into the valley wall (rocks then fill it in over the tunnel)
+let tunnels=[];
+function carveAt(x,z){let w=0;for(const t of tunnels){if(z>t.z1+4||z<t.z2-4)continue;const d=Math.abs(x-pathC(t,z)),k=Math.min(1,(t.z1+4-z)/4,(z-t.z2+4)/4);
+ w=Math.max(w,k*(d<TUN_HALF+1.5?1:d>TUN_HALF+7?0:1-(d-TUN_HALF-1.5)/5.5));}return w;}
+function terrain(x,z){const h=terrainRaw(x,z);if(!tunnels.length)return h;const w=carveAt(x,z);if(!w)return h;const b=hills(x,z);return h>b?h-(h-b)*w:h;}
 // on top of the hills, the snow is lit as if it had soft drifts and dips, the way the walls are shaded
 function floorWave(x,z){const d=Math.abs(x)-(TRACK+3),f=d<=0?1:Math.max(0,1-d/10);return f*(vnoise(x*.12,z*.07)*2.6+vnoise(x*.35,z*.25)*.8);}
 const shapeH=(x,z)=>terrain(x,z)+floorWave(x,z);
@@ -427,10 +432,10 @@ function thud(){if(!ac||muted)return;const n=ac.currentTime,b=ac.createBuffer(1,
  const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=700;g.gain.value=.6;s.connect(f);f.connect(g);g.connect(ac.destination);s.start(n);tone(160,40,.4,'triangle',.3);}
 
 // ================= GAME =================
-let pitch=0,lean=0,camG=0,state='menu',P,obs=[],lanes=[],nextZ,gapX=0,noSpawn=false,toastT=0,crashT=0,crashBy='';
+let pitch=0,lean=0,tunYaw=0,camG=0,state='menu',P,obs=[],lanes=[],nextZ,gapX=0,noSpawn=false,toastT=0,crashT=0,crashBy='';
 const keys={l:false,r:false};let jumpBuf=0;
 // P.h is the sled's height, P.y its clearance above the snow under it
-function newRun(){P={x:0,y:0,h:0,z:0,vx:0,vy:0,spd:18,air:false,airT:0,dist:0,bonus:0,jumps:0,spin:0,hops:0,boost:0,boosts:0,tunnels:0,scrape:0};resetScenery();clearTunnels();tunNext=-450;P.h=terrain(0,0);camG=P.h;pitch=0;lean=0;
+function newRun(){P={x:0,y:0,h:0,z:0,vx:0,vy:0,spd:18,air:false,airT:0,dist:0,bonus:0,jumps:0,spin:0,hops:0,boost:0,boosts:0,tunnels:0,scrape:0};clearTunnels();tunNext=-450;resetScenery();P.h=terrain(0,0);camG=P.h;pitch=0;lean=0;tunYaw=0;
  for(const o of obs)scene.remove(o.mesh);obs=[];lanes=[];nextZ=-60;gapX=0;crashT=0;jumpBuf=0;keys.l=keys.r=false;
  for(const p of sp)p.life=0;}
 // obstacle kinds: rocks and small firs can be jumped, the big pines and boulders must be steered around
@@ -452,8 +457,9 @@ function addObs(kind,x,z,r){let o;r=r||(RADIUS[kind]?RADIUS[kind]():.8);
  else if(kind==='shrub'||kind==='boost'){o.hr=kind==='boost'?.8:.5*o.h;o.vr=kind==='boost'?o.h:.9*o.h;o.cy=o.gy;}
  else{o.hr=r*.7;o.vr=1e3;o.cy=o.gy;}scene.add(o.mesh);obs.push(o);return o;}
 // a clear lane wanders across the slope, so every row stays passable however crowded it gets
-// no obstacles in a tunnel or its funnel (the clear lane follows the tunnel's bend), and the lane drifts to the middle before one so you can line up
-function spawnRow(z){if(tunAt(z,8)){gapX=0;lanes.push({z,x:centerAt(z)});return;}if(tunAt(z,60))gapX*=.6;
+// no obstacles in a tunnel, its funnel or just past its exit (the clear lane follows the tunnel and starts again where you come out),
+// and the lane drifts to the middle before one so you can line up
+function spawnRow(z){{const t=tunAt(z,8)||tunnels.find(q=>z<q.z2&&z>q.z2-25);if(t){gapX=t.side*TUN_MOUTH;lanes.push({z,x:z<t.z2?gapX:centerAt(z)});return;}}if(tunAt(z,60))gapX*=.6;
 const lvl=Math.min(1,P.dist/2000),n=3+Math.floor(Math.random()*(2+lvl*3)),extra=1+(Math.random()<.5),xs=[];gapX=clamp(gapX+(Math.random()-.5)*4,-TRACK+4,TRACK-4);lanes.push({z,x:gapX});
  for(let k=0;k<n+extra;k++){const q=k>=n?.5:Math.random(),kind=q<.3?'pine':q<.56?'rock':q<.64?'ramp':q<.8?'boulder':'shrub',r=RADIUS[kind]();let x,tries=0;
   do{x=(Math.random()*2-1)*(TRACK-1);}while(++tries<16&&(xs.some(v=>Math.abs(v.x-x)<v.r+r+1.2)||Math.abs(x-gapX)<2.6+r));if(tries>=16)continue;xs.push({x,r});
@@ -462,40 +468,51 @@ const lvl=Math.min(1,P.dist/2000),n=3+Math.floor(Math.random()*(2+lvl*3)),extra=
  }
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 // ================= TUNNELS =================
-// every so often big rocks close in from both sides and funnel you into a tunnel through a rocky, snow-capped hill. The tunnel bends off to the
-// left or the right and curves back, so you have to steer through it, and comes out further down the valley. The rocks and tunnel walls are
-// a wall you slide along (not a crash), and the tunnel has a roof. z0: funnel starts, z1: tunnel mouth, z2: exit.
-const TUN_FUNNEL=60,TUN_LEN=80,TUN_BEND=9,TUN_HALF=3.6,TUN_ROOF=4.6,TUN_HEAD=1.8,TUN_ROOM=TUN_HALF-SLED_W-.05;
-let tunnels=[],tunNext=-450;
+// every so often big rocks close in and sweep you over to one side of the valley, into a tunnel in the valley wall. The tunnel curves deep
+// into the mountain and back out, and you come out lower down the valley. The rocks and tunnel walls are a wall you slide along (not a crash),
+// inside the sled follows the curve by itself (you steer within it), and the tunnel has a roof. z0: funnel starts, z1: tunnel mouth, z2: exit.
+const TUN_FUNNEL=60,TUN_LEN=150,TUN_MOUTH=15,TUN_DEEP=34,TUN_HALF=3.6,TUN_ROOF=4.6,TUN_HEAD=1.8,TUN_ROOM=TUN_HALF-SLED_W-.05;
+let tunNext=-450;
 const tunMat=new THREE.MeshLambertMaterial({color:0x3e444d,side:THREE.DoubleSide,flatShading:true}),tunLamp=new THREE.MeshBasicMaterial({color:0xffc864});
 function tunAt(z,pad){pad=pad||0;for(const t of tunnels)if(z<=t.z0+pad&&z>=t.z2-pad)return t;return null;}
 const inTube=z=>tunnels.some(t=>z<=t.z1&&z>=t.z2);
-// the middle of the way at z: the funnel lines up on the middle of the valley, then the tunnel swings out to one side and back
-function centerAt(z){const t=tunAt(z);if(!t||z>t.z1)return 0;return t.side*TUN_BEND*Math.sin(Math.PI*(t.z1-z)/TUN_LEN);}
+// the tunnel's middle line: from its mouth at the foot of the wall it curves deep into the mountain and back out to the foot of the wall
+function pathC(t,z){const u=clamp((t.z1-z)/TUN_LEN,0,1);return t.side*(TUN_MOUTH+(TUN_DEEP-TUN_MOUTH)*Math.sin(Math.PI*u));}
+// the middle of the way at z: the funnel sweeps from the middle of the valley over to the mouth, then the tunnel's line
+function centerAt(z){const t=tunAt(z);if(!t||z<t.z2)return 0;if(z<=t.z1)return pathC(t,z);const k=(t.z0-z)/TUN_FUNNEL;return t.side*TUN_MOUTH*k*k*(3-2*k);}
 // how far from that middle you can go at z: the whole track, narrowing smoothly through the funnel to the tunnel
-function roomAt(z){const t=tunAt(z);if(!t)return TRACK;if(z<=t.z1)return TUN_ROOM;const k=(t.z0-z)/TUN_FUNNEL,s=k*k*(3-2*k);return TRACK+(TUN_ROOM-TRACK)*s;}
-// the tunnel: an arched tube of rough rock that follows the bend and the ground, lit by lanterns, with icicles hanging from the roof
-function tunnelTube(z1,z2){const prof=[[TUN_HALF,-1]];for(let i=0;i<=14;i++){const a=i/14*Math.PI;prof.push([TUN_HALF*Math.cos(a),2.4+(TUN_ROOF-2.4)*Math.sin(a)]);}prof.push([-TUN_HALF,-1]);
- const segs=Math.ceil((z1-z2)/2),np=prof.length,pos=[],idx=[];
- for(let s=0;s<=segs;s++){const z=z1-(z1-z2)*s/segs,c=centerAt(z),g=terrain(c,z),j=s>0&&s<segs?1:0;
+function roomAt(z){const t=tunAt(z);if(!t||z<t.z2)return TRACK;if(z<=t.z1)return TUN_ROOM;const k=(t.z0-z)/TUN_FUNNEL,s=k*k*(3-2*k);return TRACK+(TUN_ROOM-TRACK)*s;}
+// which way the way ahead is heading (radians, + is to the left), so the sled and the view turn with the tunnel
+function headingAt(z){return inTube(z)?-Math.atan((centerAt(z-1)-centerAt(z+1))/2):0;}
+// the tunnel: an arched tube of rough rock that follows its curve and the valley floor, lit by lanterns, with icicles hanging from the roof
+function tunnelTube(t){const prof=[[TUN_HALF,-1]];for(let i=0;i<=14;i++){const a=i/14*Math.PI;prof.push([TUN_HALF*Math.cos(a),2.4+(TUN_ROOF-2.4)*Math.sin(a)]);}prof.push([-TUN_HALF,-1]);
+ const segs=Math.ceil(TUN_LEN/2),np=prof.length,pos=[],idx=[];
+ for(let s=0;s<=segs;s++){const z=t.z1-TUN_LEN*s/segs,c=pathC(t,z),g=hills(c,z),j=s>0&&s<segs?1:0;
   for(const[x,y]of prof){const out=y>-1?j*(Math.random()*.35):0;pos.push(c+x+Math.sign(x)*out,g+y+(y>2.4?j*Math.random()*.3:0),z);}}
  for(let s=0;s<segs;s++)for(let i=0;i<np-1;i++){const a=s*np+i,b=a+np;idx.push(a,b,a+1,a+1,b,b+1);}
  const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));tg.setIndex(idx);tg.computeVertexNormals();return new THREE.Mesh(tg,tunMat);}
-function bigRock(G,r,h,x,y,z){const m=rock(r,h);m.position.set(x,y,z);G.add(m);}
+// upright keeps a rock from tipping over (used next to the tunnel, so it can't lean into it)
+function bigRock(G,r,h,x,y,z,upright){const m=rock(r,h);if(upright)m.children[0].rotation.set((Math.random()-.5)*.2,Math.random()*6,(Math.random()-.5)*.2);m.position.set(x,y,z);G.add(m);}
+// hide wall trees, wall boulders and edge flags that would stand in the notch the tunnel cuts
+function hideInNotch(o){o.visible=carveAt(o.position.x,o.position.z)<.2;}
 function makeTunnel(z0,side){const t={z0,z1:z0-TUN_FUNNEL,z2:z0-TUN_FUNNEL-TUN_LEN,side:side||(Math.random()<.5?-1:1),done:false,g:new THREE.Group()};tunnels.push(t);const G=t.g;
- G.add(tunnelTube(t.z1,t.z2));
- for(let z=t.z1-6,i=0;z>t.z2+4;z-=12,i++){const s=i%2?1:-1,c=centerAt(z),g=terrain(c,z);G.add(mesh(geo.box,M(0x2a2a2a),.1,.1,.4,c+s*(TUN_HALF-.05),g+2.1,z));G.add(mesh(geo.box,tunLamp,.26,.36,.26,c+s*(TUN_HALF-.2),g+2.25,z));}
- for(let z=t.z1-3;z>t.z2+3;z-=2.5+Math.random()*3){const c=centerAt(z),x=(Math.random()*2-1)*2.4,l=.4+Math.random()*.5,ic=mesh(geo.cone,mats.snow,.09,l,.09,c+x,terrain(c,z)+TUN_ROOF-.05-(Math.abs(x)/TUN_HALF)**2*1.6-l/2,z);ic.rotation.x=Math.PI;G.add(ic);}
- // the hill over the tunnel: big snow-capped rocks either side of the arch and on top of it, with a solid rock face around the mouth
- for(let z=t.z1;z>=t.z2;z-=7){const c=centerAt(z),g=terrain(c,z);
-  for(const s of[-1,1]){let x=TUN_HALF+1.8;while(Math.abs(c+s*x)<TRACK+2){const r=2.4+Math.random()*2,h=Math.max(4,13-x*.45)+Math.random()*3,rx=c+s*(x+r);bigRock(G,r,h,rx,terrain(rx,z)-r*.15,z+(Math.random()-.5));x+=r*1.5;}}
-  for(const x of[-2.6,0,2.6]){const r=2.8+Math.random(),h=3.5+Math.random()*1.5;bigRock(G,r,h,c+x,g+TUN_ROOF+.3+h*.24,z);bigRock(G,r*.8,h*.8,c+x*1.3,g+TUN_ROOF+h*.9,z+2);}}
- // the funnel: two lines of boulders that start at the edges of the track and close in on the mouth
- for(let z=t.z0;z>t.z1;z-=3.2)for(const s of[-1,1]){const room=roomAt(z),r=1.4+Math.random()*.8,h=2.6+Math.random()*1.2,x=room+SLED_W+.1+r;
-  bigRock(G,r,h,s*x,terrain(s*x,z)-r*.1,z);
-  const r2=2+Math.random(),x2=x+r+r2*.6;bigRock(G,r2,h+1,s*x2,terrain(s*x2,z)-r2*.1,z+1.5);}
+ // the valley floor and walls along the tunnel are rebuilt with the notch cut in
+ for(const m of chunks)if(m.userData.zc+CH/2>t.z2-6&&m.userData.zc-CH/2<t.z1+6)buildChunk(m,m.userData.zc);
+ for(const o of border)hideInNotch(o);for(const f of flags)hideInNotch(f);
+ G.add(tunnelTube(t));
+ for(let z=t.z1-6,i=0;z>t.z2+4;z-=12,i++){const s=i%2?1:-1,c=pathC(t,z),g=hills(c,z);G.add(mesh(geo.box,M(0x2a2a2a),.1,.1,.4,c+s*(TUN_HALF-.05),g+2.1,z));G.add(mesh(geo.box,tunLamp,.26,.36,.26,c+s*(TUN_HALF-.2),g+2.25,z));}
+ for(let z=t.z1-3;z>t.z2+3;z-=2.5+Math.random()*3){const c=pathC(t,z),x=(Math.random()*2-1)*2.4,l=.4+Math.random()*.5,ic=mesh(geo.cone,mats.snow,.09,l,.09,c+x,hills(c,z)+TUN_ROOF-.05-(Math.abs(x)/TUN_HALF)**2*1.6-l/2,z);ic.rotation.x=Math.PI;G.add(ic);}
+ // rock fills the notch over and beside the tunnel up to the height of the wall around it, with a tall rock face around each mouth
+ // (beside the tunnel they sit clear of its walls even where it curves; on top they sit above the roof)
+ for(let z=t.z1;z>=t.z2;z-=8){const c=pathC(t,z),g=hills(c,z),face=z>t.z1-10||z<t.z2+10?8:4,cs=Math.cos(Math.atan((pathC(t,z-1)-pathC(t,z+1))/2));
+  for(const x of[-2.6,0,2.6]){const h=Math.max(3,terrainRaw(c+x,z)-g-TUN_ROOF+1,face-3),r=2.8+Math.random();bigRock(G,r,h,c+x,g+TUN_ROOF+.6+h*.24,z,true);}
+  for(const s of[-1,1])for(let k=0;k<2;k++){const r=2.2+Math.random()*1.2,rx=c+s*(TUN_HALF+1+r+k*4)/cs,h=Math.max(face,terrainRaw(rx,z)-g+1);bigRock(G,r,h,rx,g-.3,z,true);}}
+ // the funnel: two lines of boulders that close in from the edges of the track and sweep you over to the mouth
+ for(let z=t.z0;z>t.z1;z-=3.2)for(const s of[-1,1]){const room=roomAt(z),c=centerAt(z),r=1.4+Math.random()*.8,h=2.6+Math.random()*1.2,x=c+s*(room+SLED_W+.1+r);
+  bigRock(G,r,h,x,terrain(x,z)-r*.1,z);
+  const r2=2+Math.random(),x2=x+s*(r+r2*.6);bigRock(G,r2,h+1,x2,terrain(x2,z)-r2*.1,z+1.5);}
  scene.add(G);return t;}
-function clearTunnels(){for(const t of tunnels)scene.remove(t.g);tunnels=[];}
+function clearTunnels(){for(const t of tunnels)scene.remove(t.g);tunnels=[];for(const o of border)o.visible=true;for(const f of flags)f.visible=true;}
 function jump(){jumpBuf=.15;}
 // boost box: throws you high into the air and pushes you faster downhill for a couple of seconds
 function launch(o){o.used=true;P.air=true;P.airT=0;P.jmp=true;P.vy=Math.max(P.vy,BOOST_V);P.h=Math.max(P.h,o.gy+o.h);P.boost=BOOST_T;P.boosts++;P.bonus+=50;say('BOOST! +50');tone(220,900,.35,'square',.1);puff(P.x,P.h,P.z,30,4);}
@@ -504,8 +521,10 @@ function update(dt){
  if(state!=='play')return;
  const steer=(keys.r?1:0)-(keys.l?1:0);
  P.vx+=(steer*15-P.vx)*Math.min(1,dt*(P.air&&P.y>.35?2.2:7));
- P.x+=P.vx*dt;if(Math.abs(P.x)>TRACK){P.x=Math.sign(P.x)*TRACK;P.vx=0;}
+ P.x+=P.vx*dt;if(Math.abs(P.x)>TRACK&&!inTube(P.z)){P.x=Math.sign(P.x)*TRACK;P.vx=0;}
  if(P.boost>0)P.boost-=dt;P.spd=Math.min(52,18+P.dist*.011)+BOOST_SPD*Math.min(1,Math.max(0,P.boost));P.z-=P.spd*dt;P.dist+=P.spd*dt;
+ // inside a tunnel the sled is carried round its curve; your steering moves you across it
+ if(inTube(P.z)||inTube(P.z+P.spd*dt))P.x+=centerAt(P.z)-centerAt(P.z+P.spd*dt);
  // the funnel rocks and tunnel walls hold you in: you scrape along them instead of crashing
  const room=roomAt(P.z),mid=centerAt(P.z);if(P.scrape>0)P.scrape-=dt;
  if(Math.abs(P.x-mid)>room){const s=Math.sign(P.x-mid);P.x=mid+s*room;if(P.vx*s>0)P.vx=0;if(P.scrape<=0){P.scrape=.12;puff(P.x+s*.5,P.h,P.z,4,1.5);tone(110,70,.08,'sawtooth',.04);}}
@@ -542,17 +561,17 @@ function render(dt){
  const pl=P||{x:0,y:0,h:terrain(0,0),z:0,vx:0,vy:0,spd:0,spin:0,air:false},gh=pl.h-pl.y,slope=(groundAt(pl.x,pl.z-1.2)-groundAt(pl.x,pl.z+1.2))/2.4;
  pitch+=((pl.air&&pl.y>.35?pl.vy*.03:Math.atan(slope))-pitch)*Math.min(1,dt*6);camG+=(gh-camG)*Math.min(1,dt*7);
  // lean follows the sideways speed gently, so the sled and the first-person view swing smoothly into turns
- lean+=(pl.vx-lean)*Math.min(1,dt*3.5);
+ lean+=(pl.vx-lean)*Math.min(1,dt*3.5);tunYaw+=(headingAt(pl.z)-tunYaw)*Math.min(1,dt*5);
  const fov=baseFov+(pl.boost>0?12*Math.min(1,pl.boost):0);if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*5);camera.updateProjectionMatrix();}
  for(const f of sledModel.userData.flames||[])f.scale.y=.8+Math.random()*.5;
  sled.position.set(pl.x,pl.h,pl.z);
- body.rotation.set(state==='crash'?pl.spin*.3:pitch,-lean*.014,state==='crash'?pl.spin:-lean*.024);
+ body.rotation.set(state==='crash'?pl.spin*.3:pitch,tunYaw-lean*.014,state==='crash'?pl.spin:-lean*.024);
  if(state==='crash')body.position.y=Math.sin(Math.min(1,crashT)*Math.PI)*1.2;else body.position.y=0;
  shadow.position.set(pl.x,gh+.06,pl.z);shadow.rotation.x=-Math.PI/2+Math.atan(slope);const ss=1/(1+pl.y*.5);shadow.scale.set(.8*ss,1.3*ss,1);
  for(const m of chunks)if(m.userData.zc-CH/2>pl.z+10)buildChunk(m,m.userData.zc-NCH*CH);
  mtns.position.z=pl.z;
- for(const f of flags)if(f.position.z>pl.z+12){f.position.z-=180;f.position.y=terrain(f.position.x,f.position.z);}
- for(const t of border)if(t.position.z>pl.z+20){t.position.z-=VIEW+40;t.position.y=terrain(t.position.x,t.position.z)-t.userData.sink;}
+ for(const f of flags)if(f.position.z>pl.z+12){f.position.z-=180;f.position.y=terrain(f.position.x,f.position.z);hideInNotch(f);}
+ for(const t of border)if(t.position.z>pl.z+20){t.position.z-=VIEW+40;t.position.y=terrain(t.position.x,t.position.z)-t.userData.sink;hideInNotch(t);}
  const sa=spray.geometry.attributes.position.array;
  for(let i=0;i<SPN;i++){const p=sp[i];if(p.life>0){p.life-=dt;p.vy-=9*dt;p.x+=p.vx*dt;p.y=Math.max(p.g,p.y+p.vy*dt);p.z+=p.vz*dt;}sa[i*3]=p.x;sa[i*3+1]=p.life>0?p.y:-99;sa[i*3+2]=p.z;}
  spray.geometry.attributes.position.needsUpdate=true;
@@ -573,7 +592,7 @@ function render(dt){
 
 // ================= MENUS =================
 const panel=document.getElementById('panel'),pbox=document.getElementById('pbox');
-const KEYS_HTML=`<div class="keys">${'ontouchstart' in window?'<b>◀ ▶</b> steer &nbsp; · &nbsp; <b>JUMP</b> to hop<br>':''}<b>← →</b> or <b>A D</b> — steer &nbsp; · &nbsp; <b>Space</b> or <b>↑</b> — jump<br><b>P</b> pause &nbsp; · &nbsp; <b>M</b> mute<br>Jump the <b>rocks</b> and <b>little firs</b> (+25 each). The <b>big pines</b> and <b>boulders</b> are too big: steer around them. Ride up the <b>slanted ramp rocks</b> to catch air. Rocks will funnel you into <b>tunnels</b> (+100). Hit a <b>yellow boost box</b> to fly high and speed ahead (+50)!</div>`;
+const KEYS_HTML=`<div class="keys">${'ontouchstart' in window?'<b>◀ ▶</b> steer &nbsp; · &nbsp; <b>JUMP</b> to hop<br>':''}<b>← →</b> or <b>A D</b> — steer &nbsp; · &nbsp; <b>Space</b> or <b>↑</b> — jump<br><b>P</b> pause &nbsp; · &nbsp; <b>M</b> mute<br>Jump the <b>rocks</b> and <b>little firs</b> (+25 each). The <b>big pines</b> and <b>boulders</b> are too big: steer around them. Ride up the <b>slanted ramp rocks</b> to catch air. Rocks will sweep you into <b>tunnels</b> through the valley wall (+100). Hit a <b>yellow boost box</b> to fly high and speed ahead (+50)!</div>`;
 // which page the panel shows: the main page for the current state, the shop, or the exit page with other games
 let view='main',lastRun=null;
 const fmt=n=>Math.floor(n).toLocaleString('en-US');
@@ -655,7 +674,7 @@ if(TEST){
   out.push(`${state==='play'&&top>4&&fast>18+BOOST_SPD*.9?'PASS':'FAIL'} boost box: flew ${top.toFixed(1)} m high, top speed ${Math.round(fast*3.6)} km/h, ${state==='play'?'no crash':'crashed'}`);}
  // tunnel: starting far off to the side without steering, the funnel rocks still push you into the tunnel and out the other end
  {newRun();noSpawn=true;state='play';const tn=makeTunnel(-20,-1);P.x=12;let t=0,worst=0,far=0;while(t<12&&state==='play'&&P.z>tn.z2-10){update(1/60);t+=1/60;if(inTube(P.z)){worst=Math.max(worst,Math.abs(P.x-centerAt(P.z)));far=Math.min(far,P.x);}}
-  out.push(`${state==='play'&&P.tunnels===1&&worst>0&&worst<=TUN_ROOM+1e-6&&far<=-TUN_BEND+TUN_ROOM+.01?'PASS':'FAIL'} tunnel: started 12 m to the side without steering, the funnel pushed you in and the walls carried you round the left bend (${(-far).toFixed(1)} m to the left, never more than ${worst.toFixed(2)} m off the tunnel's middle), ${state==='play'?'came out the far end':'crashed'}`);}
+  out.push(`${state==='play'&&P.tunnels===1&&worst>0&&worst<=TUN_ROOM+1e-6&&far<=-TUN_DEEP+TUN_ROOM+.01?'PASS':'FAIL'} tunnel: started 12 m to the side without steering, the funnel swept you into the left wall and the tunnel carried you ${(-far).toFixed(1)} m into the mountain and back out (never more than ${worst.toFixed(2)} m off the tunnel's middle), ${state==='play'?'came out the far end':'crashed'}`);}
  {newRun();noSpawn=true;state='play';const tn=makeTunnel(-10);let t=0,hi=0,j=false;while(t<10&&state==='play'&&P.z>tn.z2){if(!j&&P.z<tn.z1-20){jump();j=true;}update(1/60);t+=1/60;if(inTube(P.z))hi=Math.max(hi,P.h-terrain(P.x,P.z));}
   out.push(`${state==='play'&&j&&hi>1&&hi<=TUN_HEAD+1e-6?'PASS':'FAIL'} tunnel roof: a jump inside tops out at ${hi.toFixed(2)} m under the roof, no crash`);}
  run('fir, jump',()=>addObs('shrub',0,-30),jumpAt,false);
