@@ -30,7 +30,9 @@ canvas{display:block;width:100vw;height:100vh}
 #panel .shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
 #panel .item{border:2px solid #d6e4f0;border-radius:12px;padding:8px 6px;cursor:pointer;background:#fff;font-size:13px;line-height:1.25}
 #panel .item b{display:block;margin-top:4px}#panel .item small{opacity:.75}
-#panel .item.on{border-color:#1d6fb8;background:#e6f0f9}#panel .item.locked{opacity:.55}
+#panel .item.on{border-color:#1d6fb8;background:#e6f0f9}#panel .item.locked b,#panel .item.locked small{opacity:.55}
+#panel .box.wide{max-width:640px}
+#panel .item img{display:block;width:100%;aspect-ratio:11/7;object-fit:contain}
 #panel .sw{display:flex;justify-content:center;gap:3px}#panel .sw i{width:20px;height:20px;border-radius:50%;border:1px solid #0002}
 #tc{position:fixed;left:0;right:0;bottom:0;display:none;justify-content:space-between;padding:0 14px calc(14px + env(safe-area-inset-bottom));pointer-events:none}
 body.touch #tc{display:flex}
@@ -144,7 +146,7 @@ window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 <script>
 'use strict';
-const VERSION='Points, sleds &amp; skins · Dec 11, 2026';
+const VERSION='10 sled designs · Dec 11, 2026';
 const TEST=/[?&]selftest/.test(location.search);
 const BOOST_V=16,BOOST_T=2.2,BOOST_SPD=22,SLED_W=.38,SLED_L=.85,ROCK_HIT=.72,TRACK=16,VIEW=170,GRAV=25,JUMP_V=11.5;
 const BKEY='sledRush.best';
@@ -161,7 +163,7 @@ scene.add(new THREE.HemisphereLight(0xffffff,0xb7c3cf,.72));
 const sun=new THREE.DirectionalLight(0xffffff,.5);sun.position.set(-30,50,25);scene.add(sun);
 
 const M=(c,o)=>new THREE.MeshLambertMaterial(Object.assign({color:c},o||{}));
-const mats={snow:M(0xffffff),crate:M(0xc98a3e),crateTop:new THREE.MeshBasicMaterial({color:0xffd23a}),arrow:new THREE.MeshBasicMaterial({color:0xff4a1c}),rock:M(0x868d96),wood:M(0xb5793f),runner:M(0x8a3b2a),
+const mats={snow:M(0xffffff),crate:M(0xc98a3e),crateTop:new THREE.MeshBasicMaterial({color:0xffd23a}),arrow:new THREE.MeshBasicMaterial({color:0xff4a1c}),rock:M(0x868d96),
  jacket:M(0xd93b30),pants:M(0x24476e),boot:M(0x3a2c24),skin:M(0xf1c7a1),hat:M(0x1d6fb8),scarf:M(0xf2c230),pole:[M(0xd93b30),M(0x1d6fb8)],mtn:M(0x9fb3c6,{fog:false}),mtnSnow:M(0xffffff,{fog:false}),shadow:new THREE.MeshBasicMaterial({color:0x5a7890,transparent:true,opacity:.35,depthWrite:false})};
 const geo={cone:new THREE.ConeGeometry(1,1,8),cyl:new THREE.CylinderGeometry(1,1,1,7),rock:new THREE.DodecahedronGeometry(1,0),box:new THREE.BoxGeometry(1,1,1),ball:new THREE.SphereGeometry(1,10,8),disc:new THREE.CircleGeometry(1,20)};
 function mesh(g,m,sx,sy,sz,x,y,z){const o=new THREE.Mesh(g,m);o.scale.set(sx,sy,sz);o.position.set(x||0,y||0,z||0);return o;}
@@ -251,9 +253,7 @@ function boostBox(){const g=new THREE.Group();g.add(mesh(geo.box,mats.crate,1.6,
 // sled + rider
 const sled=new THREE.Group();scene.add(sled);
 const body=new THREE.Group();sled.add(body);
-body.add(mesh(geo.box,mats.wood,1,.12,1.9,0,.32,0));
-for(const s of[-1,1]){body.add(mesh(geo.box,mats.runner,.08,.08,2.1,s*.42,.16,.05));body.add(mesh(geo.box,mats.runner,.08,.3,.08,s*.42,.28,-.55));body.add(mesh(geo.box,mats.runner,.08,.3,.08,s*.42,.28,.6));
- const curl=new THREE.Mesh(new THREE.TorusGeometry(.22,.04,6,10,Math.PI),mats.runner);curl.rotation.y=Math.PI/2;curl.position.set(s*.42,.38,-1.05);body.add(curl);}
+const sledModel=new THREE.Group();body.add(sledModel);
 const rider=new THREE.Group();body.add(rider);
 for(const s of[-1,1]){rider.add(mesh(geo.box,mats.pants,.3,.28,1.0,s*.18,.52,-.35));rider.add(mesh(geo.box,mats.boot,.28,.34,.2,s*.18,.58,-.92));}
 // the upper body is hidden while riding (the camera sits at the eyes, so you see your legs and the sled) and shown again in the crash view
@@ -262,14 +262,76 @@ for(const s of[-1,1]){const arm=mesh(geo.box,mats.jacket,.18,.18,.7,s*.42,.95,-.
 for(const m of upper)rider.add(m);
 
 // ================= POINTS, SLEDS AND SKINS =================
-// points are saved between visits; sleds recolour the board and runners, outfits recolour the rider
+// points are saved between visits; each sled is its own model, outfits recolour the rider
 const SHOP_KEY='sledRush.shop';
+// sled designs: each one is its own 3D model built on the same footprint (about 1 m wide, 2 m long, forward is -z), so riding is the same
+const glow=c=>new THREE.MeshBasicMaterial({color:c});
+function runners(g,mat,curlR){for(const s of[-1,1]){g.add(mesh(geo.box,mat,.08,.08,2.1,s*.42,.16,.05));g.add(mesh(geo.box,mat,.08,.3,.08,s*.42,.28,-.55));g.add(mesh(geo.box,mat,.08,.3,.08,s*.42,.28,.6));
+ const c=new THREE.Mesh(new THREE.TorusGeometry(curlR||.22,.04,6,12,Math.PI),mat);c.rotation.y=Math.PI/2;c.position.set(s*.42,.16+(curlR||.22),-1.05);g.add(c);}}
+function curl(g,mat,x,y,z,r,t){const c=new THREE.Mesh(new THREE.TorusGeometry(r,t,6,14,Math.PI),mat);c.rotation.y=Math.PI/2;c.position.set(x,y,z);g.add(c);return c;}
+const SLED_BUILD={
+ classic(g){g.add(mesh(geo.box,M(0xb5793f),1,.12,1.9,0,.32,0));runners(g,M(0x8a3b2a));},
+ toboggan(g){const w=M(0xc68a4a),d=M(0x9a6432),rope=M(0xe9dcc0);
+  for(const x of[-.34,0,.34]){g.add(mesh(geo.box,x?w:d,.3,.08,2.3,x,.26,.1));curl(g,x?w:d,x,.68,-1.05,.42,.06);}
+  for(const z of[-.6,.2,.9])g.add(mesh(geo.box,d,1,.06,.1,0,.2,z));
+  for(const s of[-1,1]){const r=mesh(geo.cyl,rope,.025,2,.025,s*.52,.42,.1);r.rotation.x=Math.PI/2;g.add(r);}},
+ saucer(g){const b=M(0x2f7fd8),r=M(0xf4f6f8);g.add(mesh(new THREE.CylinderGeometry(1,.9,.14,28),b,1,1,1,0,.28,-.1));
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(.98,.07,8,32),r);rim.rotation.x=Math.PI/2;rim.position.set(0,.36,-.1);g.add(rim);
+  for(const s of[-1,1]){const h=new THREE.Mesh(new THREE.TorusGeometry(.13,.035,6,12,Math.PI),M(0x222222));h.position.set(s*.9,.42,-.1);h.rotation.y=Math.PI/2;g.add(h);}
+  g.add(mesh(geo.ball,glow(0xffd23a),.12,.04,.12,0,.36,-.95));},
+ racer(g){const red=M(0xd8322a),blk=M(0x1e1e22),wht=M(0xffffff),chrome=M(0xd9dee3);
+  g.add(mesh(geo.box,red,.92,.18,1.9,0,.32,.05));const ng=new THREE.ConeGeometry(.66,1,4);ng.rotateY(Math.PI/4);ng.rotateX(-Math.PI/2);ng.scale(1,.28,1);g.add(mesh(ng,red,1,1,1,0,.32,-1.45));
+  g.add(mesh(geo.box,wht,.16,.02,2.5,0,.42,-.15));
+  for(const s of[-1,1]){const f=mesh(geo.box,blk,.05,.4,.5,s*.4,.55,.85);f.rotation.x=-.4;g.add(f);g.add(mesh(geo.box,chrome,.06,.06,2.6,s*.38,.17,-.2));}
+  g.add(mesh(geo.box,blk,.9,.06,.25,0,.78,1.05));},
+ ice(g){const ice=M(0x6cc3ee,{transparent:true,opacity:.85}),frost=M(0xffffff);g.add(mesh(geo.box,ice,1,.14,1.9,0,.32,0));runners(g,M(0xe6f6ff,{transparent:true,opacity:.85}),.26);
+  for(let i=0;i<7;i++)for(const s of[-1,1]){const c=mesh(geo.cone,ice,.07,.2+(i%3)*.06,.07,s*.5,.3,-.8+i*.27);c.rotation.x=Math.PI;g.add(c);}
+  for(const z of[-.7,0,.7])g.add(mesh(geo.ball,frost,.14,.05,.14,(z*.4),.4,z));},
+ night(g){const b=M(0x1e1f26),neon=glow(0x39ff88);g.add(mesh(geo.box,b,1,.12,1.9,0,.32,0));runners(g,neon);
+  for(const s of[-1,1])g.add(mesh(geo.box,neon,.03,.05,1.85,s*.5,.36,0));
+  const under=mesh(geo.disc,new THREE.MeshBasicMaterial({color:0x39ff88,transparent:true,opacity:.35,depthWrite:false}),.7,1.2,1,0,.04,0);under.rotation.x=-Math.PI/2;g.add(under);},
+ bobsled(g){const blue=M(0x1f4fbf),wht=M(0xffffff),steel=M(0xc9d0d6);g.add(mesh(geo.box,blue,1,.16,2.1,0,.3,0));
+  for(const s of[-1,1]){g.add(mesh(geo.box,blue,.08,.34,2,s*.5,.5,0));g.add(mesh(geo.box,steel,.06,.06,2.2,s*.36,.15,0));}
+  const cowl=mesh(new THREE.SphereGeometry(1,16,10,0,Math.PI*2,0,Math.PI/2),blue,.52,.42,.6,0,.38,-1);g.add(cowl);
+  g.add(mesh(geo.box,wht,.08,.02,.9,0,.81,-1.05));g.add(mesh(geo.box,wht,1.02,.1,.05,0,.5,-.6));},
+ santa(g){const red=M(0xc8102e),gold=M(0xe8b923);
+  g.add(mesh(geo.box,red,1.04,.16,2.1,0,.34,.05));for(const s of[-1,1]){g.add(mesh(geo.box,red,.08,.5,1.9,s*.52,.62,.1));g.add(mesh(geo.box,gold,.1,.05,1.95,s*.52,.88,.1));}
+  g.add(mesh(geo.box,red,1.1,.9,.1,0,.8,1.12));g.add(mesh(geo.box,gold,1.14,.06,.12,0,1.26,1.12));
+  for(const s of[-1,1]){curl(g,gold,s*.45,.5,-1.05,.36,.05);g.add(mesh(geo.box,gold,.07,.07,2.2,s*.45,.14,.05));}
+  const cols=[0x2f7fd8,0x1f7a3a,0xe8b923];[[-.25,0],[.22,.05],[0,.2]].forEach(([x,y],i)=>{g.add(mesh(geo.box,M(cols[i]),.3,.26,.26,x,1.42+y,1.12));g.add(mesh(geo.box,i===2?red:gold,.32,.05,.06,x,1.56+y,1.12));});
+  g.add(mesh(geo.ball,M(0x8a5a2b),.3,.32,.26,.42,1.5,1.18));},
+ rocket(g){const silver=M(0xc7ccd3),red=M(0xd8322a),flame=glow(0xffa21a),core=glow(0xfff1b0);
+  g.add(mesh(geo.box,silver,.9,.12,1.9,0,.32,0));
+  for(const s of[-1,1]){const t=mesh(geo.cyl,silver,.17,1.8,.17,s*.6,.32,.05);t.rotation.x=Math.PI/2;g.add(t);
+   const n=mesh(geo.cone,red,.17,.4,.17,s*.6,.32,-1.05);n.rotation.x=-Math.PI/2;g.add(n);
+   const fin=mesh(geo.box,red,.04,.32,.35,s*.6,.5,.8);g.add(fin);
+   const f=mesh(geo.cone,flame,.14,.6,.14,s*.6,.32,1.25);f.rotation.x=-Math.PI/2;f.userData.flame=1;g.add(f);
+   const c=mesh(geo.cone,core,.07,.32,.07,s*.6,.32,1.12);c.rotation.x=-Math.PI/2;c.userData.flame=1;g.add(c);}
+  g.add(mesh(geo.box,M(0x2b2b30),.06,.06,2.1,-.3,.16,0));g.add(mesh(geo.box,M(0x2b2b30),.06,.06,2.1,.3,.16,0));},
+ gold(g){const gold=M(0xe8b923),pale=M(0xfff2a8),ruby=glow(0xd4102a);g.add(mesh(geo.box,gold,1,.12,1.9,0,.32,0));runners(g,pale,.3);
+  for(const s of[-1,1]){curl(g,gold,s*.42,.62,-.98,.14,.035);g.add(mesh(geo.box,pale,.04,.04,1.8,s*.5,.4,0));}
+  g.add(mesh(geo.ball,ruby,.1,.1,.1,0,.44,-.9));for(const z of[-.3,.3])g.add(mesh(geo.ball,glow(0x2fa8ff),.06,.06,.06,0,.4,z));}};
 const SLEDS=[
- {id:'classic',name:'Classic Wood',cost:0,wood:0xb5793f,runner:0x8a3b2a},
- {id:'racer',name:'Red Racer',cost:3000,wood:0xd8322a,runner:0x2b2b2b},
- {id:'ice',name:'Ice Runner',cost:6000,wood:0x9fd8f0,runner:0xdfe8ef},
- {id:'night',name:'Night Rider',cost:12000,wood:0x1e1f26,runner:0x39ff88},
- {id:'gold',name:'Golden Sled',cost:30000,wood:0xe8b923,runner:0xfff2a8}];
+ {id:'classic',name:'Classic Wood',cost:0},
+ {id:'toboggan',name:'Toboggan',cost:1500},
+ {id:'saucer',name:'Snow Saucer',cost:3000},
+ {id:'racer',name:'Speed Sled',cost:5000},
+ {id:'ice',name:'Ice Runner',cost:8000},
+ {id:'night',name:'Night Rider',cost:12000},
+ {id:'bobsled',name:'Bobsled',cost:16000},
+ {id:'santa',name:"Santa's Sleigh",cost:22000},
+ {id:'rocket',name:'Rocket Sled',cost:30000},
+ {id:'gold',name:'Golden Sled',cost:45000}];
+function buildSled(id){const g=new THREE.Group();(SLED_BUILD[id]||SLED_BUILD.classic)(g);g.userData.id=SLED_BUILD[id]?id:'classic';
+ g.userData.flames=[];g.traverse(o=>{if(o.userData.flame)g.userData.flames.push(o);});return g;}
+// small pictures of every sled for the start screen and the shop, drawn once with their own little renderer
+const THUMBS={};
+function sledThumbs(){if(TEST||Object.keys(THUMBS).length)return;try{
+ const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setSize(220,140);r.setPixelRatio(1);
+ const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xffffff,0x9fb2c4,.9));const sun=new THREE.DirectionalLight(0xffffff,.7);sun.position.set(3,6,2);sc.add(sun);
+ const cam=new THREE.PerspectiveCamera(30,220/140,.1,50);cam.position.set(2.9,2.1,2.8);cam.lookAt(0,.55,0);
+ for(const s of SLEDS){const m=buildSled(s.id);m.rotation.y=-.55;sc.add(m);r.render(sc,cam);THUMBS[s.id]=r.domElement.toDataURL();sc.remove(m);}
+ r.dispose();}catch(e){}}
 const SKINS=[
  {id:'classic',name:'Classic',cost:0,jacket:0xd93b30,pants:0x24476e,hat:0x1d6fb8,scarf:0xf2c230,boot:0x3a2c24},
  {id:'ranger',name:'Forest Ranger',cost:2000,jacket:0x2f7a3c,pants:0x5a4128,hat:0xe8722a,scarf:0xe8c35a,boot:0x2d2218},
@@ -279,8 +341,9 @@ const SKINS=[
 const NEW_SHOP=()=>({points:0,own:['sled:classic','skin:classic'],sled:'classic',skin:'classic'});
 let shop=(()=>{try{const s=JSON.parse(localStorage.getItem(SHOP_KEY)||'null');if(s&&Array.isArray(s.own)&&typeof s.points==='number')return s;}catch(e){}return NEW_SHOP();})();
 function saveShop(){if(TEST)return;try{localStorage.setItem(SHOP_KEY,JSON.stringify(shop));}catch(e){}}
-function wear(){const s=SLEDS.find(x=>x.id===shop.sled)||SLEDS[0],k=SKINS.find(x=>x.id===shop.skin)||SKINS[0];
- mats.wood.color.set(s.wood);mats.runner.color.set(s.runner);for(const p of['jacket','pants','hat','scarf','boot'])mats[p].color.set(k[p]);}
+function wear(){const k=SKINS.find(x=>x.id===shop.skin)||SKINS[0];
+ if(sledModel.userData.id!==shop.sled){sledModel.clear();const m=buildSled(shop.sled);sledModel.userData.id=shop.sled;sledModel.userData.flames=m.userData.flames;sledModel.add(m);}
+for(const p of['jacket','pants','hat','scarf','boot'])mats[p].color.set(k[p]);}
 wear();
 const shadow=mesh(geo.disc,mats.shadow,.8,1.3,1);shadow.rotation.x=-Math.PI/2;scene.add(shadow);
 
@@ -386,6 +449,7 @@ function render(dt){
  // lean follows the sideways speed gently, so the sled and the first-person view swing smoothly into turns
  lean+=(pl.vx-lean)*Math.min(1,dt*3.5);
  const fov=baseFov+(pl.boost>0?12*Math.min(1,pl.boost):0);if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*5);camera.updateProjectionMatrix();}
+ for(const f of sledModel.userData.flames||[])f.scale.y=.8+Math.random()*.5;
  sled.position.set(pl.x,pl.h,pl.z);
  body.rotation.set(state==='crash'?pl.spin*.3:pitch,-lean*.014,state==='crash'?pl.spin:-lean*.024);
  if(state==='crash')body.position.y=Math.sin(Math.min(1,crashT)*Math.PI)*1.2;else body.position.y=0;
@@ -422,34 +486,37 @@ const BTNS=`<div><span class="go alt" data-act="shop">🛷 Sleds &amp; Skins</sp
 function nextGoal(){const all=[...SLEDS.map(x=>({...x,k:'sled:'+x.id})),...SKINS.map(x=>({...x,k:'skin:'+x.id}))].filter(x=>!shop.own.includes(x.k)).sort((a,b)=>a.cost-b.cost)[0];
  if(!all)return 'You own every sled and outfit!';
  return shop.points>=all.cost?`You can buy the <b>${all.name}</b> now!`:`<b>${fmt(all.cost-shop.points)}</b> more points for the <b>${all.name}</b>.`;}
-function showMenu(){state='menu';view='main';panel.style.display='flex';
- pbox.innerHTML=`<h1>SLED RUSH</h1><div class="ver">${VERSION}</div><p>Race down the mountain as far as you can. It gets faster the further you go!</p>${KEYS_HTML}<p class="pts">Points: <b>${fmt(shop.points)}</b> · ${nextGoal()}</p><div class="go" id="go" data-act="go">Start ▶</div>${BTNS}<p class="small" style="font-size:13px;opacity:.7">or press Space</p>`;}
+// one card in the sled gallery or the outfit list: a picture of the sled (or the outfit's colours), its name, and whether you have it
+function itemCard(kind,x){const k=kind+':'+x.id,own=shop.own.includes(k),on=shop[kind]===x.id;
+ const pic=kind==='sled'?(THUMBS[x.id]?`<img src="${THUMBS[x.id]}" alt="">`:''):`<div class="sw">${[x.jacket,x.pants,x.hat].map(v=>`<i style="background:#${v.toString(16).padStart(6,'0')}"></i>`).join('')}</div>`;
+ return `<div class="item${on?' on':''}${!own&&shop.points<x.cost?' locked':''}" data-act="item" data-k="${k}">${pic}<b>${x.name}</b><small>${on?'Riding':own?'Owned · tap to use':(shop.points>=x.cost?'Buy · ':'🔒 ')+fmt(x.cost)}</small></div>`;}
+// the start screen shows every sled design right away, so you can see what your points can unlock
+function showMenu(){state='menu';view='main';panel.style.display='flex';sledThumbs();pbox.classList.add('wide');
+ pbox.innerHTML=`<h1>SLED RUSH</h1><div class="ver">${VERSION}</div><p>Race down the mountain as far as you can. It gets faster the further you go!</p><p class="pts">Points: <b>${fmt(shop.points)}</b> · ${nextGoal()}</p><div class="go" id="go" data-act="go">Start ▶</div>${BTNS}<h3>Sleds · every run's score adds to your points</h3><div class="shop">${SLEDS.map(x=>itemCard('sled',x)).join('')}</div>${KEYS_HTML}<p class="small" style="font-size:13px;opacity:.7">Press Space to start</p>`;}
 // every run's score is added to your points; the wipeout page then starts the next run by itself after a short countdown
 function gameOver(){state='over';const s=score(),nb=s>best;if(nb){best=s;try{localStorage.setItem(BKEY,best);}catch(e){}}
  shop.points+=s;saveShop();lastRun={s,nb,dist:P.dist,jumps:P.jumps,by:crashBy};showOver(true);}
-function showOver(auto){view='main';panel.style.display='flex';const r=lastRun;
+function showOver(auto){view='main';pbox.classList.remove('wide');panel.style.display='flex';const r=lastRun;
  pbox.innerHTML=`<h2>Wipeout!</h2><p>You crashed into ${r.by}.</p><div class="score">${fmt(r.s)}</div><p>${fmt(r.dist)} m downhill · ${r.jumps} jump${r.jumps===1?'':'s'} cleared${r.nb?'<br><span class="newbest">★ NEW BEST! ★</span>':'<br>Best: '+fmt(best)}</p><p class="pts">+${fmt(r.s)} points · total <b>${fmt(shop.points)}</b><br>${nextGoal()}</p><div class="go" id="go" data-act="go">Sled again ▶</div>${BTNS}`;
  if(auto&&window.FSArcade)FSArcade.countdown(pbox,'Next run in',4,start,null,document.getElementById('go'));}
-function showShop(){if(window.FSArcade)FSArcade.cancelCountdown();view='shop';
- const card=(kind,x)=>{const k=kind+':'+x.id,own=shop.own.includes(k),on=shop[kind]===x.id,c=kind==='sled'?[x.wood,x.runner]:[x.jacket,x.pants,x.hat];
-  return `<div class="item${on?' on':''}${!own&&shop.points<x.cost?' locked':''}" data-act="item" data-k="${k}"><div class="sw">${c.map(v=>`<i style="background:#${v.toString(16).padStart(6,'0')}"></i>`).join('')}</div><b>${x.name}</b><small>${on?'Using':own?'Owned · tap to use':(shop.points>=x.cost?'Buy · ':'🔒 ')+fmt(x.cost)}</small></div>`;};
- pbox.innerHTML=`<h2 style="color:#1d6fb8">Sleds &amp; Skins</h2><p class="pts">Points: <b>${fmt(shop.points)}</b><br><span style="opacity:.7">Every run adds its score to your points.</span></p><h3>Sleds</h3><div class="shop">${SLEDS.map(x=>card('sled',x)).join('')}</div><h3>Rider outfits</h3><div class="shop">${SKINS.map(x=>card('skin',x)).join('')}</div><div class="go" data-act="back">Back</div>`;}
+function showShop(){if(window.FSArcade)FSArcade.cancelCountdown();view='shop';sledThumbs();pbox.classList.add('wide');
+ pbox.innerHTML=`<h2 style="color:#1d6fb8">Sleds &amp; Skins</h2><p class="pts">Points: <b>${fmt(shop.points)}</b><br><span style="opacity:.7">Every run adds its score to your points.</span></p><h3>Sleds</h3><div class="shop">${SLEDS.map(x=>itemCard('sled',x)).join('')}</div><h3>Rider outfits</h3><div class="shop">${SKINS.map(x=>itemCard('skin',x)).join('')}</div><div class="go" data-act="back">Back</div>`;}
 // buy an item if you can afford it, or put on one you already own
 function useItem(k){const[kind,id]=k.split(':'),x=(kind==='sled'?SLEDS:SKINS).find(i=>i.id===id);if(!x)return false;
  if(!shop.own.includes(k)){if(shop.points<x.cost)return false;shop.points-=x.cost;shop.own.push(k);tone(500,1000,.25,'sine',.12);}
  shop[kind]=id;wear();saveShop();return true;}
-function showExit(){if(window.FSArcade)FSArcade.cancelCountdown();view='exit';
+function showExit(){if(window.FSArcade)FSArcade.cancelCountdown();view='exit';pbox.classList.add('wide');
  pbox.innerHTML=`<h2 style="color:#1d6fb8">Thanks for riding!</h2><p>Best: <b>${fmt(best)}</b> · Points: <b>${fmt(shop.points)}</b></p><p>Try another game at Fight Scramble:</p>${window.FSArcade?FSArcade.strip():''}<div><a class="go alt" href="${window.FSArcade?FSArcade.href('home'):'/'}">Leave to all games</a><span class="go" data-act="back">Back to Sled Rush</span></div>`;
  const m=pbox.querySelector('.fsa-m');if(m)m.remove();}
 function back(){if(state==='paused'){view='main';pauseBox();}else if(state==='over'&&lastRun)showOver(false);else showMenu();}
 function start(){if(window.FSArcade)FSArcade.cancelCountdown();audio();if(ac&&ac.state==='suspended')ac.resume();newRun();state='play';view='main';panel.style.display='none';}
-function pauseBox(){pbox.innerHTML=`<h2 style="color:#1d6fb8">Paused</h2>${KEYS_HTML}<div class="go" id="go" data-act="go">Keep sledding ▶</div><div><span class="go alt" data-act="exit">Exit</span></div>`;}
+function pauseBox(){pbox.classList.remove('wide');pbox.innerHTML=`<h2 style="color:#1d6fb8">Paused</h2>${KEYS_HTML}<div class="go" id="go" data-act="go">Keep sledding ▶</div><div><span class="go alt" data-act="exit">Exit</span></div>`;}
 function pause(){if(state==='play'){state='paused';view='main';panel.style.display='flex';pauseBox();}
  else if(state==='paused'){state='play';view='main';panel.style.display='none';}}
 panel.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
  if(a==='go'){fullscreen();if(state==='paused')pause();else start();}
  else if(a==='shop')showShop();else if(a==='exit')showExit();else if(a==='back')back();
- else if(a==='item'){if(useItem(b.dataset.k))showShop();}});
+ else if(a==='item'){if(useItem(b.dataset.k)){if(view==='shop')showShop();else showMenu();}}});
 
 // ================= INPUT =================
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();
@@ -509,8 +576,11 @@ if(TEST){
  out.push(`${covered(0)&&covered(-150)&&flags.some(f=>f.position.z<=0&&f.position.z>-20)&&border.filter(b=>Math.abs(b.position.z)<60).length>20?'PASS':'FAIL'} scenery back at the start after a long run`);
  render(1/60);
  // shop: can't buy without points, buying takes the points and puts the sled on, owned items are free to switch back to
- {shop=NEW_SHOP();const a=useItem('sled:racer');shop.points=3500;const b=useItem('sled:racer'),col=mats.wood.color.getHex(),c=useItem('skin:ninja'),d=useItem('sled:classic');
-  out.push(`${!a&&b&&shop.points===500&&col===0xd8322a&&!c&&d&&shop.sled==='classic'&&shop.own.includes('sled:racer')?'PASS':'FAIL'} shop: buy Red Racer with 3,500 points leaves ${shop.points}, can't afford Ninja, switch back to Classic`);}
+ {shop=NEW_SHOP();const a=useItem('sled:racer');shop.points=5500;const b=useItem('sled:racer'),on=sledModel.userData.id,c=useItem('skin:ninja'),d=useItem('sled:classic');
+  out.push(`${!a&&b&&shop.points===500&&on==='racer'&&!c&&d&&sledModel.userData.id==='classic'&&shop.own.includes('sled:racer')?'PASS':'FAIL'} shop: buy the Speed Sled with 5,500 points leaves ${shop.points} and rides it, can't afford Ninja, switch back to Classic`);}
+ // every sled design builds, and none reaches below the snow or out past the sides of the valley floor
+ {const bad=SLEDS.filter(s=>{const m=buildSled(s.id),b=new THREE.Box3().setFromObject(m);return m.userData.id!==s.id||b.min.y<-.01||b.max.x-b.min.x>2.2||m.children.length<3;});
+  out.push(`${bad.length?'FAIL':'PASS'} sled designs: ${SLEDS.length} built${bad.length?', bad: '+bad.map(s=>s.id).join(' '):''}`);}
  // a wipeout adds the score to your points and starts a countdown to the next run, which STOP cancels
  {shop=NEW_SHOP();newRun();state='play';P.dist=1234;crashBy='a rock';const s=score();gameOver();const cd=pbox.querySelector('.fsa-cd'),got=shop.points===s;
   if(cd)cd.querySelector('button').click();const stopped=!pbox.querySelector('.fsa-cd');
