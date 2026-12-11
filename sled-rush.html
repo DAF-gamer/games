@@ -41,9 +41,9 @@ body.touch #tc{display:flex}
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 <script>
 'use strict';
-const VERSION='More rocks, higher jump · Dec 11, 2026';
+const VERSION='Accurate hit boxes · Dec 11, 2026';
 const TEST=/[?&]selftest/.test(location.search);
-const TRACK=16,VIEW=170,GRAV=25,JUMP_V=11.5;
+const SLED_W=.46,SLED_L=1.05,TRACK=16,VIEW=170,GRAV=25,JUMP_V=11.5;
 const BKEY='sledRush.best';
 let best=+(localStorage.getItem(BKEY)||0);
 
@@ -181,7 +181,11 @@ function addObs(kind,x,z,r){let o;r=r||RADIUS[kind]();
  else if(kind==='shrub'){const h=1.25;o={kind,x,z,r,h,mesh:shrub(h)};}
  else if(kind==='boulder'){const h=3+Math.random()*.8;o={kind,x,z,r,h,mesh:rock(r,h)};}
  else{const h=6+Math.random()*3.5;o={kind,x,z,r,h:99,mesh:pine(h)};o.mesh.rotation.y=Math.random()*6;}
- o.gy=terrain(x,z);o.mesh.position.set(x,o.gy-(kind==='boulder'?r*.1:0),z);scene.add(o.mesh);obs.push(o);return o;}
+ o.gy=terrain(x,z);o.mesh.position.set(x,o.gy-(kind==='boulder'?r*.1:0),z);
+ // hit shape that matches what you see: a rounded rock (squashed ball), a fir dome from the ground up, a tall pine trunk-and-branches column
+ if(kind==='rock'||kind==='boulder'){o.hr=r*.85;o.vr=o.h*.62;o.cy=o.mesh.position.y+o.h*.38;}
+ else if(kind==='shrub'){o.hr=.62*o.h;o.vr=o.h;o.cy=o.gy;}
+ else{o.hr=r;o.vr=1e3;o.cy=o.gy;}scene.add(o.mesh);obs.push(o);return o;}
 // a clear lane wanders across the slope, so every row stays passable however crowded it gets
 function spawnRow(z){const lvl=Math.min(1,P.dist/2000),n=3+Math.floor(Math.random()*(2+lvl*3)),extra=1+(Math.random()<.5),xs=[];gapX=clamp(gapX+(Math.random()-.5)*4,-TRACK+4,TRACK-4);lanes.push({z,x:gapX});
  for(let k=0;k<n+extra;k++){const q=k>=n?.5:Math.random(),kind=q<.32?'pine':q<.64?'rock':q<.82?'boulder':'shrub',r=RADIUS[kind]();let x,tries=0;
@@ -205,8 +209,9 @@ function update(dt){
  if(P.air){P.airT+=dt;if(P.h<=gh){if(P.vy>0)P.h=gh;else{if(P.airT>.25){puff(P.x,gh,P.z,14,3);tone(120,60,.12,'triangle',.15);}if(P.airT>.25&&!P.jmp)P.hops++;P.h=gh;P.vy=0;P.air=false;}}}
  else if(Math.abs(P.vx)>3||Math.random()<.4)puff(P.x+(Math.random()-.5)*.6,gh,P.z,1+(Math.abs(P.vx)>6?2:0),1.2+Math.abs(P.vx)*.12);
  P.y=P.h-gh;
- for(const o of obs){if(Math.abs(o.z-P.z)<o.r+.9&&Math.abs(o.x-P.x)<o.r+.55){
-   if(P.h-o.gy<o.h-.05){crash(o);return;}
+ // the sled and rider are a box (runners .46 m each side, 1.05 m front and back, 1.9 m tall); it hits when that box touches the obstacle's shape
+ for(const o of obs){const dx=Math.max(Math.abs(o.x-P.x)-SLED_W,0)/o.hr,dz=Math.max(Math.abs(o.z-P.z)-SLED_L,0)/o.hr;if(dx*dx+dz*dz<1){
+   const dy=(clamp(o.cy,P.h,P.h+1.9)-o.cy)/o.vr;if(dx*dx+dz*dz+dy*dy<1){crash(o);return;}
    if(!o.cleared){o.cleared=true;P.bonus+=25;P.jumps++;say(o.kind==='rock'?'Over the rock! +25':'Over the fir! +25');}}}
  while(!noSpawn&&nextZ>P.z-VIEW){spawnRow(nextZ);nextZ-=Math.max(7,P.spd*.4);}
  for(let i=obs.length-1;i>=0;i--)if(obs[i].z>P.z+15){scene.remove(obs[i].mesh);obs.splice(i,1);}while(lanes.length&&lanes[0].z>P.z+5)lanes.shift();
@@ -290,6 +295,8 @@ if(TEST){
  const jumpAt=o=>{if(!P.air&&o.z-P.z>-P.spd*.36-.3&&o.z-P.z<-P.spd*.36+.3)jump();};
  run('rock, no jump',()=>addObs('rock',0,-30),()=>{},true);
  run('rock, jump',()=>addObs('rock',0,-30),jumpAt,false);
+ run('rock, just miss the edge',()=>addObs('rock',SLED_W+.85+.15,-30,1),()=>{},false);
+ run('rock, clip the edge',()=>addObs('rock',SLED_W+.85-.25,-30,1),()=>{},true);
  run('fir, jump',()=>addObs('shrub',0,-30),jumpAt,false);
  run('pine, jump',()=>addObs('pine',0,-30),jumpAt,true);
  run('pine, steer right',()=>addObs('pine',0,-30),()=>{keys.r=true;},false);
