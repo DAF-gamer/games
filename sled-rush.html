@@ -41,7 +41,7 @@ body.touch #tc{display:flex}
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 <script>
 'use strict';
-const VERSION='First-person view · Dec 11, 2026';
+const VERSION='Smoother first-person turns · Dec 11, 2026';
 const TEST=/[?&]selftest/.test(location.search);
 const TRACK=16,VIEW=170,GRAV=25,JUMP_V=9;
 const BKEY='sledRush.best';
@@ -168,10 +168,10 @@ function thud(){if(!ac||muted)return;const n=ac.currentTime,b=ac.createBuffer(1,
  const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=700;g.gain.value=.6;s.connect(f);f.connect(g);g.connect(ac.destination);s.start(n);tone(160,40,.4,'triangle',.3);}
 
 // ================= GAME =================
-let pitch=0,camG=0,state='menu',P,obs=[],lanes=[],nextZ,gapX=0,noSpawn=false,toastT=0,crashT=0,crashBy='';
+let pitch=0,lean=0,camG=0,state='menu',P,obs=[],lanes=[],nextZ,gapX=0,noSpawn=false,toastT=0,crashT=0,crashBy='';
 const keys={l:false,r:false};let jumpBuf=0;
 // P.h is the sled's height, P.y its clearance above the snow under it
-function newRun(){P={x:0,y:0,h:0,z:0,vx:0,vy:0,spd:18,air:false,airT:0,dist:0,bonus:0,jumps:0,spin:0,hops:0};resetScenery();P.h=terrain(0,0);camG=P.h;pitch=0;
+function newRun(){P={x:0,y:0,h:0,z:0,vx:0,vy:0,spd:18,air:false,airT:0,dist:0,bonus:0,jumps:0,spin:0,hops:0};resetScenery();P.h=terrain(0,0);camG=P.h;pitch=0;lean=0;
  for(const o of obs)scene.remove(o.mesh);obs=[];lanes=[];nextZ=-60;gapX=0;crashT=0;jumpBuf=0;keys.l=keys.r=false;
  for(const p of sp)p.life=0;}
 // obstacle kinds: rocks and small firs can be jumped, the big pines and boulders must be steered around
@@ -219,9 +219,11 @@ function say(t){toastT=1.1;toastEl.textContent=t;}
 // ================= RENDER =================
 function render(dt){
  const pl=P||{x:0,y:0,h:terrain(0,0),z:0,vx:0,vy:0,spd:0,spin:0,air:false},gh=pl.h-pl.y,slope=(terrain(pl.x,pl.z-1.2)-terrain(pl.x,pl.z+1.2))/2.4;
- pitch+=((pl.air&&pl.y>.35?pl.vy*.03:Math.atan(slope))-pitch)*Math.min(1,dt*10);camG+=(gh-camG)*Math.min(1,dt*7);
+ pitch+=((pl.air&&pl.y>.35?pl.vy*.03:Math.atan(slope))-pitch)*Math.min(1,dt*6);camG+=(gh-camG)*Math.min(1,dt*7);
+ // lean follows the sideways speed gently, so the sled and the first-person view swing smoothly into turns
+ lean+=(pl.vx-lean)*Math.min(1,dt*3.5);
  sled.position.set(pl.x,pl.h,pl.z);
- body.rotation.set(state==='crash'?pl.spin*.3:pitch,-pl.vx*.018,state==='crash'?pl.spin:-pl.vx*.028);
+ body.rotation.set(state==='crash'?pl.spin*.3:pitch,-lean*.014,state==='crash'?pl.spin:-lean*.024);
  if(state==='crash')body.position.y=Math.sin(Math.min(1,crashT)*Math.PI)*1.2;else body.position.y=0;
  shadow.position.set(pl.x,gh+.06,pl.z);shadow.rotation.x=-Math.PI/2+Math.atan(slope);const ss=1/(1+pl.y*.5);shadow.scale.set(.8*ss,1.3*ss,1);
  for(const m of chunks)if(m.userData.zc-CH/2>pl.z+10)buildChunk(m,m.userData.zc-NCH*CH);
@@ -238,8 +240,8 @@ function render(dt){
  if(state==='crash'){// wipeout: pull back behind the sled to watch it tumble
   camera.position.set(camera.position.x+(pl.x*.92-camera.position.x)*Math.min(1,dt*6),camG+2.8+pl.y*.55,pl.z+5.2);camera.up.set(0,1,0);camera.lookAt(pl.x*.96,camG+.9+pl.y*.5,pl.z-8);
  }else{// first person: eyes of the rider, looking down the slope, leaning into turns
-  body.updateMatrixWorld();camera.position.copy(body.localToWorld(eye.set(0,1.55,.4)));camera.position.x+=(Math.random()-.5)*sh;camera.position.y+=(Math.random()-.5)*sh;
-  camera.up.set(0,1,0);camera.lookAt(body.localToWorld(eye.set(0,-.65,-10)));camera.rotateZ(body.rotation.z*.4);}
+  body.updateMatrixWorld();camera.position.copy(body.localToWorld(eye.set(0,1.55,.4)));camera.position.y+=Math.sin(performance.now()*.045)*sh*.4;
+  camera.up.set(0,1,0);camera.lookAt(body.localToWorld(eye.set(0,-.65,-10)));camera.rotateZ(body.rotation.z*.3);}
  if(wind){wind.g.gain.value=muted||state!=='play'?0:.04+pl.spd/52*.12;wind.f.frequency.value=300+pl.spd*18;}
  if(P){document.getElementById('score').textContent=score();document.getElementById('dist').textContent=Math.floor(P.dist);document.getElementById('spd').textContent=Math.round(P.spd*3.6);}
  document.getElementById('best').textContent=best;
