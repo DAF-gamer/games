@@ -146,7 +146,7 @@ window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 <script>
 'use strict';
-const VERSION='10 sled designs · Dec 11, 2026';
+const VERSION='Detailed sleds · Dec 11, 2026';
 const TEST=/[?&]selftest/.test(location.search);
 const BOOST_V=16,BOOST_T=2.2,BOOST_SPD=22,SLED_W=.38,SLED_L=.85,ROCK_HIT=.72,TRACK=16,VIEW=170,GRAV=25,JUMP_V=11.5;
 const BKEY='sledRush.best';
@@ -269,48 +269,96 @@ const glow=c=>new THREE.MeshBasicMaterial({color:c});
 function runners(g,mat,curlR){for(const s of[-1,1]){g.add(mesh(geo.box,mat,.08,.08,2.1,s*.42,.16,.05));g.add(mesh(geo.box,mat,.08,.3,.08,s*.42,.28,-.55));g.add(mesh(geo.box,mat,.08,.3,.08,s*.42,.28,.6));
  const c=new THREE.Mesh(new THREE.TorusGeometry(curlR||.22,.04,6,12,Math.PI),mat);c.rotation.y=Math.PI/2;c.position.set(s*.42,.16+(curlR||.22),-1.05);g.add(c);}}
 function curl(g,mat,x,y,z,r,t){const c=new THREE.Mesh(new THREE.TorusGeometry(r,t,6,14,Math.PI),mat);c.rotation.y=Math.PI/2;c.position.set(x,y,z);g.add(c);return c;}
+const put=(g,m)=>(g.add(m),m);
 const SLED_BUILD={
- classic(g){g.add(mesh(geo.box,M(0xb5793f),1,.12,1.9,0,.32,0));runners(g,M(0x8a3b2a));},
- toboggan(g){const w=M(0xc68a4a),d=M(0x9a6432),rope=M(0xe9dcc0);
-  for(const x of[-.34,0,.34]){g.add(mesh(geo.box,x?w:d,.3,.08,2.3,x,.26,.1));curl(g,x?w:d,x,.68,-1.05,.42,.06);}
-  for(const z of[-.6,.2,.9])g.add(mesh(geo.box,d,1,.06,.1,0,.2,z));
-  for(const s of[-1,1]){const r=mesh(geo.cyl,rope,.025,2,.025,s*.52,.42,.1);r.rotation.x=Math.PI/2;g.add(r);}},
- saucer(g){const b=M(0x2f7fd8),r=M(0xf4f6f8);g.add(mesh(new THREE.CylinderGeometry(1,.9,.14,28),b,1,1,1,0,.28,-.1));
-  const rim=new THREE.Mesh(new THREE.TorusGeometry(.98,.07,8,32),r);rim.rotation.x=Math.PI/2;rim.position.set(0,.36,-.1);g.add(rim);
-  for(const s of[-1,1]){const h=new THREE.Mesh(new THREE.TorusGeometry(.13,.035,6,12,Math.PI),M(0x222222));h.position.set(s*.9,.42,-.1);h.rotation.y=Math.PI/2;g.add(h);}
-  g.add(mesh(geo.ball,glow(0xffd23a),.12,.04,.12,0,.36,-.95));},
- racer(g){const red=M(0xd8322a),blk=M(0x1e1e22),wht=M(0xffffff),chrome=M(0xd9dee3);
+ classic(g){const w1=M(0xb5793f),w2=M(0xa56a34),dark=M(0x5a3a1e),iron=M(0x3a3a40),red=M(0x8a3b2a);
+  [-.375,-.125,.125,.375].forEach((x,i)=>g.add(mesh(geo.box,i%2?w2:w1,.23,.07,1.9,x,.36,0)));
+  for(const z of[-.7,0,.7]){g.add(mesh(geo.box,dark,1.02,.06,.12,0,.3,z));for(const s of[-1,1])g.add(mesh(geo.ball,iron,.035,.03,.035,s*.44,.4,z));}
+  runners(g,red);g.add(mesh(geo.box,w1,.9,.06,.1,0,.52,-.92));for(const s of[-1,1]){g.add(mesh(geo.box,dark,.05,.18,.05,s*.3,.43,-.92));put(g,mesh(geo.cyl,M(0x222222),.04,.12,.04,s*.48,.52,-.92)).rotation.z=Math.PI/2;}
+  const rope=new THREE.Mesh(new THREE.TorusGeometry(.3,.018,6,20),M(0xe9dcc0));rope.rotation.x=1.25;rope.position.set(0,.3,-1.3);g.add(rope);},
+ toboggan(g){const w=M(0xc68a4a),d=M(0x9a6432),grain=M(0x8a5a2b),rope=M(0xe9dcc0),pad=M(0xb3262e),btn=M(0x5e1218),iron=M(0x3a3a40);
+  for(const x of[-.34,0,.34]){g.add(mesh(geo.box,x?w:d,.3,.08,2.3,x,.26,.1));curl(g,x?w:d,x,.68,-1.05,.42,.06);for(const o of[-.08,.07])g.add(mesh(geo.box,grain,.015,.01,1.9,x+o,.305,.25));}
+  for(const z of[-.6,.2,.9])g.add(mesh(geo.box,d,1,.06,.1,0,.2,z));g.add(mesh(geo.box,iron,1.02,.05,.05,0,1.1,-1.05));
+  g.add(mesh(geo.box,pad,.9,.1,.9,0,.35,.6));for(const x of[-.25,.25])for(const z of[.35,.85])g.add(mesh(geo.ball,btn,.04,.02,.04,x,.405,z));
+  for(const s of[-1,1]){const r=mesh(geo.cyl,rope,.025,2,.025,s*.52,.42,.1);r.rotation.x=Math.PI/2;g.add(r);
+   for(const z of[-.5,.5]){const h=new THREE.Mesh(new THREE.TorusGeometry(.1,.02,6,12),rope);h.position.set(s*.53,.36,z);h.rotation.y=Math.PI/2;g.add(h);}}},
+ saucer(g){const b=M(0x2f7fd8),r=M(0xf4f6f8),red=M(0xe23a3a),yel=glow(0xffd23a),dark=M(0x1d4f8f);
+  g.add(mesh(new THREE.CylinderGeometry(1,.9,.14,28),b,1,1,1,0,.28,-.1));g.add(mesh(new THREE.CylinderGeometry(.92,.92,.02,28),dark,1,1,1,0,.355,-.1));
+  const ring=(rad,t,mat,y)=>{const o=new THREE.Mesh(new THREE.TorusGeometry(rad,t,8,36),mat);o.rotation.x=Math.PI/2;o.position.set(0,y,-.1);g.add(o);};
+  ring(.98,.07,r,.36);ring(.78,.025,red,.37);ring(.55,.03,r,.37);
+  g.add(mesh(new THREE.CylinderGeometry(.2,.2,.02,5),yel,1,1,1,0,.375,-.1));
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;put(g,mesh(geo.box,r,.04,.015,.18,Math.sin(a)*.66,.37,-.1+Math.cos(a)*.66)).rotation.y=a;}
+  for(const s of[-1,1]){const h=new THREE.Mesh(new THREE.TorusGeometry(.13,.035,6,12,Math.PI),M(0x222222));h.position.set(s*.9,.42,-.1);h.rotation.y=Math.PI/2;g.add(h);
+   put(g,mesh(geo.cyl,M(0x444444),.045,.16,.045,s*.9,.55,-.1)).rotation.x=Math.PI/2;}
+  g.add(mesh(geo.ball,yel,.12,.04,.12,0,.38,-.95));},
+ racer(g){const red=M(0xd8322a),blk=M(0x1e1e22),wht=M(0xffffff),chrome=M(0xd9dee3),lamp=glow(0xfff4c0),tail=glow(0xff2a2a);
   g.add(mesh(geo.box,red,.92,.18,1.9,0,.32,.05));const ng=new THREE.ConeGeometry(.66,1,4);ng.rotateY(Math.PI/4);ng.rotateX(-Math.PI/2);ng.scale(1,.28,1);g.add(mesh(ng,red,1,1,1,0,.32,-1.45));
-  g.add(mesh(geo.box,wht,.16,.02,2.5,0,.42,-.15));
-  for(const s of[-1,1]){const f=mesh(geo.box,blk,.05,.4,.5,s*.4,.55,.85);f.rotation.x=-.4;g.add(f);g.add(mesh(geo.box,chrome,.06,.06,2.6,s*.38,.17,-.2));}
+  for(const x of[-.12,.12])g.add(mesh(geo.box,wht,.07,.02,2.6,x,.42,-.15));
+  g.add(mesh(geo.box,blk,.72,.1,.75,0,.45,.5));g.add(mesh(geo.box,blk,.72,.32,.08,0,.6,.86));
+  for(const s of[-1,1]){const f=mesh(geo.box,blk,.05,.4,.5,s*.4,.55,.85);f.rotation.x=-.4;g.add(f);
+   g.add(mesh(geo.box,chrome,.06,.06,2.6,s*.38,.17,-.2));for(const z of[-.8,.1,.8])g.add(mesh(geo.box,chrome,.04,.12,.06,s*.38,.25,z));
+   g.add(mesh(geo.box,blk,.04,.1,.4,s*.465,.34,-.55));g.add(mesh(geo.ball,lamp,.07,.05,.05,s*.3,.38,-.98));
+   const n=mesh(new THREE.CylinderGeometry(1,1,.02,18),wht,.14,1,.14,s*.465,.33,.2);n.rotation.z=Math.PI/2;g.add(n);g.add(mesh(geo.box,blk,.025,.12,.03,s*.475,.33,.2));
+   put(g,mesh(geo.cyl,chrome,.05,.22,.05,s*.2,.28,1.06)).rotation.x=Math.PI/2;g.add(mesh(geo.box,blk,.04,.3,.06,s*.3,.62,1.05));g.add(mesh(geo.box,tail,.16,.05,.03,s*.3,.36,1.005));}
   g.add(mesh(geo.box,blk,.9,.06,.25,0,.78,1.05));},
- ice(g){const ice=M(0x6cc3ee,{transparent:true,opacity:.85}),frost=M(0xffffff);g.add(mesh(geo.box,ice,1,.14,1.9,0,.32,0));runners(g,M(0xe6f6ff,{transparent:true,opacity:.85}),.26);
-  for(let i=0;i<7;i++)for(const s of[-1,1]){const c=mesh(geo.cone,ice,.07,.2+(i%3)*.06,.07,s*.5,.3,-.8+i*.27);c.rotation.x=Math.PI;g.add(c);}
-  for(const z of[-.7,0,.7])g.add(mesh(geo.ball,frost,.14,.05,.14,(z*.4),.4,z));},
- night(g){const b=M(0x1e1f26),neon=glow(0x39ff88);g.add(mesh(geo.box,b,1,.12,1.9,0,.32,0));runners(g,neon);
-  for(const s of[-1,1])g.add(mesh(geo.box,neon,.03,.05,1.85,s*.5,.36,0));
+ ice(g){const ice=M(0x6cc3ee,{transparent:true,opacity:.85}),pale=M(0xc6ecfb,{transparent:true,opacity:.9}),frost=M(0xffffff),gem=glow(0x9fe8ff);
+  g.add(mesh(geo.box,ice,1,.14,1.9,0,.32,0));g.add(mesh(geo.box,pale,.86,.03,1.7,0,.405,0));runners(g,M(0xe6f6ff,{transparent:true,opacity:.85}),.26);
+  for(let i=0;i<7;i++)for(const s of[-1,1]){const c=mesh(geo.cone,ice,.07,.2+(i%3)*.06,.07,s*.5,.3,-.8+i*.27);c.rotation.x=Math.PI;g.add(c);
+   const u=mesh(new THREE.OctahedronGeometry(1,0),pale,.05,.12+(i%2)*.08,.05,s*.47,.5+(i%2)*.04,-.8+i*.27);u.rotation.y=i;g.add(u);}
+  for(const z of[-.7,0,.7])g.add(mesh(geo.ball,frost,.14,.05,.14,(z*.4),.42,z));
+  for(let i=0;i<6;i++){const a=i*Math.PI/3;put(g,mesh(geo.box,frost,.025,.01,.36,0,.43,-.65)).rotation.y=a;}
+  g.add(mesh(new THREE.OctahedronGeometry(1,0),gem,.1,.2,.1,0,.6,-.98));},
+ night(g){const b=M(0x1e1f26),panel=M(0x2c2e38),neon=glow(0x39ff88),pink=glow(0xff3fae),tail=glow(0xff2a2a),head=glow(0xe8fff4);
+  g.add(mesh(geo.box,b,1,.12,1.9,0,.32,0));runners(g,neon);
+  for(const z of[-.55,.15,.75])g.add(mesh(geo.box,panel,.86,.02,.45,0,.39,z));
+  for(const s of[-1,1]){g.add(mesh(geo.box,neon,.03,.05,1.85,s*.5,.36,0));
+   for(const z of[-.75,-.45,-.15])put(g,mesh(geo.box,pink,.03,.012,.3,s*.11,.405,z)).rotation.y=s*.7;
+   g.add(mesh(geo.box,tail,.18,.06,.03,s*.33,.36,.955));for(const z of[-.6,0,.6])g.add(mesh(geo.ball,neon,.03,.03,.03,s*.44,.4,z));}
+  g.add(mesh(geo.box,head,.3,.06,.03,0,.36,-.955));
   const under=mesh(geo.disc,new THREE.MeshBasicMaterial({color:0x39ff88,transparent:true,opacity:.35,depthWrite:false}),.7,1.2,1,0,.04,0);under.rotation.x=-Math.PI/2;g.add(under);},
- bobsled(g){const blue=M(0x1f4fbf),wht=M(0xffffff),steel=M(0xc9d0d6);g.add(mesh(geo.box,blue,1,.16,2.1,0,.3,0));
-  for(const s of[-1,1]){g.add(mesh(geo.box,blue,.08,.34,2,s*.5,.5,0));g.add(mesh(geo.box,steel,.06,.06,2.2,s*.36,.15,0));}
+ bobsled(g){const blue=M(0x1f4fbf),wht=M(0xffffff),red=M(0xd8322a),steel=M(0xc9d0d6),blk=M(0x15161a),glass=M(0x22384f,{transparent:true,opacity:.6});
+  g.add(mesh(geo.box,blue,1,.16,2.1,0,.3,0));
+  for(const s of[-1,1]){g.add(mesh(geo.box,blue,.08,.34,2,s*.5,.5,0));g.add(mesh(geo.box,red,.085,.06,2,s*.5,.58,0));g.add(mesh(geo.box,wht,.085,.03,2,s*.5,.53,0));
+   g.add(mesh(geo.box,steel,.06,.06,2.2,s*.36,.15,0));for(const z of[-.7,.7])g.add(mesh(geo.box,steel,.05,.12,.08,s*.36,.24,z));
+   const n=mesh(new THREE.CylinderGeometry(1,1,.02,18),wht,.16,1,.16,s*.545,.5,.35);n.rotation.z=Math.PI/2;g.add(n);g.add(mesh(geo.box,blk,.02,.14,.04,s*.555,.5,.35));
+   const h=mesh(geo.cyl,steel,.025,.32,.025,s*.62,.62,.85);h.rotation.z=Math.PI/2;g.add(h);g.add(mesh(geo.box,steel,.04,.04,.04,s*.76,.62,.85));}
   const cowl=mesh(new THREE.SphereGeometry(1,16,10,0,Math.PI*2,0,Math.PI/2),blue,.52,.42,.6,0,.38,-1);g.add(cowl);
-  g.add(mesh(geo.box,wht,.08,.02,.9,0,.81,-1.05));g.add(mesh(geo.box,wht,1.02,.1,.05,0,.5,-.6));},
- santa(g){const red=M(0xc8102e),gold=M(0xe8b923);
-  g.add(mesh(geo.box,red,1.04,.16,2.1,0,.34,.05));for(const s of[-1,1]){g.add(mesh(geo.box,red,.08,.5,1.9,s*.52,.62,.1));g.add(mesh(geo.box,gold,.1,.05,1.95,s*.52,.88,.1));}
-  g.add(mesh(geo.box,red,1.1,.9,.1,0,.8,1.12));g.add(mesh(geo.box,gold,1.14,.06,.12,0,1.26,1.12));
-  for(const s of[-1,1]){curl(g,gold,s*.45,.5,-1.05,.36,.05);g.add(mesh(geo.box,gold,.07,.07,2.2,s*.45,.14,.05));}
-  const cols=[0x2f7fd8,0x1f7a3a,0xe8b923];[[-.25,0],[.22,.05],[0,.2]].forEach(([x,y],i)=>{g.add(mesh(geo.box,M(cols[i]),.3,.26,.26,x,1.42+y,1.12));g.add(mesh(geo.box,i===2?red:gold,.32,.05,.06,x,1.56+y,1.12));});
-  g.add(mesh(geo.ball,M(0x8a5a2b),.3,.32,.26,.42,1.5,1.18));},
- rocket(g){const silver=M(0xc7ccd3),red=M(0xd8322a),flame=glow(0xffa21a),core=glow(0xfff1b0);
-  g.add(mesh(geo.box,silver,.9,.12,1.9,0,.32,0));
-  for(const s of[-1,1]){const t=mesh(geo.cyl,silver,.17,1.8,.17,s*.6,.32,.05);t.rotation.x=Math.PI/2;g.add(t);
-   const n=mesh(geo.cone,red,.17,.4,.17,s*.6,.32,-1.05);n.rotation.x=-Math.PI/2;g.add(n);
-   const fin=mesh(geo.box,red,.04,.32,.35,s*.6,.5,.8);g.add(fin);
-   const f=mesh(geo.cone,flame,.14,.6,.14,s*.6,.32,1.25);f.rotation.x=-Math.PI/2;f.userData.flame=1;g.add(f);
-   const c=mesh(geo.cone,core,.07,.32,.07,s*.6,.32,1.12);c.rotation.x=-Math.PI/2;c.userData.flame=1;g.add(c);}
-  g.add(mesh(geo.box,M(0x2b2b30),.06,.06,2.1,-.3,.16,0));g.add(mesh(geo.box,M(0x2b2b30),.06,.06,2.1,.3,.16,0));},
- gold(g){const gold=M(0xe8b923),pale=M(0xfff2a8),ruby=glow(0xd4102a);g.add(mesh(geo.box,gold,1,.12,1.9,0,.32,0));runners(g,pale,.3);
-  for(const s of[-1,1]){curl(g,gold,s*.42,.62,-.98,.14,.035);g.add(mesh(geo.box,pale,.04,.04,1.8,s*.5,.4,0));}
-  g.add(mesh(geo.ball,ruby,.1,.1,.1,0,.44,-.9));for(const z of[-.3,.3])g.add(mesh(geo.ball,glow(0x2fa8ff),.06,.06,.06,0,.4,z));}};
+  g.add(mesh(geo.box,wht,.08,.02,.9,0,.81,-1.05));g.add(mesh(geo.box,red,.04,.021,.9,-.08,.805,-1.05));g.add(mesh(geo.box,red,.04,.021,.9,.08,.805,-1.05));
+  g.add(mesh(geo.box,wht,1.02,.1,.05,0,.5,-.6));const vis=mesh(geo.box,glass,.7,.2,.03,0,.74,-.6);vis.rotation.x=-.5;g.add(vis);
+  g.add(mesh(geo.box,steel,1.02,.08,.06,0,.32,1.07));},
+ santa(g){const red=M(0xc8102e),gold=M(0xe8b923),fur=M(0xffffff),velvet=M(0x1f6e3a),lamp=glow(0xffd36a),brown=M(0x8a5a2b);
+  g.add(mesh(geo.box,red,1.04,.16,2.1,0,.34,.05));
+  for(const s of[-1,1]){g.add(mesh(geo.box,red,.08,.5,1.9,s*.52,.62,.1));g.add(mesh(geo.box,gold,.1,.05,1.95,s*.52,.88,.1));
+   for(const z of[-.6,.1,.8]){const sw=new THREE.Mesh(new THREE.TorusGeometry(.11,.02,6,16),gold);sw.rotation.y=Math.PI/2;sw.position.set(s*.565,.6,z);g.add(sw);g.add(mesh(geo.ball,gold,.03,.03,.03,s*.57,.6,z));}
+   for(const z of[-.75,-.25,.25,.75]){g.add(mesh(geo.ball,gold,.05,.05,.05,s*.58,.8,z));g.add(mesh(geo.box,M(0x7a5a10),.01,.02,.04,s*.632,.78,z));}
+   curl(g,gold,s*.45,.5,-1.05,.36,.05);g.add(mesh(geo.box,gold,.07,.07,2.2,s*.45,.14,.05));for(const z of[-.5,.6])g.add(mesh(geo.box,gold,.05,.18,.05,s*.45,.24,z));}
+  g.add(mesh(geo.box,red,1.1,.9,.1,0,.8,1.12));g.add(mesh(geo.box,fur,1.18,.12,.18,0,1.28,1.12));g.add(mesh(geo.box,fur,1.1,.1,.14,0,.36,-1.0));
+  g.add(mesh(geo.box,velvet,.9,.12,.45,0,.47,.82));g.add(mesh(geo.box,velvet,.9,.6,.07,0,.85,1.05));
+  g.add(mesh(geo.cyl,gold,.025,.55,.025,-.5,1.15,-.9));g.add(mesh(geo.box,gold,.16,.04,.16,-.5,1.44,-.9));g.add(mesh(geo.box,lamp,.12,.16,.12,-.5,1.54,-.9));g.add(mesh(geo.cone,gold,.1,.1,.1,-.5,1.67,-.9));
+  const cols=[0x2f7fd8,0x1f7a3a,0xe8b923,0x9b3fd8];[[-.25,0],[.22,.05],[0,.2],[-.32,.24]].forEach(([x,y],i)=>{const sz=i===3?.2:.3;g.add(mesh(geo.box,M(cols[i]),sz,sz*.87,.26,x,1.42+y,1.12));
+   const rib=i===2?red:gold;g.add(mesh(geo.box,rib,sz+.02,.05,.06,x,1.42+y+sz*.15,1.12));g.add(mesh(geo.box,rib,.05,sz*.87+.02,.27,x,1.42+y,1.12));g.add(mesh(geo.ball,rib,.06,.04,.06,x,1.42+y+sz*.47,1.12));});
+  g.add(mesh(geo.ball,brown,.3,.32,.26,.42,1.5,1.18));g.add(mesh(geo.cyl,M(0xd8b070),.08,.06,.08,.42,1.8,1.18));},
+ rocket(g){const silver=M(0xc7ccd3),red=M(0xd8322a),dark=M(0x2b2b30),blue=M(0x2f7fd8),flame=glow(0xffa21a),core=glow(0xfff1b0),glassM=M(0x9fd4f0);
+  g.add(mesh(geo.box,silver,.9,.12,1.9,0,.32,0));g.add(mesh(geo.box,red,.14,.015,1.9,0,.385,0));
+  const nc=mesh(geo.cone,red,.3,.5,.15,0,.32,-1.2);nc.rotation.x=-Math.PI/2;g.add(nc);
+  for(const s of[-1,1]){const t=mesh(new THREE.CylinderGeometry(1,1,1,14),silver,.17,1.8,.17,s*.6,.32,.05);t.rotation.x=Math.PI/2;g.add(t);
+   const n=mesh(new THREE.ConeGeometry(1,1,14),red,.17,.4,.17,s*.6,.32,-1.05);n.rotation.x=-Math.PI/2;g.add(n);
+   for(const z of[-.55,.15,.75]){const b=new THREE.Mesh(new THREE.TorusGeometry(.17,.022,6,18),dark);b.position.set(s*.6,.32,z);g.add(b);}
+   g.add(mesh(geo.ball,glassM,.07,.07,.03,s*.6,.42,-.35));g.add(mesh(geo.ball,blue,.04,.04,.02,s*.6,.42,.45));
+   g.add(mesh(geo.box,red,.04,.32,.35,s*.6,.5,.8));g.add(mesh(geo.box,red,.3,.03,.35,s*.82,.32,.8));
+   const nz=mesh(new THREE.CylinderGeometry(1,.6,1,14,1,true),dark,.16,.16,.16,s*.6,.32,.99);nz.rotation.x=-Math.PI/2;g.add(nz);
+   const f=mesh(geo.cone,flame,.14,.6,.14,s*.6,.32,1.35);f.rotation.x=-Math.PI/2;f.userData.flame=1;g.add(f);
+   const c=mesh(geo.cone,core,.07,.32,.07,s*.6,.32,1.2);c.rotation.x=-Math.PI/2;c.userData.flame=1;g.add(c);
+   for(const z of[-.8,-.4,0,.4,.8])g.add(mesh(geo.ball,dark,.02,.02,.02,s*.42,.39,z));
+   g.add(mesh(geo.box,dark,.06,.06,2.1,s*.3,.16,0));}},
+ gold(g){const gold=M(0xe8b923),deep=M(0xc9971a),pale=M(0xfff2a8),velvet=M(0x9c1028),ruby=glow(0xd4102a),sapph=glow(0x2fa8ff),emer=glow(0x2fd87a);
+  [-.375,-.125,.125,.375].forEach((x,i)=>g.add(mesh(geo.box,i%2?deep:gold,.23,.07,1.9,x,.36,0)));runners(g,pale,.3);
+  for(const s of[-1,1]){curl(g,gold,s*.42,.62,-.98,.14,.035);g.add(mesh(geo.box,pale,.04,.04,1.8,s*.5,.42,0));
+   [-.7,-.35,0,.35,.7].forEach((z,i)=>g.add(mesh(geo.ball,[ruby,sapph,emer][i%3],.045,.045,.045,s*.5,.47,z)));
+   for(const z of[-.3,.4]){const sw=new THREE.Mesh(new THREE.TorusGeometry(.09,.02,6,16),pale);sw.rotation.y=Math.PI/2;sw.position.set(s*.46,.26,z);g.add(sw);}}
+  g.add(mesh(geo.box,velvet,.84,.08,.6,0,.43,.55));for(const x of[-.3,0,.3])g.add(mesh(geo.ball,gold,.03,.02,.03,x,.475,.55));
+  g.add(mesh(new THREE.CylinderGeometry(1,1,1,12),gold,.14,.1,.14,0,.45,-.9));for(let i=0;i<5;i++){const a=i*Math.PI*2/5;g.add(mesh(geo.cone,pale,.03,.1,.03,Math.sin(a)*.12,.55,-.9+Math.cos(a)*.12));}
+  g.add(mesh(geo.ball,ruby,.08,.08,.08,0,.55,-.9));}};
 const SLEDS=[
  {id:'classic',name:'Classic Wood',cost:0},
  {id:'toboggan',name:'Toboggan',cost:1500},
@@ -329,8 +377,10 @@ const THUMBS={};
 function sledThumbs(){if(TEST||Object.keys(THUMBS).length)return;try{
  const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setSize(220,140);r.setPixelRatio(1);
  const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xffffff,0x9fb2c4,.9));const sun=new THREE.DirectionalLight(0xffffff,.7);sun.position.set(3,6,2);sc.add(sun);
- const cam=new THREE.PerspectiveCamera(30,220/140,.1,50);cam.position.set(2.9,2.1,2.8);cam.lookAt(0,.55,0);
- for(const s of SLEDS){const m=buildSled(s.id);m.rotation.y=-.55;sc.add(m);r.render(sc,cam);THUMBS[s.id]=r.domElement.toDataURL();sc.remove(m);}
+ const cam=new THREE.PerspectiveCamera(30,220/140,.1,50),dir=new THREE.Vector3(2.9,1.8,2.8).normalize(),sph=new THREE.Sphere();
+ // each picture is framed to fit its own sled, so tall ones like the sleigh aren't cut off
+ for(const s of SLEDS){const m=buildSled(s.id);m.rotation.y=-.55;sc.add(m);new THREE.Box3().setFromObject(m).getBoundingSphere(sph);
+  cam.position.copy(sph.center).addScaledVector(dir,sph.radius*2.45);cam.lookAt(sph.center);r.render(sc,cam);THUMBS[s.id]=r.domElement.toDataURL();sc.remove(m);}
  r.dispose();}catch(e){}}
 const SKINS=[
  {id:'classic',name:'Classic',cost:0,jacket:0xd93b30,pants:0x24476e,hat:0x1d6fb8,scarf:0xf2c230,boot:0x3a2c24},
