@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fight Scramble</title>
-<meta name="description" content="Free browser games: Prop Pilot, High Command, Fourth &amp; Goal and Hellhall.">
+<meta name="description" content="Free browser games: Prop Pilot, High Command, Fourth &amp; Goal, Hellhall and Sled Rush.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e8a33d'/%3E%3Cpath d='M32 10l5 18h17l-14 9 5 17-13-10-13 10 5-17-14-9h17z' fill='%23111'/%3E%3C/svg%3E">
 <style>
 :root{--bg:#0e1116;--panel:#171b22;--line:#2a313c;--text:#e8ebf0;--dim:#9aa4b2;--accent:#e8a33d;--accent2:#5fa8e8}
@@ -66,7 +66,8 @@ var GAMES=[
  {id:'lookalikes',name:'Watchers',genre:'Night shift horror',c:'#7fd6b0',d:'Work the midnight shift and refuse the customers who only look human.'},
  {id:'prop-pilot',name:'Prop Pilot',genre:'Flight combat',c:'#e8a33d',d:'Defend your runway and unlock the F-16 and F-22.'},
  {id:'high-command',name:'High Command',genre:'Real-time strategy',c:'#5fa8e8',d:'Lead a nation to war and conquer the map.'},
- {id:'fourth-and-goal',name:'Fourth & Goal',genre:'Football',c:'#ffcc33',d:'Quarterback a team through a season and the playoffs.'}];
+ {id:'fourth-and-goal',name:'Fourth & Goal',genre:'Football',c:'#ffcc33',d:'Quarterback a team through a season and the playoffs.'},
+ {id:'sled-rush',name:'Sled Rush',genre:'Sledding',c:'#7ec8f0',d:'Race down a snowy mountain, through tunnels into ever harder valleys.'}];
 var MEDALS=[
  {id:'hh-wave5',g:'hellhall',n:'Still Standing',h:'Reach wave 5'},
  {id:'hh-clear',g:'hellhall',n:'Quarantine Lifted',h:'Clear all ten waves'},
@@ -228,11 +229,24 @@ window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award
       </div>
     </div>
 
+    <div class="card" style="--c:#7ec8f0;--c1:#2a4a6a;--c2:#dceefa">
+      <div class="art shot"><img src="media/shot-sled-rush.jpg" alt="Sled Rush gameplay" width="720" height="405" loading="lazy" decoding="async"></div>
+      <div class="body">
+        <span class="genre">Sledding</span>
+        <h2>Sled Rush</h2>
+        <p>Race down a snowy mountain in first person. Dodge pines and rocks, launch off ramps and boost boxes, and ride tunnels through the rock face into ever harder valleys. Earn points to unlock 10 sleds.</p>
+        <div class="btns">
+          <a class="play" href="/sled-rush">PLAY</a>
+          <a class="dl" href="/sled-rush" download="sled-rush.html" title="Save Sled Rush as an HTML file (needs internet for its 3D graphics)">⬇ DOWNLOAD</a>
+        </div>
+      </div>
+    </div>
+
   </div>
 
   <section id="medals"><h2>Medals</h2><p class="msub" id="msub"></p><div class="mgrid" id="mgrid"></div></section>
 
-  <footer>Download saves the game as a single HTML file – double-click it to play, even offline (the 3D graphics in Fourth &amp; Goal, Hellhall and Watchers still need internet).<br>fightscramble.com</footer>
+  <footer>Download saves the game as a single HTML file – double-click it to play, even offline (the 3D graphics in Fourth &amp; Goal, Hellhall, Watchers and Sled Rush still need internet).<br>fightscramble.com</footer>
 </main>
 <script>
 // "Continue" button, NEW badges on games not played yet, and the medal cabinet. Data comes from the keep-playing kit in <head>.
@@ -246,7 +260,7 @@ document.querySelectorAll('.card').forEach(function(c){var a=c.querySelector('a.
  if(any&&!played[id]){var n=document.createElement('span');n.className='newb';n.textContent='NEW TO YOU';c.appendChild(n)}});
 var m=A.medals(),have=0;A.MEDALS.forEach(function(x){if(m[x.id])have++});
 document.getElementById('msub').innerHTML='You have <b>'+have+' of '+A.MEDALS.length+'</b> medals. Medals from one game unlock bonuses in the others.';
-document.getElementById('mgrid').innerHTML=A.GAMES.map(function(gm){var ms=A.MEDALS.filter(function(x){return x.g===gm.id}),rw=A.REWARDS.filter(function(r){return r.g===gm.id})[0];
+document.getElementById('mgrid').innerHTML=A.GAMES.filter(function(gm){return A.MEDALS.some(function(x){return x.g===gm.id})}).map(function(gm){var ms=A.MEDALS.filter(function(x){return x.g===gm.id}),rw=A.REWARDS.filter(function(r){return r.g===gm.id})[0];
  var out='<div class="mg" style="--c:'+gm.c+'"><h3>'+esc(gm.name)+'</h3>'+ms.map(function(x){var got=m[x.id];return '<div class="md'+(got?' got':'')+'"><i>&#127941;</i><div><strong>'+esc(x.n)+'</strong><small>'+esc(x.h)+(got?' · earned '+esc(got):'')+'</small></div></div>'}).join('');
  if(rw){var b=A.bonus(gm.id),on=b>=rw.need;out+='<div class="rw'+(on?' on':'')+'">'+(on?'&#10003; Bonus unlocked: ':'&#128274; Bonus at '+rw.need+' medal'+(rw.need>1?'s':'')+' from other games ('+b+' so far): ')+esc(rw.t)+'</div>'}
  return out+'</div>'}).join('');
