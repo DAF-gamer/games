@@ -387,7 +387,7 @@ function meander(pts){const out=[pts[0]];// rivers: same idea, smaller wiggles
   (function d(A,B){const dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<16)return;const o=(rng()*2-1)*L*.18,M=[(A[0]+B[0])/2-dy/L*o,(A[1]+B[1])/2+dx/L*o];d(A,M);seg.push(M);d(M,B);})(P,Q);
   out.push(...seg,Q);}return out;}
 // shown on the start screen; update it with each feature or fix so testers know which build they have
-const VERSION='Real-world continents, fairer computer nations · Dec 7, 2026';
+const VERSION='Smarter AI: raids, invasions, better defence · Dec 10, 2026';
 const touchDev=('ontouchstart' in window)||navigator.maxTouchPoints>0;// phone / tablet: show tap-style help and the on-map buttons
 if(touchDev)document.body.classList.add('touch');
 // Full screen on phones/tablets. Browsers only allow it from a tap, so go full screen on the player's first tap
@@ -439,7 +439,7 @@ const BUILD_ORDER=['inf','para','tank','art','rkt','aa','sup','ftr','heli','trh'
 // ICBMs unlock for the player as soon as the first rival nation is knocked out
 const icbmOn=n=>isHuman(n)&&!!nations[n]&&!!nations[n].icbmTech;
 let nukeAim=false;
-const DIFFS={easy:{mult:.75,aggro:0,fc:.4,label:'Easy'},normal:{mult:1,aggro:40,fc:.55,label:'Normal'},hard:{mult:1.35,aggro:120,fc:.65,label:'Hard'}};
+const DIFFS={easy:{mult:.75,aggro:0,fc:.4,smart:.35,label:'Easy'},normal:{mult:1,aggro:40,fc:.55,smart:.7,label:'Normal'},hard:{mult:1.35,aggro:120,fc:.65,smart:1,label:'Hard'}};
 
 // ================= HELPERS =================
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -896,12 +896,14 @@ function routePenalty(a,b){const L=dist(a,b),n=Math.max(2,Math.ceil(L/16));let s
 function coverSpot(c,u){let best={x:c.x+rnd(15),y:c.y+rnd(15)},bs=9;const f=foot(u.type)?0:1;
  for(let k=0;k<10;k++){const a=Math.random()*6.28,r=6+Math.random()*18,x=c.x+Math.cos(a)*r,y=c.y+Math.sin(a)*r,i=cellOf(x,y);if(gType[i]!==1)continue;
   const s=TERR_DEF[gTerr[i]][f]-.05*ELEV[gTerr[i]]+(gRiver[i]&&!gRoad[i]?.3:0);if(s<bs){bs=s;best={x,y};}}return best;}
-function pickTarget(n,my){let best=null,bs=1e9;for(const c of cities){if(c.owner===n.id)continue;let md=1e9,mc=null;for(const m of my){const d=dist(m,c);if(d<md){md=d;mc=m;}}
+// which landmass a point stands on (0 = none): an army can only march to cities on its own landmass
+function landComp(p){const i=nearestPass(cellOf(p.x,p.y),CF.land,6);return i<0?0:gComp.get(CF.land)[i];}
+function pickTarget(n,my){const lc=new Set(my.map(landComp));let best=null,bs=1e9;for(const c of cities){if(c.owner===n.id||!lc.has(landComp(c)))continue;let md=1e9,mc=null;for(const m of my){const d=dist(m,c);if(d<md){md=d;mc=m;}}
  const s=md+(mc?routePenalty(mc,c):0)+c.gar*.8+(nations[c.owner].capital===c?60:0)-(isHuman(c.owner)?diff.aggro:0)-(n.id===2&&c.id===LUMAFORD?80:0)
   +landHPNear(n.id,c.x,c.y,200*SC)*.15+(n.mem.fails[c.id]||0)*70;if(s<bs){bs=s;best=c;}}return best;}
 function aiProduce(n,my,mine){const em=enemyMix(n,my),ef=effFactor(n.mem),dem={},want={};let wt=0;
  for(const k in BASE_MIX)dem[k]=0;for(const t in em)for(const k in COUNTER[t]||{})dem[k]+=em[t]*COUNTER[t][k];
- for(const k in BASE_MIX){want[k]=(BASE_MIX[k]+dem[k])*.5*(ef[k]||1);wt+=want[k];}for(const k in want)want[k]/=wt;
+ for(const k in BASE_MIX){want[k]=(BASE_MIX[k]+dem[k])*.5*(ef[k]||1)*(UT[k].dom==='sea'&&!isHuman(n.id)?1+diff.smart*(n.inv?1.5:.6):1);wt+=want[k];}for(const k in want)want[k]/=wt;
  const ftrCap=2+Math.round(dem.ftr*10),bmbCap=1+Math.round(dem.bmb*8);
  const cnt={};let tot=1;for(const k in want)cnt[k]=0;for(const u of mine)if(cnt[u.type]!=null){cnt[u.type]++;tot++;}
  for(const c of my)for(const q of c.queue)if(cnt[q.type]!=null){cnt[q.type]++;tot++;}
@@ -911,24 +913,34 @@ function aiProduce(n,my,mine){const em=enemyMix(n,my),ef=effFactor(n.mem),dem={}
 function aiThink(n){
  const my=cities.filter(c=>c.owner===n.id);if(!my.length)return;
  const mine=units.filter(u=>u.nation===n.id&&!u.dead&&!u.inside);
+ const sm=diff.smart,trs=mine.filter(u=>u.type==='tr'),maxTr=sm>=1?3:sm>=.7?2:1;
+ // an invasion being planned gets its Transports built first at the port it will sail from
+ const P=n.invPort;if(n.inv&&P&&P.owner===n.id&&!P.queue.length&&trs.length<maxTr&&n.trB<maxTr+1&&canBuild(P,'tr')){const cost=costOf(n.id,'tr');if(n.funds>=cost){n.funds-=cost;n.trB++;P.queue.push({type:'tr',t:0,cost});}}
  aiProduce(n,my,mine);
  if(atPeace())return;
+ // enemies at the gates or marching on the city count in full; ones sitting in their own cities or bound elsewhere count for less the smarter the commander
  const threats=[];
- for(const c of my){let s=0,near=null,nd=1e9;for(const e of units){if(e.nation===n.id||e.dead||e.inside||UT[e.type].dom==='air')continue;const d=dist(e,c);if(d<180*SC){s+=e.hp;if(d<nd){nd=d;near=e;}}}if(s>0)threats.push({c,s,near});}
+ for(const c of my){let s=0,near=null,nd=1e9;for(const e of units){if(e.nation===n.id||e.dead||e.inside||UT[e.type].dom==='air')continue;const d=dist(e,c);if(d<180*SC){const o=e.order,go=o&&(o.target||o),w=!e.path.length&&inDefCity(e)?1-.8*sm:d<110*SC||(go&&go.x!=null&&dist(go,c)<120*SC)?1:1-.8*sm;s+=e.hp*w;if(d<nd){nd=d;near=e;}}}if(s>0)threats.push({c,s,near});}
  threats.sort((a,b)=>b.s-a.s);
  const m=n.mem;
  if(n.wave&&n.wave.owner===n.id){m.waveAdd=Math.max(0,m.waveAdd-1);m.fails[n.wave.id]=0;n.wave=null;}// assault succeeded
  if(!n.target||n.target.owner===n.id||time-n.targetT>90){n.target=pickTarget(n,my);n.targetT=time;}
  const tgt=n.target;const land=mine.filter(u=>UT[u.type].dom==='land');
  for(const u of land)if(u.role==='def'&&!threats.some(t=>t.c===u.defCity))u.role=null;
- for(const th of threats){let have=0;for(const u of land)if(u.role==='def'&&u.defCity===th.c)have+=u.hp;
+ // the city's own garrison counts toward its defence; once the defenders clearly outweigh the threat, the extras go back to the field army.
+ // A smarter commander also never ties down more than part of the army in defence, the worst-threatened cities first.
+ const defCap=land.length*(1-.4*sm);let nDef=land.filter(u=>u.role==='def').length;
+ for(const th of threats){let have=th.c.gar*.5*sm;for(const u of land)if(u.role==='def'&&u.defCity===th.c)have+=u.hp;
   const cand=land.filter(u=>u.role!=='def'&&u.role!=='home').sort((a,b)=>dist(a,th.c)-dist(b,th.c));
-  for(const u of cand){if(have>=th.s*1.2||dist(u,th.c)>420*SC)break;u.role='def';u.defCity=th.c;const p=coverSpot(th.c,u);orderMove(u,p.x,p.y);have+=u.hp;}}
+  for(const u of cand){if(have>=th.s*1.2||nDef>=defCap||dist(u,th.c)>420*SC)break;u.role='def';u.defCity=th.c;const p=coverSpot(th.c,u);orderMove(u,p.x,p.y);have+=u.hp;nDef++;}
+  const ds=land.filter(u=>u.role==='def'&&u.defCity===th.c).sort((a,b)=>dist(b,th.c)-dist(a,th.c));
+  for(const u of ds){if(have-u.hp<th.s*(2.5-sm))break;u.role=null;have-=u.hp;nDef--;}}
+ for(const th of threats.slice().reverse())for(const u of land){if(nDef<=defCap)break;if(u.role==='def'&&u.defCity===th.c){u.role=null;nDef--;}}
  if(n.capital&&!land.some(u=>u.role==='home')){const g=land.filter(u=>!u.role&&u.type==='inf').sort((a,b)=>dist(a,n.capital)-dist(b,n.capital))[0];if(g){g.role='home';orderMove(g,n.capital.x+rnd(10),n.capital.y+rnd(10));}}
  for(const u of land)if(u.role==='home'&&!u.order&&n.capital&&dist(u,n.capital)>30)orderMove(u,n.capital.x+rnd(10),n.capital.y+rnd(10));
  // badly damaged attackers fall back to the nearest friendly city to heal
  for(const u of land){const mx=UT[u.type].hp;
-  if(u.role==='atk'&&u.hp<mx*.3){const c=nearestOwnCity(n.id,u.x,u.y);if(c){u.role='rest';orderMove(u,c.x+rnd(12),c.y+rnd(12));}}
+  if((u.role==='atk'||u.role==='raid')&&u.hp<mx*.3){const c=nearestOwnCity(n.id,u.x,u.y);if(c){u.role='rest';orderMove(u,c.x+rnd(12),c.y+rnd(12));}}
   else if(u.role==='rest'){if(u.hp>=mx*.9)u.role=null;else if(!u.order){const c=nearestOwnCity(n.id,u.x,u.y);if(c&&dist(u,c)>30)orderMove(u,c.x+rnd(12),c.y+rnd(12));}}}
  let marching=0;
  if(tgt){const stage=my.slice().sort((a,b)=>dist(a,tgt)-dist(b,tgt))[0];
@@ -947,13 +959,41 @@ function aiThink(n){
    if(isHuman(n.wave.owner))log(`${n.name}'s assault on ${n.wave.name} was repulsed – expect them back in greater strength.`,n.color,n.wave.owner);
    n.wave=null;n.targetT=-999;}
   const ready=land.filter(u=>!u.role&&dist(u,stage)<150*SC);
-  // like a staff wargame: play the assault out many times first, and only go if it usually wins
-  const fc=ready.length>=wave&&!marching?forecast(ready,tgt,80):null;
+  // like a staff wargame: play the assault out many times first, and only go if it usually wins (a weakened city is worth trying with a smaller force)
+  const fc=!marching&&(ready.length>=wave||(sm>=.5&&ready.length>=3&&tgt.gar<tgt.garMax*.5))?forecast(ready,tgt,80):null;
   if((fc&&fc.win>=diff.fc)||ready.length>=wave*2||(marching>=3&&ready.length)){for(const u of ready){u.role='atk';u.tgtCity=tgt;orderMove(u,tgt.x+rnd(18),tgt.y+rnd(18));marching++;}if(ready.length)n.wave=tgt;}
   else for(const u of land)if(!u.role&&!u.order&&dist(u,stage)>=150*SC)orderMove(u,stage.x+rnd(50),stage.y+rnd(50));
   // paratroopers waiting in a city drop in behind an assault that's already under way
   if(marching>=3)for(const u of land)if(u.type==='para'&&!u.jump&&u.role!=='def'&&u.role!=='home'&&inDefCity(u)){const d=dist(u,tgt);
    if(d>150&&d<JUMP_R){u.role='atk';u.tgtCity=tgt;const a=Math.random()*6.28;u.jump={x:tgt.x+Math.cos(a)*45,y:tgt.y+Math.sin(a)*45};}}}
+ // raids: a small column strikes a weakly held enemy city away from the main push, so the enemy can't just stack one front
+ for(const u of land)if(u.role==='raid'){const c=u.tgtCity;if(!c||c.owner===n.id||time-u.raidT>160)u.role=null;else if(!u.order&&dist(u,c)>25)orderMove(u,c.x+rnd(12),c.y+rnd(12));}
+ if(time>=(n.raidT||0)){n.raidT=time+20+60*(1-sm);const k=2+Math.round(2*sm);
+  const pool=land.filter(u=>!u.role&&UT[u.type].cap&&u.hp>UT[u.type].hp*.7).map(u=>({u,lc:landComp(u)}));
+  if(pool.length>=k+2){let best=null,bs=1e9;
+   for(const c of cities){if(c.owner===n.id)continue;const lc=landComp(c);
+    const g=pool.filter(p=>p.lc===lc).map(p=>p.u).sort((a,b)=>dist(a,c)-dist(b,c)).slice(0,k);if(g.length<k||dist(g[k-1],c)>700*SC)continue;
+    const s=c.gar+landHPNear(n.id,c.x,c.y,150*SC)+dist(g[k-1],c)*.3-(isHuman(c.owner)?diff.aggro:0);if(s<bs){bs=s;best={c,g};}}
+   if(best&&forecast(best.g,best.c,50).win>=diff.fc-.15)for(const u of best.g){u.role='raid';u.tgtCity=best.c;u.raidT=time;orderMove(u,best.c.x+rnd(12),best.c.y+rnd(12));}}}
+ // amphibious invasions: pick a weakly held enemy port across the water (an overseas one most of all), ferry troops over by Transport, with warships and bombers in support
+ if(n.inv&&(n.inv.owner===n.id||time-n.invT>300||n.invPort.owner!==n.id||(n.trB>maxTr&&!trs.length&&!n.invPort.queue.length))){n.inv=null;n.invNext=time+150;}// won, stale, lost the port, or the flotilla keeps getting sunk
+ if(!n.inv&&time>=(n.invNext||0)){n.invNext=time+60;const ports=my.filter(c=>c.port&&c.seaPt);
+  if(ports.length&&Math.random()<.4+.6*sm){const lc=new Set(my.map(landComp)),sc=gComp.get(CF.small);let best=null,bs=1e9;
+   for(const c of cities){if(c.owner===n.id||!c.seaPt||c.seaD>60)continue;const p=ports.filter(q=>sc[cellOf(q.seaPt.x,q.seaPt.y)]===sc[cellOf(c.seaPt.x,c.seaPt.y)]).sort((a,b)=>dist(a,c)-dist(b,c))[0];if(!p)continue;
+    const s=dist(p,c)*.25+c.gar+landHPNear(n.id,c.x,c.y,150*SC)*1.5+(nations[c.owner].capital===c?150:0)-(lc.has(landComp(c))?0:120)-(isHuman(c.owner)?diff.aggro:0);
+    if(s<bs){bs=s;best={c,p};}}
+   if(best){n.inv=best.c;n.invPort=best.p;n.invT=time;n.trB=0;}}}
+ // Transports wait at the port while troops board, then the loaded flotilla sails together and lands beside the target
+ for(const t of trs){if(t.order)continue;const I=n.inv,Q=n.invPort;
+  if(!I){const h=my.filter(c=>c.seaPt).sort((a,b)=>dist(a.seaPt,t)-dist(b.seaPt,t))[0];if(h&&dist(t,h.seaPt)>50)orderMove(t,h.seaPt.x+rnd(8),h.seaPt.y+rnd(8));continue;}
+  if(dist(t,Q.seaPt)>50){orderMove(t,Q.seaPt.x+rnd(8),Q.seaPt.y+rnd(8));continue;}
+  const free=UT.tr.carry-t.cargo.length;if(free<=0)continue;
+  const coming=land.filter(u=>u.role==='lift'&&u.order&&u.order.target===t).length,qc=landComp(Q);
+  const cand=land.filter(u=>!u.role&&UT[u.type].cap&&dist(u,Q)<450*SC&&landComp(u)===qc).sort((a,b)=>dist(a,Q)-dist(b,Q));
+  for(const u of cand.slice(0,free-coming)){u.role='lift';u.order={type:'board',target:t};u.repath=0;}}
+ if(n.inv){const docked=trs.filter(t=>!t.order&&dist(t,n.invPort.seaPt)<=50),full=docked.filter(t=>t.cargo.length>=UT.tr.carry);
+  if(full.length>=maxTr||(full.length&&full.length===trs.length&&(n.trB>=maxTr||time-n.invT>60))){const I=n.inv;n.invT=time;n.invLand=time+60;
+   for(const t of full)if(orderMove(t,I.x,I.y,true)){t.order={type:'unload',x:I.x+rnd(15),y:I.y+rnd(15)};for(const c of t.cargo){c.role='raid';c.tgtCity=I;c.raidT=time;}}}}
  // navy
  for(const u of mine){const t=UT[u.type];if(t.dom!=='sea'||u.type==='tr')continue;
   if(u.order&&u.order.type==='attack'&&!aliveTgt(u.order.target,n.id))u.order=null;
@@ -963,6 +1003,7 @@ function aiThink(n){
   let e=null,ed=(u.type==='dd'||u.type==='sub'?600:250)*SC;for(const x of units){if(x.nation===n.id||!targetable(x,n.id)||UT[x.type].dom!=='sea')continue;const d=dist(u,x);if(d<ed){ed=d;e=x;}}
   if(e){orderAttack(u,e);continue;}
   if(u.order)continue;
+  if(n.inv&&u.id%10<sm*10){if(dist(u,n.inv.seaPt)>40)orderMove(u,n.inv.seaPt.x+rnd(10),n.inv.seaPt.y+rnd(10));continue;}// escort the invasion and shell the landing zone
   let c=null,cd=1e9;for(const x of cities){if(x.owner===n.id||!x.seaPt||x.seaD>110)continue;const d=dist(u,x);if(d<cd){cd=d;c=x;}}
   if(c&&dist(u,c.seaPt)>40)orderMove(u,c.seaPt.x+rnd(10),c.seaPt.y+rnd(10));}
  // transport helicopters: idle or defending Armor near a parked one climbs aboard; once full, it flies them to our most threatened city, or in behind an assault already under way
@@ -983,7 +1024,7 @@ function aiThink(n){
   if(u.state==='fly'&&u.order&&u.base&&u.base.isCity){const c=deck(u);if(c&&dist(c,u)<dist(u.base,u))u.base=c;}// land on a nearer carrier
   if(u.type==='ftr'){let p=threats.length?threats[0].c:(tgt&&marching>=2?tgt:n.capital);if(p&&!ok(p))p=n.capital;
    if(p&&(!u.order||u.order.auto||u.order.x!==p.x||u.order.y!==p.y))u.order={type:'move',x:p.x,y:p.y};}
-  else{let tg=null;if(threats.length&&threats[0].near)tg=threats[0].near;else if(tgt&&tgt.gar>0)tg=tgt;
+  else{let tg=null;if(threats.length&&threats[0].near)tg=threats[0].near;else if(n.inv&&time<n.invLand&&n.inv.gar>0)tg=n.inv;else if(tgt&&tgt.gar>0)tg=tgt;
    if(tg&&ok(tg)){if(!u.order||u.order.target!==tg)u.order={type:'attack',target:tg};}else if(u.state==='landed')u.order=null;}}
 }
 // Every nation is at war with every other. When only your nation is left, the late nations rise one by one;
