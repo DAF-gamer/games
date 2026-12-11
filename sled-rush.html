@@ -41,9 +41,9 @@ body.touch #tc{display:flex}
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 <script>
 'use strict';
-const VERSION='Smoother first-person turns · Dec 11, 2026';
+const VERSION='More rocks, higher jump · Dec 11, 2026';
 const TEST=/[?&]selftest/.test(location.search);
-const TRACK=16,VIEW=170,GRAV=25,JUMP_V=9;
+const TRACK=16,VIEW=170,GRAV=25,JUMP_V=11.5;
 const BKEY='sledRush.best';
 let best=+(localStorage.getItem(BKEY)||0);
 
@@ -179,12 +179,12 @@ const RADIUS={rock:()=>.8+Math.random()*.5,shrub:()=>.65,pine:()=>1.0,boulder:()
 function addObs(kind,x,z,r){let o;r=r||RADIUS[kind]();
  if(kind==='rock'){const h=.75+Math.random()*.3;o={kind,x,z,r,h,mesh:rock(r,h)};}
  else if(kind==='shrub'){const h=1.25;o={kind,x,z,r,h,mesh:shrub(h)};}
- else if(kind==='boulder'){const h=2.2+Math.random()*.8;o={kind,x,z,r,h,mesh:rock(r,h)};}
+ else if(kind==='boulder'){const h=3+Math.random()*.8;o={kind,x,z,r,h,mesh:rock(r,h)};}
  else{const h=6+Math.random()*3.5;o={kind,x,z,r,h:99,mesh:pine(h)};o.mesh.rotation.y=Math.random()*6;}
  o.gy=terrain(x,z);o.mesh.position.set(x,o.gy-(kind==='boulder'?r*.1:0),z);scene.add(o.mesh);obs.push(o);return o;}
 // a clear lane wanders across the slope, so every row stays passable however crowded it gets
-function spawnRow(z){const lvl=Math.min(1,P.dist/2000),n=3+Math.floor(Math.random()*(2+lvl*3)),xs=[];gapX=clamp(gapX+(Math.random()-.5)*4,-TRACK+4,TRACK-4);lanes.push({z,x:gapX});
- for(let k=0;k<n;k++){const q=Math.random(),kind=q<.38?'pine':q<.6?'rock':q<.78?'boulder':'shrub',r=RADIUS[kind]();let x,tries=0;
+function spawnRow(z){const lvl=Math.min(1,P.dist/2000),n=3+Math.floor(Math.random()*(2+lvl*3)),extra=1+(Math.random()<.5),xs=[];gapX=clamp(gapX+(Math.random()-.5)*4,-TRACK+4,TRACK-4);lanes.push({z,x:gapX});
+ for(let k=0;k<n+extra;k++){const q=k>=n?.5:Math.random(),kind=q<.32?'pine':q<.64?'rock':q<.82?'boulder':'shrub',r=RADIUS[kind]();let x,tries=0;
   do{x=(Math.random()*2-1)*(TRACK-1);}while(++tries<16&&(xs.some(v=>Math.abs(v.x-x)<v.r+r+1.2)||Math.abs(x-gapX)<2.6+r));if(tries>=16)continue;xs.push({x,r});
   addObs(kind,x,z+(Math.random()-.5)*4,r);}
  }
