@@ -41,7 +41,7 @@ body.touch #tc{display:flex}
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 <script>
 'use strict';
-const VERSION='Snowier trees · Dec 11, 2026';
+const VERSION='First-person view · Dec 11, 2026';
 const TEST=/[?&]selftest/.test(location.search);
 const TRACK=16,VIEW=170,GRAV=25,JUMP_V=9;
 const BKEY='sledRush.best';
@@ -53,13 +53,13 @@ let renderer=null;
 if(!TEST){try{renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));}catch(e){renderer=null;}}
 const SKY=0xcfe3f2;
 const scene=new THREE.Scene();scene.background=new THREE.Color(SKY);scene.fog=new THREE.Fog(SKY,45,VIEW);
-const camera=new THREE.PerspectiveCamera(62,1,.1,900);
+const camera=new THREE.PerspectiveCamera(72,1,.05,900),eye=new THREE.Vector3();
 scene.add(new THREE.HemisphereLight(0xffffff,0xb7c3cf,.72));
 const sun=new THREE.DirectionalLight(0xffffff,.5);sun.position.set(-30,50,25);scene.add(sun);
 
 const M=(c,o)=>new THREE.MeshLambertMaterial(Object.assign({color:c},o||{}));
 const mats={snow:M(0xffffff),rock:M(0x868d96),wood:M(0xb5793f),runner:M(0x8a3b2a),
- jacket:M(0xd93b30),pants:M(0x24476e),skin:M(0xf1c7a1),hat:M(0x1d6fb8),scarf:M(0xf2c230),pole:[M(0xd93b30),M(0x1d6fb8)],mtn:M(0x9fb3c6,{fog:false}),mtnSnow:M(0xffffff,{fog:false}),shadow:new THREE.MeshBasicMaterial({color:0x5a7890,transparent:true,opacity:.35,depthWrite:false})};
+ jacket:M(0xd93b30),pants:M(0x24476e),boot:M(0x3a2c24),skin:M(0xf1c7a1),hat:M(0x1d6fb8),scarf:M(0xf2c230),pole:[M(0xd93b30),M(0x1d6fb8)],mtn:M(0x9fb3c6,{fog:false}),mtnSnow:M(0xffffff,{fog:false}),shadow:new THREE.MeshBasicMaterial({color:0x5a7890,transparent:true,opacity:.35,depthWrite:false})};
 const geo={cone:new THREE.ConeGeometry(1,1,8),cyl:new THREE.CylinderGeometry(1,1,1,7),rock:new THREE.DodecahedronGeometry(1,0),box:new THREE.BoxGeometry(1,1,1),ball:new THREE.SphereGeometry(1,10,8),disc:new THREE.CircleGeometry(1,20)};
 function mesh(g,m,sx,sy,sz,x,y,z){const o=new THREE.Mesh(g,m);o.scale.set(sx,sy,sz);o.position.set(x||0,y||0,z||0);return o;}
 
@@ -131,13 +131,11 @@ body.add(mesh(geo.box,mats.wood,1,.12,1.9,0,.32,0));
 for(const s of[-1,1]){body.add(mesh(geo.box,mats.runner,.08,.08,2.1,s*.42,.16,.05));body.add(mesh(geo.box,mats.runner,.08,.3,.08,s*.42,.28,-.55));body.add(mesh(geo.box,mats.runner,.08,.3,.08,s*.42,.28,.6));
  const curl=new THREE.Mesh(new THREE.TorusGeometry(.22,.04,6,10,Math.PI),mats.runner);curl.rotation.y=Math.PI/2;curl.position.set(s*.42,.38,-1.05);body.add(curl);}
 const rider=new THREE.Group();body.add(rider);
-rider.add(mesh(geo.box,mats.pants,.7,.28,1.0,0,.52,-.35));
-rider.add(mesh(geo.box,mats.jacket,.72,.85,.5,0,.95,.3));
-rider.add(mesh(geo.box,mats.scarf,.6,.12,.48,0,1.36,.3));
-rider.add(mesh(geo.ball,mats.skin,.27,.28,.27,0,1.62,.25));
-rider.add(mesh(geo.cone,mats.hat,.27,.35,.27,0,1.92,.27));
-rider.add(mesh(geo.ball,mats.snow,.1,.1,.1,0,2.1,.27));
-for(const s of[-1,1]){const arm=mesh(geo.box,mats.jacket,.18,.18,.7,s*.42,.95,-.05);arm.rotation.x=.5;rider.add(arm);}
+for(const s of[-1,1]){rider.add(mesh(geo.box,mats.pants,.3,.28,1.0,s*.18,.52,-.35));rider.add(mesh(geo.box,mats.boot,.28,.34,.2,s*.18,.58,-.92));}
+// the upper body is hidden while riding (the camera sits at the eyes, so you see your legs and the sled) and shown again in the crash view
+const upper=[mesh(geo.box,mats.jacket,.72,.85,.5,0,.95,.3),mesh(geo.box,mats.scarf,.6,.12,.48,0,1.36,.3),mesh(geo.ball,mats.skin,.27,.28,.27,0,1.62,.25),mesh(geo.cone,mats.hat,.27,.35,.27,0,1.92,.27),mesh(geo.ball,mats.snow,.1,.1,.1,0,2.1,.27)];
+for(const s of[-1,1]){const arm=mesh(geo.box,mats.jacket,.18,.18,.7,s*.42,.95,-.05);arm.rotation.x=.5;upper.push(arm);}
+for(const m of upper)rider.add(m);
 const shadow=mesh(geo.disc,mats.shadow,.8,1.3,1);shadow.rotation.x=-Math.PI/2;scene.add(shadow);
 
 // scenery that moves along with the run: edge flags, border forest, far mountains
@@ -236,8 +234,12 @@ function render(dt){
  for(let i=0;i<FLN;i++){let y=fl[i*3+1]-dt*3,z=fl[i*3+2];if(y<0)y+=30;if(z>pl.z+12)z-=90;fl[i*3+1]=y;fl[i*3+2]=z;fl[i*3]+=Math.sin(z*.3+y)*dt*.5;}
  fall.position.x=pl.x*.6;fall.geometry.attributes.position.needsUpdate=true;
  const sh=state==='play'?(pl.spd-18)/34*.06:0;
- camera.position.set(camera.position.x+(pl.x*.92-camera.position.x)*Math.min(1,dt*6)+(Math.random()-.5)*sh,camG+2.8+pl.y*.55+(Math.random()-.5)*sh,pl.z+5.2);
- camera.lookAt(pl.x*.96,camG+.9+pl.y*.5,pl.z-8);
+ for(const m of upper)m.visible=state==='crash';
+ if(state==='crash'){// wipeout: pull back behind the sled to watch it tumble
+  camera.position.set(camera.position.x+(pl.x*.92-camera.position.x)*Math.min(1,dt*6),camG+2.8+pl.y*.55,pl.z+5.2);camera.up.set(0,1,0);camera.lookAt(pl.x*.96,camG+.9+pl.y*.5,pl.z-8);
+ }else{// first person: eyes of the rider, looking down the slope, leaning into turns
+  body.updateMatrixWorld();camera.position.copy(body.localToWorld(eye.set(0,1.55,.4)));camera.position.x+=(Math.random()-.5)*sh;camera.position.y+=(Math.random()-.5)*sh;
+  camera.up.set(0,1,0);camera.lookAt(body.localToWorld(eye.set(0,-.65,-10)));camera.rotateZ(body.rotation.z*.4);}
  if(wind){wind.g.gain.value=muted||state!=='play'?0:.04+pl.spd/52*.12;wind.f.frequency.value=300+pl.spd*18;}
  if(P){document.getElementById('score').textContent=score();document.getElementById('dist').textContent=Math.floor(P.dist);document.getElementById('spd').textContent=Math.round(P.spd*3.6);}
  document.getElementById('best').textContent=best;
@@ -270,7 +272,7 @@ function hold(id,on,off){const b=document.getElementById(id);b.addEventListener(
  b.addEventListener('touchend',e=>{e.preventDefault();off&&off();},{passive:false});b.addEventListener('touchcancel',()=>off&&off());}
 hold('tl',()=>keys.l=true,()=>keys.l=false);hold('tr',()=>keys.r=true,()=>keys.r=false);hold('tj',()=>{if(state==='play')jump();});
 addEventListener('blur',()=>{keys.l=keys.r=false;if(state==='play')pause();});
-function resize(){const w=innerWidth,h=innerHeight;camera.aspect=w/h;camera.fov=w<h?78:62;camera.updateProjectionMatrix();if(renderer)renderer.setSize(w,h,false);}
+function resize(){const w=innerWidth,h=innerHeight;camera.aspect=w/h;camera.fov=w<h?90:72;camera.updateProjectionMatrix();if(renderer)renderer.setSize(w,h,false);}
 addEventListener('resize',resize);resize();
 
 // ================= LOOP =================
