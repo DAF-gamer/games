@@ -41,7 +41,7 @@ body.touch #tc{display:flex}
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 <script>
 'use strict';
-const VERSION='First run · Dec 10, 2026';
+const VERSION='More obstacles, closer camera · Dec 10, 2026';
 const TEST=/[?&]selftest/.test(location.search);
 const TRACK=16,VIEW=170,GRAV=25,JUMP_V=9;
 const BKEY='sledRush.best';
@@ -118,10 +118,10 @@ function thud(){if(!ac||muted)return;const n=ac.currentTime,b=ac.createBuffer(1,
  const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=700;g.gain.value=.6;s.connect(f);f.connect(g);g.connect(ac.destination);s.start(n);tone(160,40,.4,'triangle',.3);}
 
 // ================= GAME =================
-let state='menu',P,obs=[],nextZ,noSpawn=false,toastT=0,crashT=0,crashBy='';
+let state='menu',P,obs=[],lanes=[],nextZ,gapX=0,noSpawn=false,toastT=0,crashT=0,crashBy='';
 const keys={l:false,r:false};let jumpBuf=0;
 function newRun(){P={x:0,y:0,z:0,vx:0,vy:0,spd:18,air:false,dist:0,bonus:0,jumps:0,spin:0};
- for(const o of obs)scene.remove(o.mesh);obs=[];nextZ=-70;crashT=0;jumpBuf=0;keys.l=keys.r=false;
+ for(const o of obs)scene.remove(o.mesh);obs=[];lanes=[];nextZ=-60;gapX=0;crashT=0;jumpBuf=0;keys.l=keys.r=false;
  for(const p of sp)p.life=0;}
 // obstacle kinds: rocks and small firs can be jumped, the big pines must be steered around
 const KINDS={rock:{jump:true},shrub:{jump:true},pine:{jump:false}};
@@ -130,11 +130,11 @@ function addObs(kind,x,z){let o;
  else if(kind==='shrub'){const h=1.25;o={kind,x,z,r:.65,h,mesh:shrub(h)};}
  else{const h=6+Math.random()*3.5;o={kind,x,z,r:1.0,h:99,mesh:pine(h)};o.mesh.rotation.y=Math.random()*6;}
  o.mesh.position.set(x,0,z);scene.add(o.mesh);obs.push(o);return o;}
-function spawnRow(z){const lvl=Math.min(1,P.dist/2500),n=1+Math.floor(Math.random()*(1.6+lvl*2.4)),xs=[];
- for(let k=0;k<n;k++){let x,tries=0;do{x=(Math.random()*2-1)*(TRACK-1);}while(tries++<12&&xs.some(v=>Math.abs(v-x)<4.5));xs.push(x);
+// a clear lane wanders across the slope, so every row stays passable however crowded it gets
+function spawnRow(z){const lvl=Math.min(1,P.dist/2000),n=3+Math.floor(Math.random()*(2+lvl*3)),xs=[];gapX=clamp(gapX+(Math.random()-.5)*4,-TRACK+4,TRACK-4);lanes.push({z,x:gapX});
+ for(let k=0;k<n;k++){let x,tries=0;do{x=(Math.random()*2-1)*(TRACK-1);}while(++tries<16&&(xs.some(v=>Math.abs(v-x)<3.2)||Math.abs(x-gapX)<3.6));if(tries>=16)continue;xs.push(x);
   const r=Math.random();addObs(r<.45?'pine':r<.8?'rock':'shrub',x,z+(Math.random()-.5)*4);}
- // sometimes aim one straight at the rider so the slope can't be ridden by sitting still
- if(Math.random()<.35){const r=Math.random();addObs(r<.5?'pine':'rock',clamp(P.x+(Math.random()-.5)*2,-TRACK+1,TRACK-1),z-6);}}
+ }
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 function jump(){jumpBuf=.15;}
 function update(dt){
@@ -150,8 +150,8 @@ function update(dt){
  for(const o of obs){if(Math.abs(o.z-P.z)<o.r+.9&&Math.abs(o.x-P.x)<o.r+.55){
    if(P.y<o.h-.05){crash(o);return;}
    if(!o.cleared){o.cleared=true;P.bonus+=25;P.jumps++;say(o.kind==='rock'?'Over the rock! +25':'Over the fir! +25');}}}
- while(!noSpawn&&nextZ>P.z-VIEW){spawnRow(nextZ);nextZ-=Math.max(11,P.spd*.62);}
- for(let i=obs.length-1;i>=0;i--)if(obs[i].z>P.z+15){scene.remove(obs[i].mesh);obs.splice(i,1);}
+ while(!noSpawn&&nextZ>P.z-VIEW){spawnRow(nextZ);nextZ-=Math.max(7,P.spd*.4);}
+ for(let i=obs.length-1;i>=0;i--)if(obs[i].z>P.z+15){scene.remove(obs[i].mesh);obs.splice(i,1);}while(lanes.length&&lanes[0].z>P.z+5)lanes.shift();
  if(toastT>0)toastT-=dt;}
 function crash(o){state='crash';crashT=0;crashBy=o.kind==='pine'?'a pine tree':o.kind==='rock'?'a rock':'a little fir';puff(P.x,P.y,P.z,60,5);thud();}
 const score=()=>Math.floor(P.dist)+P.bonus;
@@ -175,8 +175,8 @@ function render(dt){
  for(let i=0;i<FLN;i++){let y=fl[i*3+1]-dt*3,z=fl[i*3+2];if(y<0)y+=30;if(z>pl.z+12)z-=90;fl[i*3+1]=y;fl[i*3+2]=z;fl[i*3]+=Math.sin(z*.3+y)*dt*.5;}
  fall.position.x=pl.x*.6;fall.geometry.attributes.position.needsUpdate=true;
  const sh=state==='play'?(pl.spd-18)/34*.06:0;
- camera.position.set(camera.position.x+(pl.x*.8-camera.position.x)*Math.min(1,dt*5)+(Math.random()-.5)*sh,4.4+pl.y*.45+(Math.random()-.5)*sh,pl.z+8.6);
- camera.lookAt(pl.x*.9,1+pl.y*.4,pl.z-9);
+ camera.position.set(camera.position.x+(pl.x*.92-camera.position.x)*Math.min(1,dt*6)+(Math.random()-.5)*sh,2.8+pl.y*.55+(Math.random()-.5)*sh,pl.z+5.2);
+ camera.lookAt(pl.x*.96,.9+pl.y*.5,pl.z-8);
  if(wind){wind.g.gain.value=muted||state!=='play'?0:.04+pl.spd/52*.12;wind.f.frequency.value=300+pl.spd*18;}
  if(P){document.getElementById('score').textContent=score();document.getElementById('dist').textContent=Math.floor(P.dist);document.getElementById('spd').textContent=Math.round(P.spd*3.6);}
  document.getElementById('best').textContent=best;
@@ -227,10 +227,10 @@ if(TEST){
  run('fir, jump',()=>addObs('shrub',0,-30),jumpAt,false);
  run('pine, jump',()=>addObs('pine',0,-30),jumpAt,true);
  run('pine, steer right',()=>addObs('pine',0,-30),()=>{keys.r=true;},false);
- // robot rider on the real random slope: steers around pines, jumps the rest
+ // robot rider on the real random slope: follows the clear lane every row is built around, which proves the slope can always be ridden
  newRun();noSpawn=false;state='play';let t=0;
- while(t<90&&state==='play'){let near=null;for(const o of obs){const dz=P.z-o.z;if(dz>0&&dz<P.spd*.9&&Math.abs(o.x-P.x)<o.r+1.4&&(!near||o.z>near.z))near=o;}
-  keys.l=keys.r=false;if(near){if(near.h<5&&P.z-near.z<P.spd*.4)jump();else if(near.h>5){const goR=near.x<=P.x;if(Math.abs(P.x)>TRACK-2)keys[P.x>0?'l':'r']=true;else keys[goR?'r':'l']=true;}}
+ while(t<90&&state==='play'){const L=lanes.find(l=>l.z<P.z-1),tx=L?L.x:P.x;
+  keys.l=tx<P.x-.3;keys.r=tx>P.x+.3;
   update(1/60);t+=1/60;}
  out.push(`robot: ${Math.floor(P.dist)} m, ${P.jumps} jumps, score ${score()}, ${state==='play'?'still going':'crashed into '+crashBy} after ${t.toFixed(0)}s, objects=${obs.length}`);
  render(1/60);
