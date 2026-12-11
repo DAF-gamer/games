@@ -41,7 +41,7 @@ body.touch #tc{display:flex}
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 <script>
 'use strict';
-const VERSION='Ramp rocks · Dec 11, 2026';
+const VERSION='Rockier ramp rocks · Dec 11, 2026';
 const TEST=/[?&]selftest/.test(location.search);
 const BOOST_V=16,BOOST_T=2.2,BOOST_SPD=22,SLED_W=.46,SLED_L=1.05,TRACK=16,VIEW=170,GRAV=25,JUMP_V=11.5;
 const BKEY='sledRush.best';
@@ -123,12 +123,23 @@ function pine(h){const m=new THREE.Mesh(pick(PINES),treeMat);m.scale.set(h*(.9+M
 function rock(r,h){const g=new THREE.Group();const m=mesh(geo.rock,mats.rock,r,h*.62,r*.9,0,h*.38,0);m.rotation.set(Math.random(),Math.random()*6,Math.random()*.4);g.add(m);
  g.add(mesh(geo.ball,mats.snow,r*.7,h*.18,r*.6,0,h*.82,0));return g;}
 function shrub(h){const m=new THREE.Mesh(pick(FIRS),treeMat);m.scale.set(h*1.75,h,h*1.75);m.rotation.y=Math.random()*6;return m;}
-// ramp rock: a slanted slab, low at the uphill end and high at the downhill end, with snow packed on its sloping top
-function rampRock(w,L,H){const g=new THREE.Group(),b=new THREE.BoxGeometry(1,1,1),p=b.attributes.position;
- for(let i=0;i<p.count;i++)if(p.getY(i)>0&&p.getZ(i)>0)p.setY(i,-.5);b.computeVertexNormals();
- const m=new THREE.Mesh(b,mats.rock);m.scale.set(w,H,L);m.position.y=H/2;g.add(m);
- const s=mesh(geo.box,mats.snow,w*.72,.08,Math.hypot(L,H),0,H/2+.05,0);s.rotation.x=Math.atan2(H,L);g.add(s);
- for(const x of[-1,1]){const k=mesh(geo.rock,mats.rock,.5,H*.45,.6,x*w*.5,H*.4,-L*.4);k.rotation.set(Math.random(),Math.random()*6,0);g.add(k);}return g;}
+// ramp rock: a slanted slab of rock, low at the uphill end and high at the downhill end. Its sides and front are lumpy and
+// cracked, it bulges at the base like it grows out of the snow, and snow lies in patches on its sloping top. One mesh, coloured per face.
+const RAMP_ROCK=[0x6a7079,0x767c85,0x5f656d,0x838990];
+function rampRock(w,L,H){const b=new THREE.BoxGeometry(1,1,1,6,3,8).toNonIndexed(),p=b.attributes.position,sd=Math.random()*99;
+ const jit=(a,c,k)=>{const s=Math.sin(a*12.99+c*78.23+k*37.72+sd)*43758.55;return s-Math.floor(s)-.5;};
+ for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),u=y+.5,top=.1+H*(.5-z),onTop=y>.49,j1=jit(x,y,z),j2=jit(z,x,y),j3=jit(y,z,x);
+  // sides and front: bulge out at the base and wobble; the top stays smooth enough to ride (it matches the ramp's physics surface)
+  const edge=Math.max(0,Math.abs(x)*2-.6)/.4,bul=1+.25*(1-u)+(onTop?-.08*edge:j1*.4);
+  p.setXYZ(i,x*w*bul,-.25+(top+.25)*u-(onTop?edge*edge*Math.min(.45,top*.5):0)+(onTop?j2*.05:j2*.22),z*L+(z<-.49||z>.49?j3*.45:0));}
+ const n=p.count,c=new Float32Array(n*3),a=new THREE.Vector3(),e=new THREE.Vector3(),f=new THREE.Vector3(),col=new THREE.Color();
+ for(let i=0;i<n;i+=3){a.fromBufferAttribute(p,i);e.fromBufferAttribute(p,i+1).sub(a);f.fromBufferAttribute(p,i+2).sub(a);e.cross(f).normalize();
+  const k=.9+Math.random()*.18;const drift=jit(Math.floor(a.x/.7),0,Math.floor(a.z/1.1))+.5;
+  col.set(e.y>.8&&drift<.6?SNOWC:e.y>.6&&drift<.3?0xdfe6ec:pick(RAMP_ROCK));
+  for(let v=i;v<i+3;v++){c[v*3]=col.r*k;c[v*3+1]=col.g*k;c[v*3+2]=col.b*k;}}
+ b.setAttribute('color',new THREE.BufferAttribute(c,3));b.computeVertexNormals();
+ const g=new THREE.Group();g.add(new THREE.Mesh(b,treeMat));
+ for(const x of[-1,1]){const k=mesh(geo.rock,mats.rock,.55,H*.5,.7,x*w*.55,H*.35,-L*.35);k.rotation.set(Math.random(),Math.random()*6,0);g.add(k);}return g;}
 // boost box: a wooden crate with a bright yellow top and front and red arrows, so it stands out from far away
 function boostBox(){const g=new THREE.Group();g.add(mesh(geo.box,mats.crate,1.6,.55,1.6,0,.27,0));g.add(mesh(geo.box,mats.crateTop,1.5,.06,1.5,0,.57,0));
  g.add(mesh(geo.box,mats.crateTop,1.3,.42,.02,0,.27,.81));const up=mesh(geo.cone,mats.arrow,.3,.34,.02,0,.29,.83);g.add(up);
