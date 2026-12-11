@@ -149,7 +149,7 @@ window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 <script>
 'use strict';
-const VERSION='New valleys · Dec 11, 2026';
+const VERSION='Warm-up runs · Dec 11, 2026';
 const TEST=/[?&]selftest/.test(location.search);
 const BOOST_V=16,BOOST_T=2.2,BOOST_SPD=22,SLED_W=.38,SLED_L=.85,ROCK_HIT=.72,TRACK=16,VIEW=170,GRAV=25,JUMP_V=11.5;
 const BKEY='sledRush.best';
@@ -158,6 +158,10 @@ const BVKEY='sledRush.bestValley';let bestValley=Math.max(1,+(localStorage.getIt
 // every tunnel takes you into a new valley, and each one is harder: faster, with more rocks and trees in every row
 const VAL_SPD=2.5,VAL_MAXSPD=64;
 const valMore=()=>Math.min(4,P.valley-1);
+// your first 3 runs are an easier warm-up (slower, fewer obstacles); from run 4 on it's the full game, faster with more in every row
+const WARM_RUNS=3,RKEY='sledRush.runs';let runsDone=TEST?WARM_RUNS:Math.max(0,+(localStorage.getItem(RKEY)||0));
+const DIFF={warm:{spd0:16,grow:.008,top:48,rocks:2},full:{spd0:20,grow:.013,top:56,rocks:4}};
+const diff=()=>P.warm?DIFF.warm:DIFF.full;
 
 // ================= SCENE =================
 const canvas=document.getElementById('c');
@@ -442,7 +446,7 @@ function thud(){if(!ac||muted)return;const n=ac.currentTime,b=ac.createBuffer(1,
 let pitch=0,lean=0,tunYaw=0,camG=0,state='menu',P,obs=[],lanes=[],nextZ,gapX=0,noSpawn=false,toastT=0,bannerT=0,crashT=0,crashBy='';
 const keys={l:false,r:false};let jumpBuf=0;
 // P.h is the sled's height, P.y its clearance above the snow under it
-function newRun(){P={x:0,y:0,h:0,z:0,vx:0,vy:0,spd:18,air:false,airT:0,dist:0,bonus:0,jumps:0,spin:0,hops:0,boost:0,boosts:0,tunnels:0,scrape:0,valley:1};bannerT=0;clearTunnels();tunNext=-450;resetScenery();P.h=terrain(0,0);camG=P.h;pitch=0;lean=0;tunYaw=0;
+function newRun(){P={x:0,y:0,h:0,z:0,vx:0,vy:0,spd:18,air:false,airT:0,dist:0,bonus:0,jumps:0,spin:0,hops:0,boost:0,boosts:0,tunnels:0,scrape:0,valley:1,warm:runsDone<WARM_RUNS,runNo:runsDone+1};bannerT=0;P.spd=diff().spd0;clearTunnels();tunNext=-450;resetScenery();P.h=terrain(0,0);camG=P.h;pitch=0;lean=0;tunYaw=0;
  for(const o of obs)scene.remove(o.mesh);obs=[];lanes=[];nextZ=-60;gapX=0;crashT=0;jumpBuf=0;keys.l=keys.r=false;
  for(const p of sp)p.life=0;}
 // obstacle kinds: rocks and small firs can be jumped, the big pines and boulders must be steered around
@@ -467,7 +471,8 @@ function addObs(kind,x,z,r){let o;r=r||(RADIUS[kind]?RADIUS[kind]():.8);
 // no obstacles in a tunnel, its funnel or just past its exit (the clear lane follows the tunnel and starts again where you come out),
 // and the lane drifts to the middle before one so you can line up
 function spawnRow(z){{const t=tunAt(z,8)||tunnels.find(q=>z<q.z2&&z>q.z2-25);if(t){gapX=t.side*TUN_MOUTH;lanes.push({z,x:z<t.z2?gapX:centerAt(z)});return;}}if(tunAt(z,60))gapX*=.6;
-const lvl=Math.min(1,P.dist/2000),n=3+valMore()+Math.floor(Math.random()*(2+lvl*3)),extra=1+(Math.random()<.5),xs=[];gapX=clamp(gapX+(Math.random()-.5)*4,-TRACK+4,TRACK-4);lanes.push({z,x:gapX});
+const lvl=Math.min(1,P.dist/2000),n=diff().rocks+valMore()+Math.floor(Math.random()*(2+lvl*3)),extra=1+(Math.random()<.5),xs=[];gapX+=(Math.random()-.5)*4;if(Math.abs(gapX)>TRACK-4)gapX-=Math.sign(gapX)*Math.min(1.5,Math.abs(gapX)-(TRACK-4));// (after a tunnel exit near the edge, the lane eases back in)
+lanes.push({z,x:gapX});
  for(let k=0;k<n+extra;k++){const q=k>=n?.5:Math.random(),kind=q<.3?'pine':q<.56?'rock':q<.64?'ramp':q<.8?'boulder':'shrub',r=RADIUS[kind]();let x,tries=0;
   do{x=(Math.random()*2-1)*(TRACK-1);}while(++tries<16&&(xs.some(v=>Math.abs(v.x-x)<v.r+r+1.2)||Math.abs(x-gapX)<2.6+r));if(tries>=16)continue;xs.push({x,r});
   addObs(kind,x,z+(Math.random()-.5)*4,r);}
@@ -529,7 +534,7 @@ function update(dt){
  const steer=(keys.r?1:0)-(keys.l?1:0);
  P.vx+=(steer*15-P.vx)*Math.min(1,dt*(P.air&&P.y>.35?2.2:7));
  P.x+=P.vx*dt;if(Math.abs(P.x)>TRACK&&!inTube(P.z)){P.x=Math.sign(P.x)*TRACK;P.vx=0;}
- if(P.boost>0)P.boost-=dt;P.spd=Math.min(VAL_MAXSPD,Math.min(52,18+P.dist*.011)+VAL_SPD*(P.valley-1))+BOOST_SPD*Math.min(1,Math.max(0,P.boost));P.z-=P.spd*dt;P.dist+=P.spd*dt;
+ if(P.boost>0)P.boost-=dt;P.spd=Math.min(VAL_MAXSPD,Math.min(diff().top,diff().spd0+P.dist*diff().grow)+VAL_SPD*(P.valley-1))+BOOST_SPD*Math.min(1,Math.max(0,P.boost));P.z-=P.spd*dt;P.dist+=P.spd*dt;
  // inside a tunnel the sled is carried round its curve; your steering moves you across it
  if(inTube(P.z)||inTube(P.z+P.spd*dt))P.x+=centerAt(P.z)-centerAt(P.z+P.spd*dt);
  // the funnel rocks and tunnel walls hold you in: you scrape along them instead of crashing
@@ -617,12 +622,12 @@ function itemCard(kind,x){const k=kind+':'+x.id,own=shop.own.includes(k),on=shop
  return `<div class="item${on?' on':''}${!own&&shop.points<x.cost?' locked':''}" data-act="item" data-k="${k}">${pic}<b>${x.name}</b><small>${on?'Riding':own?'Owned · tap to use':(shop.points>=x.cost?'Buy · ':'🔒 ')+fmt(x.cost)}</small></div>`;}
 // the start screen shows every sled design right away, so you can see what your points can unlock
 function showMenu(){state='menu';view='main';panel.style.display='flex';sledThumbs();pbox.classList.add('wide');
- pbox.innerHTML=`<h1>SLED RUSH</h1><div class="ver">${VERSION}</div><p>Race down the mountain as far as you can. It gets faster the further you go!</p><p class="pts">Points: <b>${fmt(shop.points)}</b> · ${nextGoal()}</p><div class="go" id="go" data-act="go">Start ▶</div>${BTNS}<h3>Sleds · every run's score adds to your points</h3><div class="shop">${SLEDS.map(x=>itemCard('sled',x)).join('')}</div>${KEYS_HTML}<p class="small" style="font-size:13px;opacity:.7">Press Space to start</p>`;}
+ pbox.innerHTML=`<h1>SLED RUSH</h1><div class="ver">${VERSION}</div><p>Race down the mountain as far as you can. It gets faster the further you go!${runsDone<WARM_RUNS?`<br><b>Warm-up: your first ${WARM_RUNS} runs are easier${runsDone?` (${WARM_RUNS-runsDone} left)`:''}.</b>`:''}</p><p class="pts">Points: <b>${fmt(shop.points)}</b> · ${nextGoal()}</p><div class="go" id="go" data-act="go">Start ▶</div>${BTNS}<h3>Sleds · every run's score adds to your points</h3><div class="shop">${SLEDS.map(x=>itemCard('sled',x)).join('')}</div>${KEYS_HTML}<p class="small" style="font-size:13px;opacity:.7">Press Space to start</p>`;}
 // every run's score is added to your points; the wipeout page then starts the next run by itself after a short countdown
-function gameOver(){state='over';const s=score(),nb=s>best;if(nb){best=s;try{localStorage.setItem(BKEY,best);}catch(e){}}
- shop.points+=s;saveShop();lastRun={s,nb,valley:P.valley,dist:P.dist,jumps:P.jumps,by:crashBy};showOver(true);}
+function gameOver(){state='over';runsDone++;if(!TEST)try{localStorage.setItem(RKEY,runsDone);}catch(e){}const s=score(),nb=s>best;if(nb){best=s;try{localStorage.setItem(BKEY,best);}catch(e){}}
+ shop.points+=s;saveShop();lastRun={s,nb,valley:P.valley,warm:P.warm,runNo:P.runNo,dist:P.dist,jumps:P.jumps,by:crashBy};showOver(true);}
 function showOver(auto){view='main';pbox.classList.remove('wide');panel.style.display='flex';const r=lastRun;
- pbox.innerHTML=`<h2>Wipeout!</h2><p>You crashed into ${r.by}.</p><div class="score">${fmt(r.s)}</div><p>Reached <b>valley ${r.valley}</b>${r.valley>1&&r.valley===bestValley?' (your best!)':' · best valley '+bestValley}<br>${fmt(r.dist)} m downhill · ${r.jumps} jump${r.jumps===1?'':'s'} cleared${r.nb?'<br><span class="newbest">★ NEW BEST! ★</span>':'<br>Best: '+fmt(best)}</p><p class="pts">+${fmt(r.s)} points · total <b>${fmt(shop.points)}</b><br>${nextGoal()}</p><div class="go" id="go" data-act="go">Sled again ▶</div>${BTNS}`;
+ pbox.innerHTML=`<h2>Wipeout!</h2><p>You crashed into ${r.by}.</p><div class="score">${fmt(r.s)}</div><p>Reached <b>valley ${r.valley}</b>${r.valley>1&&r.valley===bestValley?' (your best!)':' · best valley '+bestValley}<br>${fmt(r.dist)} m downhill · ${r.jumps} jump${r.jumps===1?'':'s'} cleared${r.nb?'<br><span class="newbest">★ NEW BEST! ★</span>':'<br>Best: '+fmt(best)}</p>${r.warm?`<p><b>Warm-up ${r.runNo} of ${WARM_RUNS} done.</b> ${r.runNo<WARM_RUNS?(WARM_RUNS-r.runNo)+' easy run'+(WARM_RUNS-r.runNo===1?'':'s')+' left.':'Next run is full speed: faster, more rocks!'}</p>`:''}<p class="pts">+${fmt(r.s)} points · total <b>${fmt(shop.points)}</b><br>${nextGoal()}</p><div class="go" id="go" data-act="go">Sled again ▶</div>${BTNS}`;
  if(auto&&window.FSArcade)FSArcade.countdown(pbox,'Next run in',4,start,null,document.getElementById('go'));}
 function showShop(){if(window.FSArcade)FSArcade.cancelCountdown();view='shop';sledThumbs();pbox.classList.add('wide');
  pbox.innerHTML=`<h2 style="color:#1d6fb8">Sleds &amp; Skins</h2><p class="pts">Points: <b>${fmt(shop.points)}</b><br><span style="opacity:.7">Every run adds its score to your points.</span></p><h3>Sleds</h3><div class="shop">${SLEDS.map(x=>itemCard('sled',x)).join('')}</div><h3>Rider outfits</h3><div class="shop">${SKINS.map(x=>itemCard('skin',x)).join('')}</div><div class="go" data-act="back">Back</div>`;}
@@ -634,7 +639,9 @@ function showExit(){if(window.FSArcade)FSArcade.cancelCountdown();view='exit';pb
  pbox.innerHTML=`<h2 style="color:#1d6fb8">Thanks for riding!</h2><p>Best: <b>${fmt(best)}</b> · Points: <b>${fmt(shop.points)}</b></p><p>Try another game at Fight Scramble:</p>${window.FSArcade?FSArcade.strip():''}<div><a class="go alt" href="${window.FSArcade?FSArcade.href('home'):'/'}">Leave to all games</a><span class="go" data-act="back">Back to Sled Rush</span></div>`;
  const m=pbox.querySelector('.fsa-m');if(m)m.remove();}
 function back(){if(state==='paused'){view='main';pauseBox();}else if(state==='over'&&lastRun)showOver(false);else showMenu();}
-function start(){if(window.FSArcade)FSArcade.cancelCountdown();audio();if(ac&&ac.state==='suspended')ac.resume();newRun();state='play';view='main';panel.style.display='none';}
+function start(){if(window.FSArcade)FSArcade.cancelCountdown();audio();if(ac&&ac.state==='suspended')ac.resume();newRun();state='play';view='main';panel.style.display='none';
+ if(P.warm)banner('WARM-UP '+P.runNo+' / '+WARM_RUNS,P.runNo<WARM_RUNS?'Easy runs to learn the slope':'Last easy run! Then it gets harder');
+ else if(P.runNo===WARM_RUNS+1)banner('FULL SPEED','Warm-up over: faster, more rocks!');}
 function pauseBox(){pbox.classList.remove('wide');pbox.innerHTML=`<h2 style="color:#1d6fb8">Paused</h2>${KEYS_HTML}<div class="go" id="go" data-act="go">Keep sledding ▶</div><div><span class="go alt" data-act="exit">Exit</span></div>`;}
 function pause(){if(state==='play'){state='paused';view='main';panel.style.display='flex';pauseBox();}
  else if(state==='paused'){state='play';view='main';panel.style.display='none';}}
@@ -688,6 +695,10 @@ if(TEST){
   out.push(`${state==='play'&&P.tunnels===1&&worst>0&&worst<=TUN_ROOM+1e-6&&far<=-TUN_DEEP+TUN_ROOM+.01?'PASS':'FAIL'} tunnel: started 12 m to the side without steering, the funnel swept you into the left wall and the tunnel carried you ${(-far).toFixed(1)} m into the mountain and back out (never more than ${worst.toFixed(2)} m off the tunnel's middle), ${state==='play'?'came out the far end':'crashed'}`);}
  {newRun();noSpawn=true;state='play';const tn=makeTunnel(-10);let t=0,hi=0,j=false;while(t<10&&state==='play'&&P.z>tn.z2){if(!j&&P.z<tn.z1-20){jump();j=true;}update(1/60);t+=1/60;if(inTube(P.z))hi=Math.max(hi,P.h-terrain(P.x,P.z));}
   out.push(`${state==='play'&&j&&hi>1&&hi<=TUN_HEAD+1e-6?'PASS':'FAIL'} tunnel roof: a jump inside tops out at ${hi.toFixed(2)} m under the roof, no crash`);}
+ // warm-up: the first 3 runs are slower with fewer obstacles in a row than the full game from run 4
+ {const keep=runsDone;runsDone=0;newRun();const w=P.warm,ws=P.spd,wr=diff().rocks;P.dist=1500;const wt=Math.min(diff().top,diff().spd0+P.dist*diff().grow);
+  runsDone=2;newRun();const w3=P.warm;runsDone=3;newRun();const f=!P.warm,fs=P.spd,fr=diff().rocks;P.dist=1500;const ft=Math.min(diff().top,diff().spd0+P.dist*diff().grow);runsDone=keep;
+  out.push(`${w&&w3&&f&&ws<fs&&wr<fr&&wt<ft?'PASS':'FAIL'} warm-up: runs 1-3 start at ${Math.round(ws*3.6)} km/h with ${wr}+ obstacles a row (${Math.round(wt*3.6)} km/h at 1500 m); run 4 on starts at ${Math.round(fs*3.6)} km/h with ${fr}+ (${Math.round(ft*3.6)} km/h at 1500 m)`);}
  // new valleys: each tunnel exit moves you to the next valley, which is faster and busier, and the banner shows it
  {newRun();noSpawn=true;state='play';const s0=P.spd,tn=makeTunnel(-10);let t=0;while(t<12&&state==='play'&&P.z>tn.z2-5){update(1/60);t+=1/60;}const b1=bannerT>0,bon=P.bonus,v=P.valley;update(1/60);const s1=P.spd;
   P.valley=3;const m3=valMore();
