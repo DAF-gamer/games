@@ -13,6 +13,8 @@ canvas{display:block;width:100vw;height:100vh}
 #hud .big{font-size:30px;line-height:1}
 #hud .small{font-size:13px;opacity:.75;font-weight:600}
 #toast{position:fixed;top:22%;left:0;right:0;text-align:center;font-size:26px;font-weight:800;color:#1d6fb8;text-shadow:0 2px 0 #fff;opacity:0;transition:opacity .25s;pointer-events:none}
+#banner{position:fixed;top:30%;left:0;right:0;text-align:center;pointer-events:none;opacity:0;transition:opacity .4s;color:#fff;text-shadow:0 3px 0 #0005,0 0 18px #0007}
+#banner .v{font-size:58px;font-weight:900;letter-spacing:2px}#banner .s{font-size:20px;font-weight:700;margin-top:4px}
 #panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(#0d2b4a55,#0d2b4a88)}
 #panel .box{background:#f7fbff;border-radius:18px;padding:26px 30px;max-width:420px;width:calc(100% - 32px);text-align:center;box-shadow:0 12px 40px #0004}
 #panel h1{margin:0;font-size:44px;letter-spacing:2px;color:#1d6fb8}
@@ -138,19 +140,24 @@ window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hud"><div><div class="big"><span id="score">0</span></div><div class="small"><span id="dist">0</span> m · <span id="spd">0</span> km/h</div></div><div style="text-align:right"><div class="small">BEST</div><div class="big" id="best">0</div></div></div>
+<div id="hud"><div><div class="big"><span id="score">0</span></div><div class="small"><span id="dist">0</span> m · <span id="spd">0</span> km/h</div><div class="small">Valley <span id="valley">1</span></div></div><div style="text-align:right"><div class="small">BEST</div><div class="big" id="best">0</div><div class="small">best valley <span id="bestv">1</span></div></div></div>
 <div id="toast"></div>
+<div id="banner"><div class="v" id="bannerV"></div><div class="s" id="bannerS"></div></div>
 <div id="panel"><div class="box" id="pbox"></div></div>
 <div id="tc"><div class="l"><button id="tl">◀</button><button id="tr">▶</button></div><button id="tj">JUMP</button></div>
 <pre id="testout"></pre>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 <script>
 'use strict';
-const VERSION='Tunnels into the rock face · Dec 11, 2026';
+const VERSION='New valleys · Dec 11, 2026';
 const TEST=/[?&]selftest/.test(location.search);
 const BOOST_V=16,BOOST_T=2.2,BOOST_SPD=22,SLED_W=.38,SLED_L=.85,ROCK_HIT=.72,TRACK=16,VIEW=170,GRAV=25,JUMP_V=11.5;
 const BKEY='sledRush.best';
 let best=+(localStorage.getItem(BKEY)||0);
+const BVKEY='sledRush.bestValley';let bestValley=Math.max(1,+(localStorage.getItem(BVKEY)||1));
+// every tunnel takes you into a new valley, and each one is harder: faster, with more rocks and trees in every row
+const VAL_SPD=2.5,VAL_MAXSPD=64;
+const valMore=()=>Math.min(4,P.valley-1);
 
 // ================= SCENE =================
 const canvas=document.getElementById('c');
@@ -432,10 +439,10 @@ function thud(){if(!ac||muted)return;const n=ac.currentTime,b=ac.createBuffer(1,
  const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=700;g.gain.value=.6;s.connect(f);f.connect(g);g.connect(ac.destination);s.start(n);tone(160,40,.4,'triangle',.3);}
 
 // ================= GAME =================
-let pitch=0,lean=0,tunYaw=0,camG=0,state='menu',P,obs=[],lanes=[],nextZ,gapX=0,noSpawn=false,toastT=0,crashT=0,crashBy='';
+let pitch=0,lean=0,tunYaw=0,camG=0,state='menu',P,obs=[],lanes=[],nextZ,gapX=0,noSpawn=false,toastT=0,bannerT=0,crashT=0,crashBy='';
 const keys={l:false,r:false};let jumpBuf=0;
 // P.h is the sled's height, P.y its clearance above the snow under it
-function newRun(){P={x:0,y:0,h:0,z:0,vx:0,vy:0,spd:18,air:false,airT:0,dist:0,bonus:0,jumps:0,spin:0,hops:0,boost:0,boosts:0,tunnels:0,scrape:0};clearTunnels();tunNext=-450;resetScenery();P.h=terrain(0,0);camG=P.h;pitch=0;lean=0;tunYaw=0;
+function newRun(){P={x:0,y:0,h:0,z:0,vx:0,vy:0,spd:18,air:false,airT:0,dist:0,bonus:0,jumps:0,spin:0,hops:0,boost:0,boosts:0,tunnels:0,scrape:0,valley:1};bannerT=0;clearTunnels();tunNext=-450;resetScenery();P.h=terrain(0,0);camG=P.h;pitch=0;lean=0;tunYaw=0;
  for(const o of obs)scene.remove(o.mesh);obs=[];lanes=[];nextZ=-60;gapX=0;crashT=0;jumpBuf=0;keys.l=keys.r=false;
  for(const p of sp)p.life=0;}
 // obstacle kinds: rocks and small firs can be jumped, the big pines and boulders must be steered around
@@ -460,7 +467,7 @@ function addObs(kind,x,z,r){let o;r=r||(RADIUS[kind]?RADIUS[kind]():.8);
 // no obstacles in a tunnel, its funnel or just past its exit (the clear lane follows the tunnel and starts again where you come out),
 // and the lane drifts to the middle before one so you can line up
 function spawnRow(z){{const t=tunAt(z,8)||tunnels.find(q=>z<q.z2&&z>q.z2-25);if(t){gapX=t.side*TUN_MOUTH;lanes.push({z,x:z<t.z2?gapX:centerAt(z)});return;}}if(tunAt(z,60))gapX*=.6;
-const lvl=Math.min(1,P.dist/2000),n=3+Math.floor(Math.random()*(2+lvl*3)),extra=1+(Math.random()<.5),xs=[];gapX=clamp(gapX+(Math.random()-.5)*4,-TRACK+4,TRACK-4);lanes.push({z,x:gapX});
+const lvl=Math.min(1,P.dist/2000),n=3+valMore()+Math.floor(Math.random()*(2+lvl*3)),extra=1+(Math.random()<.5),xs=[];gapX=clamp(gapX+(Math.random()-.5)*4,-TRACK+4,TRACK-4);lanes.push({z,x:gapX});
  for(let k=0;k<n+extra;k++){const q=k>=n?.5:Math.random(),kind=q<.3?'pine':q<.56?'rock':q<.64?'ramp':q<.8?'boulder':'shrub',r=RADIUS[kind]();let x,tries=0;
   do{x=(Math.random()*2-1)*(TRACK-1);}while(++tries<16&&(xs.some(v=>Math.abs(v.x-x)<v.r+r+1.2)||Math.abs(x-gapX)<2.6+r));if(tries>=16)continue;xs.push({x,r});
   addObs(kind,x,z+(Math.random()-.5)*4,r);}
@@ -522,7 +529,7 @@ function update(dt){
  const steer=(keys.r?1:0)-(keys.l?1:0);
  P.vx+=(steer*15-P.vx)*Math.min(1,dt*(P.air&&P.y>.35?2.2:7));
  P.x+=P.vx*dt;if(Math.abs(P.x)>TRACK&&!inTube(P.z)){P.x=Math.sign(P.x)*TRACK;P.vx=0;}
- if(P.boost>0)P.boost-=dt;P.spd=Math.min(52,18+P.dist*.011)+BOOST_SPD*Math.min(1,Math.max(0,P.boost));P.z-=P.spd*dt;P.dist+=P.spd*dt;
+ if(P.boost>0)P.boost-=dt;P.spd=Math.min(VAL_MAXSPD,Math.min(52,18+P.dist*.011)+VAL_SPD*(P.valley-1))+BOOST_SPD*Math.min(1,Math.max(0,P.boost));P.z-=P.spd*dt;P.dist+=P.spd*dt;
  // inside a tunnel the sled is carried round its curve; your steering moves you across it
  if(inTube(P.z)||inTube(P.z+P.spd*dt))P.x+=centerAt(P.z)-centerAt(P.z+P.spd*dt);
  // the funnel rocks and tunnel walls hold you in: you scrape along them instead of crashing
@@ -545,16 +552,20 @@ function update(dt){
    const dy=(clamp(o.cy,P.h,P.h+1.9)-o.cy)/o.vr;if(dx*dx+dz*dz+dy*dy<1){if(o.kind!=='boost'){crash(o);return;}if(!o.used)launch(o);continue;}
    if(o.kind==='boost')continue;
    if(!o.cleared){o.cleared=true;P.bonus+=25;P.jumps++;say(o.kind==='rock'?'Over the rock! +25':'Over the fir! +25');}}}
- for(const t of tunnels)if(!t.done&&P.z<t.z2){t.done=true;P.tunnels++;P.bonus+=100;say('Through the tunnel! +100');}
+ for(const t of tunnels)if(!t.done&&P.z<t.z2){t.done=true;P.tunnels++;P.valley++;const b=100*(P.valley-1);P.bonus+=b;
+  if(P.valley>bestValley){bestValley=P.valley;if(!TEST)try{localStorage.setItem(BVKEY,bestValley);}catch(e){}}
+  banner('VALLEY '+P.valley,`+${b} · faster, more rocks${P.valley===bestValley&&P.valley>2?' · new best valley!':''}`);}
  while(!noSpawn&&tunNext>P.z-VIEW-60){makeTunnel(tunNext);tunNext-=900+Math.random()*400;}
  for(let i=tunnels.length-1;i>=0;i--)if(tunnels[i].z2>P.z+40){scene.remove(tunnels[i].g);tunnels.splice(i,1);}
  while(!noSpawn&&nextZ>P.z-VIEW){spawnRow(nextZ);nextZ-=Math.max(7,P.spd*.4);}
  for(let i=obs.length-1;i>=0;i--)if(obs[i].z>P.z+15){scene.remove(obs[i].mesh);obs.splice(i,1);}while(lanes.length&&lanes[0].z>P.z+5)lanes.shift();
- if(toastT>0)toastT-=dt;}
+ if(toastT>0)toastT-=dt;if(bannerT>0)bannerT-=dt;}
 function crash(o){state='crash';crashT=0;crashBy=o.kind==='wall'?'the rock wall over the tunnel':o.kind==='pine'?'a pine tree':o.kind==='ramp'?'the side of a ramp rock':o.kind==='boulder'?'a boulder':o.kind==='rock'?'a rock':'a little fir';puff(P.x,P.h,P.z,60,5);thud();}
 const score=()=>Math.floor(P.dist)+P.bonus;
 const toastEl=document.getElementById('toast');
 function say(t){toastT=1.1;toastEl.textContent=t;}
+const bannerEl=document.getElementById('banner');
+function banner(v,s){bannerT=2.6;document.getElementById('bannerV').textContent=v;document.getElementById('bannerS').textContent=s;}
 
 // ================= RENDER =================
 function render(dt){
@@ -585,14 +596,14 @@ function render(dt){
   body.updateMatrixWorld();camera.position.copy(body.localToWorld(eye.set(0,1.55,.4)));camera.position.y+=Math.sin(performance.now()*.045)*sh*.4;
   camera.up.set(0,1,0);camera.lookAt(body.localToWorld(eye.set(0,-.65,-10)));camera.rotateZ(body.rotation.z*.3);}
  if(wind){wind.g.gain.value=muted||state!=='play'?0:.04+pl.spd/52*.12;wind.f.frequency.value=300+pl.spd*18;}
- if(P){document.getElementById('score').textContent=score();document.getElementById('dist').textContent=Math.floor(P.dist);document.getElementById('spd').textContent=Math.round(P.spd*3.6);}
+ if(P){document.getElementById('score').textContent=score();document.getElementById('dist').textContent=Math.floor(P.dist);document.getElementById('spd').textContent=Math.round(P.spd*3.6);document.getElementById('valley').textContent=P.valley;document.getElementById('bestv').textContent=bestValley;}
  document.getElementById('best').textContent=best;
- toastEl.style.opacity=toastT>0?1:0;
+ toastEl.style.opacity=toastT>0?1:0;bannerEl.style.opacity=bannerT>0?1:0;
  if(renderer)renderer.render(scene,camera);}
 
 // ================= MENUS =================
 const panel=document.getElementById('panel'),pbox=document.getElementById('pbox');
-const KEYS_HTML=`<div class="keys">${'ontouchstart' in window?'<b>◀ ▶</b> steer &nbsp; · &nbsp; <b>JUMP</b> to hop<br>':''}<b>← →</b> or <b>A D</b> — steer &nbsp; · &nbsp; <b>Space</b> or <b>↑</b> — jump<br><b>P</b> pause &nbsp; · &nbsp; <b>M</b> mute<br>Jump the <b>rocks</b> and <b>little firs</b> (+25 each). The <b>big pines</b> and <b>boulders</b> are too big: steer around them. Ride up the <b>slanted ramp rocks</b> to catch air. Rocks will sweep you into <b>tunnels</b> through the valley wall (+100). Hit a <b>yellow boost box</b> to fly high and speed ahead (+50)!</div>`;
+const KEYS_HTML=`<div class="keys">${'ontouchstart' in window?'<b>◀ ▶</b> steer &nbsp; · &nbsp; <b>JUMP</b> to hop<br>':''}<b>← →</b> or <b>A D</b> — steer &nbsp; · &nbsp; <b>Space</b> or <b>↑</b> — jump<br><b>P</b> pause &nbsp; · &nbsp; <b>M</b> mute<br>Jump the <b>rocks</b> and <b>little firs</b> (+25 each). The <b>big pines</b> and <b>boulders</b> are too big: steer around them. Ride up the <b>slanted ramp rocks</b> to catch air. Rocks will sweep you into <b>tunnels</b> through the valley wall into a new, harder valley. Hit a <b>yellow boost box</b> to fly high and speed ahead (+50)!</div>`;
 // which page the panel shows: the main page for the current state, the shop, or the exit page with other games
 let view='main',lastRun=null;
 const fmt=n=>Math.floor(n).toLocaleString('en-US');
@@ -609,9 +620,9 @@ function showMenu(){state='menu';view='main';panel.style.display='flex';sledThum
  pbox.innerHTML=`<h1>SLED RUSH</h1><div class="ver">${VERSION}</div><p>Race down the mountain as far as you can. It gets faster the further you go!</p><p class="pts">Points: <b>${fmt(shop.points)}</b> · ${nextGoal()}</p><div class="go" id="go" data-act="go">Start ▶</div>${BTNS}<h3>Sleds · every run's score adds to your points</h3><div class="shop">${SLEDS.map(x=>itemCard('sled',x)).join('')}</div>${KEYS_HTML}<p class="small" style="font-size:13px;opacity:.7">Press Space to start</p>`;}
 // every run's score is added to your points; the wipeout page then starts the next run by itself after a short countdown
 function gameOver(){state='over';const s=score(),nb=s>best;if(nb){best=s;try{localStorage.setItem(BKEY,best);}catch(e){}}
- shop.points+=s;saveShop();lastRun={s,nb,dist:P.dist,jumps:P.jumps,by:crashBy};showOver(true);}
+ shop.points+=s;saveShop();lastRun={s,nb,valley:P.valley,dist:P.dist,jumps:P.jumps,by:crashBy};showOver(true);}
 function showOver(auto){view='main';pbox.classList.remove('wide');panel.style.display='flex';const r=lastRun;
- pbox.innerHTML=`<h2>Wipeout!</h2><p>You crashed into ${r.by}.</p><div class="score">${fmt(r.s)}</div><p>${fmt(r.dist)} m downhill · ${r.jumps} jump${r.jumps===1?'':'s'} cleared${r.nb?'<br><span class="newbest">★ NEW BEST! ★</span>':'<br>Best: '+fmt(best)}</p><p class="pts">+${fmt(r.s)} points · total <b>${fmt(shop.points)}</b><br>${nextGoal()}</p><div class="go" id="go" data-act="go">Sled again ▶</div>${BTNS}`;
+ pbox.innerHTML=`<h2>Wipeout!</h2><p>You crashed into ${r.by}.</p><div class="score">${fmt(r.s)}</div><p>Reached <b>valley ${r.valley}</b>${r.valley>1&&r.valley===bestValley?' (your best!)':' · best valley '+bestValley}<br>${fmt(r.dist)} m downhill · ${r.jumps} jump${r.jumps===1?'':'s'} cleared${r.nb?'<br><span class="newbest">★ NEW BEST! ★</span>':'<br>Best: '+fmt(best)}</p><p class="pts">+${fmt(r.s)} points · total <b>${fmt(shop.points)}</b><br>${nextGoal()}</p><div class="go" id="go" data-act="go">Sled again ▶</div>${BTNS}`;
  if(auto&&window.FSArcade)FSArcade.countdown(pbox,'Next run in',4,start,null,document.getElementById('go'));}
 function showShop(){if(window.FSArcade)FSArcade.cancelCountdown();view='shop';sledThumbs();pbox.classList.add('wide');
  pbox.innerHTML=`<h2 style="color:#1d6fb8">Sleds &amp; Skins</h2><p class="pts">Points: <b>${fmt(shop.points)}</b><br><span style="opacity:.7">Every run adds its score to your points.</span></p><h3>Sleds</h3><div class="shop">${SLEDS.map(x=>itemCard('sled',x)).join('')}</div><h3>Rider outfits</h3><div class="shop">${SKINS.map(x=>itemCard('skin',x)).join('')}</div><div class="go" data-act="back">Back</div>`;}
@@ -677,6 +688,10 @@ if(TEST){
   out.push(`${state==='play'&&P.tunnels===1&&worst>0&&worst<=TUN_ROOM+1e-6&&far<=-TUN_DEEP+TUN_ROOM+.01?'PASS':'FAIL'} tunnel: started 12 m to the side without steering, the funnel swept you into the left wall and the tunnel carried you ${(-far).toFixed(1)} m into the mountain and back out (never more than ${worst.toFixed(2)} m off the tunnel's middle), ${state==='play'?'came out the far end':'crashed'}`);}
  {newRun();noSpawn=true;state='play';const tn=makeTunnel(-10);let t=0,hi=0,j=false;while(t<10&&state==='play'&&P.z>tn.z2){if(!j&&P.z<tn.z1-20){jump();j=true;}update(1/60);t+=1/60;if(inTube(P.z))hi=Math.max(hi,P.h-terrain(P.x,P.z));}
   out.push(`${state==='play'&&j&&hi>1&&hi<=TUN_HEAD+1e-6?'PASS':'FAIL'} tunnel roof: a jump inside tops out at ${hi.toFixed(2)} m under the roof, no crash`);}
+ // new valleys: each tunnel exit moves you to the next valley, which is faster and busier, and the banner shows it
+ {newRun();noSpawn=true;state='play';const s0=P.spd,tn=makeTunnel(-10);let t=0;while(t<12&&state==='play'&&P.z>tn.z2-5){update(1/60);t+=1/60;}const b1=bannerT>0,bon=P.bonus,v=P.valley;update(1/60);const s1=P.spd;
+  P.valley=3;const m3=valMore();
+  out.push(`${state==='play'&&v===2&&b1&&bon===100&&s1>s0+VAL_SPD*.9&&m3===2?'PASS':'FAIL'} new valley: through the tunnel into valley ${v} (banner, +${bon}), speed ${Math.round(s0*3.6)}→${Math.round(s1*3.6)} km/h; valley 3 has ${m3} more obstacles in every row`);}
  run('fir, jump',()=>addObs('shrub',0,-30),jumpAt,false);
  run('pine, jump',()=>addObs('pine',0,-30),jumpAt,true);
  run('pine, steer right',()=>addObs('pine',0,-30),()=>{keys.r=true;},false);
