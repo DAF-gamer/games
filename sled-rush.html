@@ -41,9 +41,9 @@ body.touch #tc{display:flex}
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 <script>
 'use strict';
-const VERSION='Accurate hit boxes · Dec 11, 2026';
+const VERSION='Boost boxes · Dec 11, 2026';
 const TEST=/[?&]selftest/.test(location.search);
-const SLED_W=.46,SLED_L=1.05,TRACK=16,VIEW=170,GRAV=25,JUMP_V=11.5;
+const BOOST_V=16,BOOST_T=2.2,BOOST_SPD=22,SLED_W=.46,SLED_L=1.05,TRACK=16,VIEW=170,GRAV=25,JUMP_V=11.5;
 const BKEY='sledRush.best';
 let best=+(localStorage.getItem(BKEY)||0);
 
@@ -53,12 +53,12 @@ let renderer=null;
 if(!TEST){try{renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));}catch(e){renderer=null;}}
 const SKY=0xcfe3f2;
 const scene=new THREE.Scene();scene.background=new THREE.Color(SKY);scene.fog=new THREE.Fog(SKY,45,VIEW);
-const camera=new THREE.PerspectiveCamera(72,1,.05,900),eye=new THREE.Vector3();
+const camera=new THREE.PerspectiveCamera(72,1,.05,900),eye=new THREE.Vector3();let baseFov=72;
 scene.add(new THREE.HemisphereLight(0xffffff,0xb7c3cf,.72));
 const sun=new THREE.DirectionalLight(0xffffff,.5);sun.position.set(-30,50,25);scene.add(sun);
 
 const M=(c,o)=>new THREE.MeshLambertMaterial(Object.assign({color:c},o||{}));
-const mats={snow:M(0xffffff),rock:M(0x868d96),wood:M(0xb5793f),runner:M(0x8a3b2a),
+const mats={snow:M(0xffffff),crate:M(0xc98a3e),crateTop:new THREE.MeshBasicMaterial({color:0xffd23a}),arrow:new THREE.MeshBasicMaterial({color:0xff4a1c}),rock:M(0x868d96),wood:M(0xb5793f),runner:M(0x8a3b2a),
  jacket:M(0xd93b30),pants:M(0x24476e),boot:M(0x3a2c24),skin:M(0xf1c7a1),hat:M(0x1d6fb8),scarf:M(0xf2c230),pole:[M(0xd93b30),M(0x1d6fb8)],mtn:M(0x9fb3c6,{fog:false}),mtnSnow:M(0xffffff,{fog:false}),shadow:new THREE.MeshBasicMaterial({color:0x5a7890,transparent:true,opacity:.35,depthWrite:false})};
 const geo={cone:new THREE.ConeGeometry(1,1,8),cyl:new THREE.CylinderGeometry(1,1,1,7),rock:new THREE.DodecahedronGeometry(1,0),box:new THREE.BoxGeometry(1,1,1),ball:new THREE.SphereGeometry(1,10,8),disc:new THREE.CircleGeometry(1,20)};
 function mesh(g,m,sx,sy,sz,x,y,z){const o=new THREE.Mesh(g,m);o.scale.set(sx,sy,sz);o.position.set(x||0,y||0,z||0);return o;}
@@ -123,6 +123,10 @@ function pine(h){const m=new THREE.Mesh(pick(PINES),treeMat);m.scale.set(h*(.9+M
 function rock(r,h){const g=new THREE.Group();const m=mesh(geo.rock,mats.rock,r,h*.62,r*.9,0,h*.38,0);m.rotation.set(Math.random(),Math.random()*6,Math.random()*.4);g.add(m);
  g.add(mesh(geo.ball,mats.snow,r*.7,h*.18,r*.6,0,h*.82,0));return g;}
 function shrub(h){const m=new THREE.Mesh(pick(FIRS),treeMat);m.scale.set(h*1.75,h,h*1.75);m.rotation.y=Math.random()*6;return m;}
+// boost box: a wooden crate with a bright yellow top and front and red arrows, so it stands out from far away
+function boostBox(){const g=new THREE.Group();g.add(mesh(geo.box,mats.crate,1.6,.55,1.6,0,.27,0));g.add(mesh(geo.box,mats.crateTop,1.5,.06,1.5,0,.57,0));
+ g.add(mesh(geo.box,mats.crateTop,1.3,.42,.02,0,.27,.81));const up=mesh(geo.cone,mats.arrow,.3,.34,.02,0,.29,.83);g.add(up);
+ for(const z of[.25,-.35]){const a=mesh(geo.cone,mats.arrow,.4,.5,.02,0,.62,z);a.rotation.x=-Math.PI/2;g.add(a);}return g;}
 
 // sled + rider
 const sled=new THREE.Group();scene.add(sled);
@@ -171,36 +175,40 @@ function thud(){if(!ac||muted)return;const n=ac.currentTime,b=ac.createBuffer(1,
 let pitch=0,lean=0,camG=0,state='menu',P,obs=[],lanes=[],nextZ,gapX=0,noSpawn=false,toastT=0,crashT=0,crashBy='';
 const keys={l:false,r:false};let jumpBuf=0;
 // P.h is the sled's height, P.y its clearance above the snow under it
-function newRun(){P={x:0,y:0,h:0,z:0,vx:0,vy:0,spd:18,air:false,airT:0,dist:0,bonus:0,jumps:0,spin:0,hops:0};resetScenery();P.h=terrain(0,0);camG=P.h;pitch=0;lean=0;
+function newRun(){P={x:0,y:0,h:0,z:0,vx:0,vy:0,spd:18,air:false,airT:0,dist:0,bonus:0,jumps:0,spin:0,hops:0,boost:0,boosts:0};resetScenery();P.h=terrain(0,0);camG=P.h;pitch=0;lean=0;
  for(const o of obs)scene.remove(o.mesh);obs=[];lanes=[];nextZ=-60;gapX=0;crashT=0;jumpBuf=0;keys.l=keys.r=false;
  for(const p of sp)p.life=0;}
 // obstacle kinds: rocks and small firs can be jumped, the big pines and boulders must be steered around
 const RADIUS={rock:()=>.8+Math.random()*.5,shrub:()=>.65,pine:()=>1.0,boulder:()=>1.8+Math.random()*.8};
-function addObs(kind,x,z,r){let o;r=r||RADIUS[kind]();
+function addObs(kind,x,z,r){let o;r=r||(RADIUS[kind]?RADIUS[kind]():.8);
  if(kind==='rock'){const h=.75+Math.random()*.3;o={kind,x,z,r,h,mesh:rock(r,h)};}
  else if(kind==='shrub'){const h=1.25;o={kind,x,z,r,h,mesh:shrub(h)};}
  else if(kind==='boulder'){const h=3+Math.random()*.8;o={kind,x,z,r,h,mesh:rock(r,h)};}
+ else if(kind==='boost')o={kind,x,z,r:.8,h:.6,mesh:boostBox()};
  else{const h=6+Math.random()*3.5;o={kind,x,z,r,h:99,mesh:pine(h)};o.mesh.rotation.y=Math.random()*6;}
  o.gy=terrain(x,z);o.mesh.position.set(x,o.gy-(kind==='boulder'?r*.1:0),z);
  // hit shape that matches what you see: a rounded rock (squashed ball), a fir dome from the ground up, a tall pine trunk-and-branches column
  if(kind==='rock'||kind==='boulder'){o.hr=r*.85;o.vr=o.h*.62;o.cy=o.mesh.position.y+o.h*.38;}
- else if(kind==='shrub'){o.hr=.62*o.h;o.vr=o.h;o.cy=o.gy;}
+ else if(kind==='shrub'||kind==='boost'){o.hr=kind==='boost'?.8:.62*o.h;o.vr=o.h;o.cy=o.gy;}
  else{o.hr=r;o.vr=1e3;o.cy=o.gy;}scene.add(o.mesh);obs.push(o);return o;}
 // a clear lane wanders across the slope, so every row stays passable however crowded it gets
 function spawnRow(z){const lvl=Math.min(1,P.dist/2000),n=3+Math.floor(Math.random()*(2+lvl*3)),extra=1+(Math.random()<.5),xs=[];gapX=clamp(gapX+(Math.random()-.5)*4,-TRACK+4,TRACK-4);lanes.push({z,x:gapX});
  for(let k=0;k<n+extra;k++){const q=k>=n?.5:Math.random(),kind=q<.32?'pine':q<.64?'rock':q<.82?'boulder':'shrub',r=RADIUS[kind]();let x,tries=0;
   do{x=(Math.random()*2-1)*(TRACK-1);}while(++tries<16&&(xs.some(v=>Math.abs(v.x-x)<v.r+r+1.2)||Math.abs(x-gapX)<2.6+r));if(tries>=16)continue;xs.push({x,r});
   addObs(kind,x,z+(Math.random()-.5)*4,r);}
+ if(P.dist>80&&Math.random()<.15)addObs('boost',gapX,z);
  }
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 function jump(){jumpBuf=.15;}
+// boost box: throws you high into the air and pushes you faster downhill for a couple of seconds
+function launch(o){o.used=true;P.air=true;P.airT=0;P.jmp=true;P.vy=Math.max(P.vy,BOOST_V);P.h=Math.max(P.h,o.gy+o.h);P.boost=BOOST_T;P.boosts++;P.bonus+=50;say('BOOST! +50');tone(220,900,.35,'square',.1);puff(P.x,P.h,P.z,30,4);}
 function update(dt){
  if(state==='crash'){crashT+=dt;P.spin+=dt*8*Math.max(0,1-crashT);if(crashT>1.3)gameOver();return;}
  if(state!=='play')return;
  const steer=(keys.r?1:0)-(keys.l?1:0);
  P.vx+=(steer*15-P.vx)*Math.min(1,dt*(P.air&&P.y>.35?2.2:7));
  P.x+=P.vx*dt;if(Math.abs(P.x)>TRACK){P.x=Math.sign(P.x)*TRACK;P.vx=0;}
- P.spd=Math.min(52,18+P.dist*.011);P.z-=P.spd*dt;P.dist+=P.spd*dt;
+ if(P.boost>0)P.boost-=dt;P.spd=Math.min(52,18+P.dist*.011)+BOOST_SPD*Math.min(1,Math.max(0,P.boost));P.z-=P.spd*dt;P.dist+=P.spd*dt;
  // riding the hills: on the snow the sled follows the ground; where a crest drops away faster than gravity can pull it down, it flies
  const gh=terrain(P.x,P.z);
  if(!P.air){const gv=(gh-P.h)/dt;if(gv<P.vy-GRAV*dt){P.air=true;P.airT=0;P.jmp=false;P.vy-=GRAV*dt;P.h+=P.vy*dt;}else{P.vy=gv;P.h=gh;}}
@@ -211,7 +219,8 @@ function update(dt){
  P.y=P.h-gh;
  // the sled and rider are a box (runners .46 m each side, 1.05 m front and back, 1.9 m tall); it hits when that box touches the obstacle's shape
  for(const o of obs){const dx=Math.max(Math.abs(o.x-P.x)-SLED_W,0)/o.hr,dz=Math.max(Math.abs(o.z-P.z)-SLED_L,0)/o.hr;if(dx*dx+dz*dz<1){
-   const dy=(clamp(o.cy,P.h,P.h+1.9)-o.cy)/o.vr;if(dx*dx+dz*dz+dy*dy<1){crash(o);return;}
+   const dy=(clamp(o.cy,P.h,P.h+1.9)-o.cy)/o.vr;if(dx*dx+dz*dz+dy*dy<1){if(o.kind!=='boost'){crash(o);return;}if(!o.used)launch(o);continue;}
+   if(o.kind==='boost')continue;
    if(!o.cleared){o.cleared=true;P.bonus+=25;P.jumps++;say(o.kind==='rock'?'Over the rock! +25':'Over the fir! +25');}}}
  while(!noSpawn&&nextZ>P.z-VIEW){spawnRow(nextZ);nextZ-=Math.max(7,P.spd*.4);}
  for(let i=obs.length-1;i>=0;i--)if(obs[i].z>P.z+15){scene.remove(obs[i].mesh);obs.splice(i,1);}while(lanes.length&&lanes[0].z>P.z+5)lanes.shift();
@@ -227,6 +236,7 @@ function render(dt){
  pitch+=((pl.air&&pl.y>.35?pl.vy*.03:Math.atan(slope))-pitch)*Math.min(1,dt*6);camG+=(gh-camG)*Math.min(1,dt*7);
  // lean follows the sideways speed gently, so the sled and the first-person view swing smoothly into turns
  lean+=(pl.vx-lean)*Math.min(1,dt*3.5);
+ const fov=baseFov+(pl.boost>0?12*Math.min(1,pl.boost):0);if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*5);camera.updateProjectionMatrix();}
  sled.position.set(pl.x,pl.h,pl.z);
  body.rotation.set(state==='crash'?pl.spin*.3:pitch,-lean*.014,state==='crash'?pl.spin:-lean*.024);
  if(state==='crash')body.position.y=Math.sin(Math.min(1,crashT)*Math.PI)*1.2;else body.position.y=0;
@@ -255,7 +265,7 @@ function render(dt){
 
 // ================= MENUS =================
 const panel=document.getElementById('panel'),pbox=document.getElementById('pbox');
-const KEYS_HTML=`<div class="keys">${'ontouchstart' in window?'<b>◀ ▶</b> steer &nbsp; · &nbsp; <b>JUMP</b> to hop<br>':''}<b>← →</b> or <b>A D</b> — steer &nbsp; · &nbsp; <b>Space</b> or <b>↑</b> — jump<br><b>P</b> pause &nbsp; · &nbsp; <b>M</b> mute<br>Jump the <b>rocks</b> and <b>little firs</b> (+25 each). The <b>big pines</b> and <b>boulders</b> are too big: steer around them.</div>`;
+const KEYS_HTML=`<div class="keys">${'ontouchstart' in window?'<b>◀ ▶</b> steer &nbsp; · &nbsp; <b>JUMP</b> to hop<br>':''}<b>← →</b> or <b>A D</b> — steer &nbsp; · &nbsp; <b>Space</b> or <b>↑</b> — jump<br><b>P</b> pause &nbsp; · &nbsp; <b>M</b> mute<br>Jump the <b>rocks</b> and <b>little firs</b> (+25 each). The <b>big pines</b> and <b>boulders</b> are too big: steer around them. Hit a <b>yellow boost box</b> to fly high and speed ahead (+50)!</div>`;
 function showMenu(){state='menu';panel.style.display='flex';
  pbox.innerHTML=`<h1>SLED RUSH</h1><div class="ver">${VERSION}</div><p>Race down the mountain as far as you can. It gets faster the further you go!</p>${KEYS_HTML}<div class="go" id="go">Start ▶</div><p class="small" style="font-size:13px;opacity:.7">or press Space</p>`;}
 function gameOver(){state='over';const s=score(),nb=s>best;if(nb){best=s;try{localStorage.setItem(BKEY,best);}catch(e){}}
@@ -279,7 +289,7 @@ function hold(id,on,off){const b=document.getElementById(id);b.addEventListener(
  b.addEventListener('touchend',e=>{e.preventDefault();off&&off();},{passive:false});b.addEventListener('touchcancel',()=>off&&off());}
 hold('tl',()=>keys.l=true,()=>keys.l=false);hold('tr',()=>keys.r=true,()=>keys.r=false);hold('tj',()=>{if(state==='play')jump();});
 addEventListener('blur',()=>{keys.l=keys.r=false;if(state==='play')pause();});
-function resize(){const w=innerWidth,h=innerHeight;camera.aspect=w/h;camera.fov=w<h?90:72;camera.updateProjectionMatrix();if(renderer)renderer.setSize(w,h,false);}
+function resize(){const w=innerWidth,h=innerHeight;camera.aspect=w/h;baseFov=w<h?90:72;camera.fov=baseFov;camera.updateProjectionMatrix();if(renderer)renderer.setSize(w,h,false);}
 addEventListener('resize',resize);resize();
 
 // ================= LOOP =================
@@ -297,6 +307,8 @@ if(TEST){
  run('rock, jump',()=>addObs('rock',0,-30),jumpAt,false);
  run('rock, just miss the edge',()=>addObs('rock',SLED_W+.85+.15,-30,1),()=>{},false);
  run('rock, clip the edge',()=>addObs('rock',SLED_W+.85-.25,-30,1),()=>{},true);
+ {newRun();noSpawn=true;state='play';addObs('boost',0,-30);let t=0,top=0,fast=0;while(t<4&&state==='play'){update(1/60);t+=1/60;top=Math.max(top,P.y);fast=Math.max(fast,P.spd);}
+  out.push(`${state==='play'&&top>4&&fast>18+BOOST_SPD*.9?'PASS':'FAIL'} boost box: flew ${top.toFixed(1)} m high, top speed ${Math.round(fast*3.6)} km/h, ${state==='play'?'no crash':'crashed'}`);}
  run('fir, jump',()=>addObs('shrub',0,-30),jumpAt,false);
  run('pine, jump',()=>addObs('pine',0,-30),jumpAt,true);
  run('pine, steer right',()=>addObs('pine',0,-30),()=>{keys.r=true;},false);
@@ -308,7 +320,7 @@ if(TEST){
  while(t<90&&state==='play'){const L=lanes.find(l=>l.z<P.z-1),tx=L?L.x:P.x;
   keys.l=tx<P.x-.3;keys.r=tx>P.x+.3;
   update(1/60);render(1/60);t+=1/60;const g=terrain(P.x,P.z);lo=Math.min(lo,g);hi=Math.max(hi,g);sunk=Math.max(sunk,g-P.h);}
- out.push(`robot: ${Math.floor(P.dist)} m, ${P.jumps} jumps, ${P.hops} hill hops, score ${score()}, ${state==='play'?'still going':'crashed into '+crashBy} after ${t.toFixed(0)}s, objects=${obs.length}`);
+ out.push(`robot: ${Math.floor(P.dist)} m, ${P.jumps} jumps, ${P.hops} hill hops, ${P.boosts} boosts, score ${score()}, ${state==='play'?'still going':'crashed into '+crashBy} after ${t.toFixed(0)}s, objects=${obs.length}`);
  out.push(`${hi-lo>2&&sunk<.01?'PASS':'FAIL'} sled rides the hills: ground rose and fell ${(hi-lo).toFixed(1)} m, sled never below the snow (worst ${sunk.toFixed(3)} m)`);
  // after a long run, a new run must find the ground, flags and wall trees back at the top (bug: they used to stay far down the valley)
  newRun();render(1/60);const covered=z=>chunks.some(m=>Math.abs(m.userData.zc-z)<=CH/2);
