@@ -902,12 +902,16 @@ const tpOn=()=>TPV&&state==1;
 function tpToggle(){TPV=!TPV;TPC.on=0;try{localStorage.setItem('ppView',TPV?'third':'cockpit')}catch(e){}tpBtn()}
 function tpBtn(){const b=document.getElementById('camb');if(b)b.textContent=TPV?'VIEW: COCKPIT':'VIEW: 3RD PERSON'}
 function tpWorld(dt){const sv=[X,alt,Z,yaw,pitch,roll],j=PL().jet?1:0,D=TPC.D[j],h=TPC.H[j];
- if(!TPC.on){TPC.yaw=yaw;TPC.on=1}TPC.yaw+=Math.atan2(Math.sin(yaw-TPC.yaw),Math.cos(yaw-TPC.yaw))*Math.min(1,dt*5);
- const cp=pitch*.75,fx=Math.sin(TPC.yaw)*Math.cos(cp),fy=Math.sin(cp),fz=Math.cos(TPC.yaw)*Math.cos(cp),cr=sv[5]*.35;
+ // over the top of a loop the game flips yaw by half a turn: the camera flips with it instead of swinging all the way round
+ if(!TPC.on){TPC.yaw=yaw;TPC.on=1}let dy=Math.atan2(Math.sin(yaw-TPC.yaw),Math.cos(yaw-TPC.yaw));if(Math.abs(dy)>2.5){TPC.yaw+=Math.PI;dy=Math.atan2(Math.sin(yaw-TPC.yaw),Math.cos(yaw-TPC.yaw))}TPC.yaw+=dy*Math.min(1,dt*5);
+ // the game tilts its view up and down by sliding the picture (not a true rotation), so the camera stays a fixed flat distance behind
+ // and its height is set so your plane always sits at the same spot on screen, however steep you climb or dive
+ // (upside down after going over the top, the camera goes to the plane's roof side, so the plane stays at the same spot once the picture is flipped)
+ const cp=cl(pitch,-1.25,1.25),cr=lpf*Math.PI+(sv[5]-lpf*Math.PI)*.35;
  // world() draws its 2D parts inside a screen rotation by the camera roll, so points from P3 are turned the same way here
  const rp=p=>{const dx=p[0]-cx,dy=p[1]-H/2,c=Math.cos(-cr),s=Math.sin(-cr);return[cx+dx*c-dy*s,H/2+dx*s+dy*c,p[2]]};
- X=sv[0]-fx*D;Z=sv[2]-fz*D;alt=Math.max(sv[1]-fy*D+h,TH(X,Z)+4);yaw=TPC.yaw;pitch=cp;roll=cr;
- try{world();const ax=Math.sin(sv[3])*Math.cos(sv[4]),ay=Math.sin(sv[4]),az=Math.cos(sv[3])*Math.cos(sv[4]),a=P3&&P3(sv[0]+ax*900,sv[1]+ay*900,sv[2]+az*900);TPC.aim=a?rp(a):null;
+ X=sv[0]-Math.sin(TPC.yaw)*D;Z=sv[2]-Math.cos(TPC.yaw)*D;alt=Math.max(sv[1]+(lpf?.16*H*D/F-h:h)-D*Math.tan(cp),TH(X,Z)+4);yaw=TPC.yaw;pitch=cp;roll=cr;
+ try{world();const ax=Math.sin(sv[3])*Math.cos(sv[4]),ay=Math.sin(sv[4]),az=Math.cos(sv[3])*Math.cos(sv[4]),a=P3&&P3(sv[0]+ax*900,sv[1]+ay*900,sv[2]+az*900);TPC.aim=a?rp(a):null;{const p=P3&&P3(sv[0],sv[1],sv[2]);TPC.pp=p?rp(p):null}
   // the spinning propeller: a see-through disc with two blurred blades in front of the nose
   const n=!j&&P3&&P3(sv[0]+ax*20,sv[1]+ay*20,sv[2]+az*20);if(n){const q=rp(n),s=F/n[2]*7.5,b=t*40;ctx.fillStyle='rgba(40,40,40,.2)';ctx.beginPath();ctx.ellipse(q[0],q[1],s,s*.95,0,0,7);ctx.fill();
    ctx.strokeStyle='rgba(30,30,30,.35)';ctx.lineWidth=Math.max(1,s*.16);ctx.beginPath();for(const k of[0,Math.PI]){ctx.moveTo(q[0],q[1]);ctx.lineTo(q[0]+Math.cos(b+k)*s,q[1]+Math.sin(b+k)*s)}ctx.stroke()}}
