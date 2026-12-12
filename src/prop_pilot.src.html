@@ -646,7 +646,7 @@ function glGather(){for(const k in INST)INST[k].n=0;const ci=Math.floor(X/300),c
   else if(a.t<6){addI('G'+a.t,a.x,0,a.z,.7,a.h,0,0,0);if(a.t==2){const dx=X-a.x,dz=Z-a.z;addI('AAB',a.x,8.4,a.z,.7,Math.atan2(dx,dz),cl(Math.atan2(alt-8,Math.hypot(dx,dz)),.25,1.3),0,0)}else if(a.t==3)addI('DSH',a.x,26.6,a.z,.7,t*1.2+a.ph,-1,0,0);else if(a.t==5&&a.shut)addI('BDR',a.x,0,a.z,.7,a.h,0,0,0)}else if(a.t==10)addI('DEP',a.x,0,a.z,.7,a.h,0,0,0)}
  if(BASE)for(const w of BASE.w)addI('WALL',w[0],0,w[1],1,w[2],0,0,0);
  for(const b of balls)if(t>=(b.d||0))addI('BAL'+b.k,X+wr(b.x-X,6000),b.y,Z+wr(b.z-Z,6000),1,0,0,0,0);
- if(b2)for(const B of b2.f)addI('B2',B.x,B.y,B.z,1,B.h,0,B.bk,0);if(wm)for(const W of wm)addI('FF',W.x,W.y,W.z,1,W.hd,W.pt,W.bk,0);if(tpOn())addI(PL().jet?'FF':'PP',X,alt,Z,1,yaw,pitch,TPC.bk*roll,0)}
+ if(b2)for(const B of b2.f)addI('B2',B.x,B.y,B.z,1,B.h,0,B.bk,0);if(wm)for(const W of wm)addI('FF',W.x,W.y,W.z,1,W.hd,W.pt,W.bk,0); if(tpOn())addI(PL().jet?'FF':'PP',X,alt,Z,1,yaw,pitch,TPC.bk*roll,0)}
 const PROJ=`float f=d.x*R.x+d.z*R.y,l=d.x*R.y-d.z*R.x,dx=S.z*l,dy=(S.y-S.w)*f-S.z*d.y,rx=S.x*f+dx*R.z-dy*R.w,ry=S.w*f+dx*R.w+dy*R.z,n=1.,fa=40000.;gl_Position=vec4(rx*2./V.x-f,f-ry*2./V.y,f*(fa+n)/(fa-n)-2.*fa*n/(fa-n),f);`;
 function glModels(G){const g=G.g,MVS=`#version 300 es
 layout(location=0) in vec3 p;layout(location=1) in vec3 nm;layout(location=2) in vec3 cl;layout(location=3) in float gp;layout(location=4) in vec4 ip;layout(location=5) in vec4 ia;
@@ -897,21 +897,25 @@ function frame(ts){const pT=performance.now();autoQ(ts);if(FPS.t0){FPS.n++;const
 // ---- third-person view (C or the VIEW button): the camera rides behind and above your plane, which is drawn as a 3D model.
 // The world is drawn with the camera's position swapped in for the plane's, then put back. Minimal HUD: crosshair, hull and score.
 let TPV=(()=>{try{return localStorage.getItem('ppView')!=='cockpit'}catch(e){return true}})();
-const TPC={yaw:0,on:0,aim:null,bk:1,D:[78,105],H:[15,21]};
+const TPC={cy:0,cp:0,on:0,aim:null,pp:null,bk:1,D:[78,105],H:[15,21]};
 const tpOn=()=>TPV&&state==1;
 function tpToggle(){TPV=!TPV;TPC.on=0;try{localStorage.setItem('ppView',TPV?'third':'cockpit')}catch(e){}tpBtn()}
 function tpBtn(){const b=document.getElementById('camb');if(b)b.textContent=TPV?'VIEW: COCKPIT':'VIEW: 3RD PERSON'}
 function tpWorld(dt){const sv=[X,alt,Z,yaw,pitch,roll],j=PL().jet?1:0,D=TPC.D[j],h=TPC.H[j];
- // over the top of a loop the game flips yaw by half a turn: the camera flips with it instead of swinging all the way round
- if(!TPC.on){TPC.yaw=yaw;TPC.on=1}let dy=Math.atan2(Math.sin(yaw-TPC.yaw),Math.cos(yaw-TPC.yaw));if(Math.abs(dy)>2.5){TPC.yaw+=Math.PI;dy=Math.atan2(Math.sin(yaw-TPC.yaw),Math.cos(yaw-TPC.yaw))}TPC.yaw+=dy*Math.min(1,dt*5);
- // the game tilts its view up and down by sliding the picture (not a true rotation), so the camera stays a fixed flat distance behind
- // and its height is set so your plane always sits at the same spot on screen, however steep you climb or dive
- // (upside down after going over the top, the camera goes to the plane's roof side, so the plane stays at the same spot once the picture is flipped)
- const cp=cl(pitch,-1.25,1.25),cr=lpf*Math.PI+(sv[5]-lpf*Math.PI)*.35;
+ // The game draws its world with an upright picture plane (looking up or down slides the picture instead of tilting it), which stretches
+ // anything far above or below. So the camera never tilts far: it follows behind your plane, at most a little above or below it (its offset
+ // follows your climb or dive only up to about 30 degrees), always aims at your plane, and stays upright apart from a slight lean into banks.
+ // Your plane is drawn at its true angle, so in a steep climb you see it pointing up and away. The offset is smoothed, so it swings round
+ // gently in hard turns and over the top of a loop.
+ // (the offset's direction is smoothed as an angle, so the camera orbits round the plane at a steady distance and never passes under it)
+ const ps=cl(pitch,-.55,.55);if(!TPC.on){TPC.cy=yaw;TPC.cp=ps;TPC.on=1}else{const k=Math.min(1,dt*5);TPC.cy+=Math.atan2(Math.sin(yaw-TPC.cy),Math.cos(yaw-TPC.cy))*k;TPC.cp+=(ps-TPC.cp)*k}
+ X=sv[0]-Math.sin(TPC.cy)*Math.cos(TPC.cp)*D;Z=sv[2]-Math.cos(TPC.cy)*Math.cos(TPC.cp)*D;alt=Math.max(sv[1]-Math.sin(TPC.cp)*D+h,TH(X,Z)+4);
+ const tx=sv[0]-X,ty=sv[1]+h*.45-alt,tz=sv[2]-Z,cr=Math.sin(sv[5])*.3;
  // world() draws its 2D parts inside a screen rotation by the camera roll, so points from P3 are turned the same way here
  const rp=p=>{const dx=p[0]-cx,dy=p[1]-H/2,c=Math.cos(-cr),s=Math.sin(-cr);return[cx+dx*c-dy*s,H/2+dx*s+dy*c,p[2]]};
- X=sv[0]-Math.sin(TPC.yaw)*D;Z=sv[2]-Math.cos(TPC.yaw)*D;alt=Math.max(sv[1]+(lpf?.16*H*D/F-h:h)-D*Math.tan(cp),TH(X,Z)+4);yaw=TPC.yaw;pitch=cp;roll=cr;
- try{world();const ax=Math.sin(sv[3])*Math.cos(sv[4]),ay=Math.sin(sv[4]),az=Math.cos(sv[3])*Math.cos(sv[4]),a=P3&&P3(sv[0]+ax*900,sv[1]+ay*900,sv[2]+az*900);TPC.aim=a?rp(a):null;{const p=P3&&P3(sv[0],sv[1],sv[2]);TPC.pp=p?rp(p):null}
+ yaw=Math.atan2(tx,tz);pitch=cl(Math.atan2(ty,Math.hypot(tx,tz)),-.8,.8);roll=cr;
+ try{world();const ax=Math.sin(sv[3])*Math.cos(sv[4]),ay=Math.sin(sv[4]),az=Math.cos(sv[3])*Math.cos(sv[4]),a=null;TPC.aim=null;// crosshair: the farthest point along your gun line (300, 150 or 60 m ahead) that is on screen
+  for(const d of[300,150,60]){const p=P3&&P3(sv[0]+ax*d,sv[1]+ay*d,sv[2]+az*d);if(!p)continue;const q=rp(p);TPC.aim=q;if(q[1]>140&&q[1]<H-40&&q[0]>40&&q[0]<W-40)break}{const p=P3&&P3(sv[0],sv[1],sv[2]);TPC.pp=p?rp(p):null}
   // the spinning propeller: a see-through disc with two blurred blades in front of the nose
   const n=!j&&P3&&P3(sv[0]+ax*20,sv[1]+ay*20,sv[2]+az*20);if(n){const q=rp(n),s=F/n[2]*7.5,b=t*40;ctx.fillStyle='rgba(40,40,40,.2)';ctx.beginPath();ctx.ellipse(q[0],q[1],s,s*.95,0,0,7);ctx.fill();
    ctx.strokeStyle='rgba(30,30,30,.35)';ctx.lineWidth=Math.max(1,s*.16);ctx.beginPath();for(const k of[0,Math.PI]){ctx.moveTo(q[0],q[1]);ctx.lineTo(q[0]+Math.cos(b+k)*s,q[1]+Math.sin(b+k)*s)}ctx.stroke()}}
