@@ -207,7 +207,7 @@ const fighters=[];
 const R_=.38,TALL=1.8,GRAV=22;
 function groundAt(x,z,y){
  let g=H(x,z);
- nearObs(x,z,1,o=>{if(o.t)return;if(x>o.x0-R_*.6&&x<o.x1+R_*.6&&z>o.z0-R_*.6&&z<o.z1+R_*.6&&o.y1<=y+.5&&o.y1>g)g=o.y1});
+ nearObs(x,z,1,o=>{if(o.t===1)return;if(o.t===2){if(x>o.x0-R_*.6&&x<o.x1+R_*.6&&z>o.z0-R_*.6&&z<o.z1+R_*.6){const rh=roofH(o,clamp(x,o.x0,o.x1),clamp(z,o.z0,o.z1));if(rh<=y+.5&&rh>g)g=rh}return}if(x>o.x0-R_*.6&&x<o.x1+R_*.6&&z>o.z0-R_*.6&&z<o.z1+R_*.6&&o.y1<=y+.5&&o.y1>g)g=o.y1});
  return g;
 }
 function newFighter(isPlayer,name,outfit){
@@ -225,6 +225,12 @@ function moveBody(f,dt){
   f.x+=f.vx*h;f.z+=f.vz*h;f.y+=f.vy*h;
   // walls
   nearObs(f.x,f.z,2,o=>{
+   if(o.t===2){
+    if(f.x<o.x0-R_||f.x>o.x1+R_||f.z<o.z0-R_||f.z>o.z1+R_)return;
+    const rh=roofH(o,clamp(f.x,o.x0,o.x1),clamp(f.z,o.z0,o.z1));
+    if(f.y>=rh-.45||f.y+TALL<rh-.32)return;                 // standing on it, or underneath it
+    if(f.vy>0&&f.y<rh-1){f.y=rh-.32-TALL;f.vy=0}else if(rh-f.y<.9){f.y=rh;if(f.vy<0)f.vy=0}
+    return}
    if(o.t){if(f.y>=o.y1-.3||f.y+TALL<=o.y0)return;const dx=f.x-o.x,dz=f.z-o.z,d=hypot(dx,dz),m=o.r+R_;if(d<m&&d>1e-6){f.x=o.x+dx/d*m;f.z=o.z+dz/d*m}return}
    if(f.y>=o.y1-.45||f.y+TALL<=o.y0)return;
    const nx=clamp(f.x,o.x0,o.x1),nz=clamp(f.z,o.z0,o.z1),dx=f.x-nx,dz=f.z-nz,d=hypot(dx,dz);
