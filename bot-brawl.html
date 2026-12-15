@@ -39,7 +39,7 @@ button:hover,button:focus-visible{background:#4fe0bb;outline:none}
   <div class="how">
    <b>W A S D</b><span>Move (arrow keys work too)</span>
    <b>Mouse</b><span>Aim</span>
-   <b>Click</b><span>Shoot (hold for auto-fire)</span>
+   <b>Click</b><span>Shoot (semi-auto: one shot per click)</span>
    <b>Space</b><span>Dash (dodges bullets)</span>
    <b>P / Esc</b><span>Pause</span>
    <b>M</b><span>Sound on / off</span>
@@ -73,7 +73,7 @@ button:hover,button:focus-visible{background:#4fe0bb;outline:none}
 
 <script>
 'use strict';
-const VERSION='Soldiers fix, Dec 15 2026';
+const VERSION='Auto-fire enemies, Dec 15 2026';
 const $=id=>document.getElementById(id);
 $('ver').textContent=VERSION;
 const cv=$('cv'),ctx=cv.getContext('2d');
@@ -104,7 +104,7 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY});
-cv.addEventListener('mousedown',e=>{if(e.button===0){mdown=true;audio()}});
+cv.addEventListener('mousedown',e=>{if(e.button===0){mdown=true;audio();if(state==='play'&&player.cd<=0)shoot()}});
 addEventListener('mouseup',e=>{if(e.button===0)mdown=false});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mdown=false;if(state==='play')togglePause()});
@@ -161,18 +161,17 @@ function newGame(){
 
 /* ---------- bot types ---------- */
 const TYPES={
- rolly:{name:'Brawler', hp:30, r:16,spd:120,col:'#d9463b',uni:'#8a4a3c',vest:'#5e2f26',pts:100,dmg:14,gun:'none'},            // runs at you and punches
- buzz: {name:'Scout',   hp:18, r:14,spd:190,col:'#e0b84a',uni:'#b8955a',vest:'#7d6236',pts:120,dmg:6,keep:170,fire:1.1,gun:'smg'}, // fast, zig-zags, light shots
- zap:  {name:'Rifleman',hp:42, r:16,spd:85, col:'#9b6ce8',uni:'#55597f',vest:'#353852',pts:180,dmg:10,keep:290,fire:1.7,gun:'rifle'}, // keeps distance, shoots
- tank: {name:'Heavy',   hp:170,r:24,spd:55, col:'#e8743f',uni:'#4d4d4d',vest:'#2e2e2e',pts:400,dmg:20,keep:220,fire:2.3,gun:'minigun'}, // big, 3-shot spread
+ rolly:{name:'Brawler', hp:30, r:16,spd:120,col:'#d9463b',uni:'#8a4a3c',vest:'#5e2f26',pts:100,dmg:4,bump:8,keep:120,fire:1.8,burst:4,rate:.11,spread:.14,bspd:360,gun:'smg'},    // rushes in close, sprays an SMG
+ buzz: {name:'Scout',   hp:18, r:14,spd:190,col:'#e0b84a',uni:'#b8955a',vest:'#7d6236',pts:120,dmg:4,bump:6,keep:170,fire:1.5,burst:5,rate:.09,spread:.16,bspd:390,gun:'smg'},   // fast, zig-zags
+ zap:  {name:'Rifleman',hp:42, r:16,spd:85, col:'#9b6ce8',uni:'#55597f',vest:'#353852',pts:180,dmg:6,bump:8,keep:290,fire:2.0,burst:5,rate:.13,spread:.06,bspd:430,gun:'rifle'}, // keeps distance, accurate
+ tank: {name:'Heavy',   hp:170,r:24,spd:55, col:'#e8743f',uni:'#4d4d4d',vest:'#2e2e2e',pts:400,dmg:5,bump:14,keep:220,fire:3.0,burst:14,rate:.07,spread:.3,bspd:330,gun:'minigun'}, // big, long minigun bursts
  boss: {name:'Commander',hp:900,r:34,spd:60,col:'#e84a5f',uni:'#2a2a2e',vest:'#151517',pts:3000,dmg:26,keep:260,fire:1.3,gun:'minigun'}
 };
 const TAGS=['xX_Sniper_Xx','NoobSlayer','TacoCat','Bot_Jake','ZeroChill','PixelPete','Captain404','LagMaster','SirShootsALot','QuickScope','Bot_Mia','Ghosty','DinoDan','Bot_Ava','Sweaty_Steve','RNGesus','Bot_Leo','CampKing','Bot_Zoe','PewPewPaul'];
 function nextWave(){
  wave++;banner='WAVE '+wave;bannerT=2.2;
  const list=[];
- if(wave%5===0){list.push('boss');for(let i=0;i<wave;i++)list.push(Math.random()<.5?'rolly':'buzz');}
- else{
+ {
   const n=4+wave*2;
   for(let i=0;i<n;i++){
    const r=Math.random();
@@ -185,13 +184,12 @@ function nextWave(){
   do{x=rnd(60,W-60);y=rnd(60,H-60);k++}while(k<80&&(dist2(x,y,player.x,player.y)<420*420||hitsWall(x,y,TYPES[t].r+6)));
   spawns.push({x,y,t,delay:.6+i*.25+(t==='boss'?.8:0),age:0});
  });
- if(wave%5===0)flash('THE COMMANDER HAS ENTERED THE ARENA!');
 }
 function freeTag(){const used=new Set(bots.map(b=>b.tag)),free=TAGS.filter(t=>!used.has(t)),pool=free.length?free:TAGS;let t=pool[Math.random()*pool.length|0];if(!free.length)t+=(Math.random()*90+10|0);return t}
 function addBot(s){
  const T=TYPES[s.t],hpMul=1+Math.max(0,wave-1)*.08;
  bots.push({t:s.t,x:s.x,y:s.y,vx:0,vy:0,r:T.r,hp:T.hp*hpMul,max:T.hp*hpMul,spd:T.spd*(1+Math.min(.4,wave*.02)),
-  fire:T.fire?rnd(.8,T.fire+.5):0,ang:0,hit:0,ph:Math.random()*TAU,walk:0,punch:0,tag:s.t==='boss'?'THE COMMANDER':freeTag()});
+  fire:T.fire?rnd(.8,T.fire+.5):0,ang:0,hit:0,ph:Math.random()*TAU,walk:0,punch:0,shots:0,shotT:0,tag:freeTag()});
  burst(s.x,s.y,'#9ff',14,160);
 }
 
@@ -225,9 +223,9 @@ function shoot(){
  const p=player,spread=p.triple>0?[-.17,0,.17]:[0];
  for(const s of spread){
   const a=p.ang+s+rnd(-.03,.03),gx=p.x+Math.cos(p.ang)*32-Math.sin(p.ang)*3,gy=p.y+Math.sin(p.ang)*32+Math.cos(p.ang)*3;
-  bullets.push({x:gx,y:gy,vx:Math.cos(a)*820,vy:Math.sin(a)*820,r:5,dmg:p.rapid>0?9:14,me:1,life:1.1});
+  bullets.push({x:gx,y:gy,vx:Math.cos(a)*820,vy:Math.sin(a)*820,r:5,dmg:16,me:1,life:1.1});
  }
- p.cd=p.rapid>0?.075:.16;
+ p.cd=.09;
  parts.push({x:p.x+Math.cos(p.ang)*35-Math.sin(p.ang)*3,y:p.y+Math.sin(p.ang)*35+Math.cos(p.ang)*3,vx:0,vy:0,life:.06,max:.06,col:'#fff6a0',sz:9});
  beep(rnd(620,700),.06,'square',.025,220);
 }
@@ -248,8 +246,7 @@ function killBot(b){
  decals.push({x:b.x,y:b.y,r:b.r*1.3,a:Math.random()*TAU});if(decals.length>60)decals.shift();
  shake=Math.max(shake,b.t==='boss'?22:b.t==='tank'?10:4);boom(b.t==='boss'||b.t==='tank');
  const roll=Math.random(),chance=b.t==='boss'?1:b.t==='tank'?.5:.13;
- if(roll<chance){const k=['heart','rapid','triple','shield'][Math.random()*4|0];pickups.push({x:b.x,y:b.y,k,life:12,t:0})}
- if(b.t==='boss'){for(let i=0;i<3;i++)pickups.push({x:b.x+rnd(-50,50),y:b.y+rnd(-50,50),k:['heart','rapid','triple'][i],life:14,t:0});flash('COMMANDER ELIMINATED!')}
+ if(roll<chance){const k=Math.random()<.55?'heart':'triple';pickups.push({x:b.x,y:b.y,k,life:12,t:0})}
 }
 
 /* ---------- update ---------- */
@@ -265,7 +262,6 @@ function update(dt){
  p.x+=p.vx*dt;p.y+=p.vy*dt;pushOut(p);
  if(il)p.walk+=dt*11;
  p.cd-=dt;p.dashCd-=dt;p.inv-=dt;p.hurt-=dt;p.rapid-=dt;p.triple-=dt;
- if(mdown&&p.cd<=0)shoot();
  comboT-=dt;if(comboT<=0)combo=0;
 
  // spawn markers turn into bots
@@ -281,16 +277,11 @@ function update(dt){
    tx=dx/d*want+(-dy/d)*side*.8;ty=dy/d*want+(dx/d)*side*.8;
    if(b.t==='buzz'){const w=Math.sin(b.ph*5)*1.2;tx+=-dy/d*w;ty+=dx/d*w}
    b.fire-=dt;
-   if(b.fire<=0&&d<650){
-    b.fire=T.fire*rnd(.85,1.15);
-    if(b.t==='zap'){enemyShot(b,b.ang,320,6);beep(900,.08,'triangle',.02,500)}
-    else if(b.t==='buzz'){enemyShot(b,b.ang+rnd(-.12,.12),380,4);beep(1100,.05,'square',.015,700)}
-    else if(b.t==='tank'){for(const s of[-.22,0,.22])enemyShot(b,b.ang+s,260,9);beep(200,.15,'square',.03,100)}
-    else{ // boss: ring + aimed burst, alternating
-     if((b.ph|0)%2){for(let k=0;k<18;k++)enemyShot(b,k/18*TAU+b.ph,220,9)}else{for(const s of[-.3,-.15,0,.15,.3])enemyShot(b,b.ang+s,330,9)}
-     shake=Math.max(shake,4);beep(120,.25,'sawtooth',.05,60);
-    }
-   }
+   if(b.fire<=0&&!b.shots&&d<650)b.shots=T.burst;          // start a burst
+   if(b.shots>0){b.shotT-=dt;
+    if(b.shotT<=0){b.shotT=T.rate;b.shots--;enemyShot(b,b.ang+rnd(-T.spread,T.spread),T.bspd,b.t==='tank'?6:4.5);
+     beep(b.t==='tank'?260:b.t==='zap'?820:1050,.05,'square',.012,b.t==='tank'?120:500);
+     if(!b.shots)b.fire=T.fire*rnd(.85,1.2)}}               // reload pause
   }
   // steer around nearby walls
   for(const o of walls){if(o.b)continue;const nx=clamp(b.x,o.x,o.x+o.w),ny=clamp(b.y,o.y,o.y+o.h),ox=b.x-nx,oy=b.y-ny,od=Math.hypot(ox,oy);
@@ -301,7 +292,7 @@ function update(dt){
   b.vx+=(tx/tl*b.spd-b.vx)*acc;b.vy+=(ty/tl*b.spd-b.vy)*acc;
   b.x+=b.vx*dt;b.y+=b.vy*dt;pushOut(b);
   // bump damage
-  if(dist2(b.x,b.y,p.x,p.y)<(b.r+p.r)*(b.r+p.r)){hurtPlayer(T.dmg,b.x,b.y);b.punch=.2;const a=Math.atan2(b.y-p.y,b.x-p.x);b.vx=Math.cos(a)*220;b.vy=Math.sin(a)*220}
+  if(dist2(b.x,b.y,p.x,p.y)<(b.r+p.r)*(b.r+p.r)){hurtPlayer(T.bump,b.x,b.y);const a=Math.atan2(b.y-p.y,b.x-p.x);b.vx=Math.cos(a)*220;b.vy=Math.sin(a)*220}
  }
 
  // bullets
