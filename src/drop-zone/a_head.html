@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drop Zone</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232a7fd6'/%3E%3Cpath d='M10 30C14 14 50 14 54 30z' fill='%23ffb02e'/%3E%3Cpath d='M12 30l20 18 20-18M32 30v18' stroke='%23fff' stroke-width='2.5' fill='none'/%3E%3Ccircle cx='32' cy='50' r='5' fill='%23111'/%3E%3C/svg%3E">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#gl,#fx{position:fixed;inset:0;width:100%;height:100%;display:block}
+#fx{pointer-events:none;z-index:2}
+.hide{display:none!important}
+/* ---------- menus ---------- */
+.scr{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;overflow:auto}
+#menu{background:radial-gradient(ellipse at 50% 0%,rgba(42,127,214,.55),rgba(6,12,28,.92) 70%)}
+#pause,#results,#mapScr{background:rgba(5,10,20,.72)}
+.panel{background:rgba(14,20,34,.94);border:1px solid #2c3a55;border-radius:18px;padding:26px 30px;max-width:760px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.6);text-align:center}
+h1{margin:0;font-size:64px;line-height:1;font-weight:900;letter-spacing:.04em;text-transform:uppercase;font-style:italic}
+h1 span{color:#ffb02e}
+.ver{color:#7d8aa5;font-size:12px;margin-top:6px}
+.tag{color:#b8c4da;margin:8px 0 18px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;text-align:left;margin:10px 0 18px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}h1{font-size:44px}}
+.box{background:#0d1424;border:1px solid #24314b;border-radius:12px;padding:12px 14px}
+.box h3{margin:0 0 8px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#7fb4ff}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13.5px;color:#cdd6e6}
+.keys b{justify-self:end;background:#1b2540;border:1px solid #33456b;border-radius:5px;padding:0 6px;font-size:12px;color:#fff;white-space:nowrap}
+.outfits{display:flex;flex-wrap:wrap;gap:8px}
+.outfit{width:58px;height:70px;border-radius:10px;border:2px solid #2a3a5a;background:#121b30;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:4px;box-sizing:border-box;font-size:10.5px;color:#b9c4d8;position:relative;overflow:hidden}
+.outfit i{position:absolute;top:8px;width:22px;height:22px;border-radius:50%}
+.outfit u{position:absolute;top:30px;width:30px;height:20px;border-radius:6px 6px 3px 3px}
+.outfit.on{border-color:#ffb02e;box-shadow:0 0 0 2px rgba(255,176,46,.35)}
+label.row{display:flex;align-items:center;gap:10px;margin:10px 0 0;font-size:13.5px;color:#cdd6e6}
+label.row input[type=range]{flex:1}
+select{background:#1b2540;color:#fff;border:1px solid #33456b;border-radius:6px;padding:3px 6px;font:inherit}
+.btn{font:inherit;font-weight:900;font-size:20px;letter-spacing:.06em;padding:13px 46px;border:0;border-radius:999px;background:#ffb02e;color:#1a1200;cursor:pointer;font-style:italic;text-transform:uppercase}
+.btn:hover,.btn:focus-visible{background:#ffc75e;outline:none}
+.btn.alt{background:#24314b;color:#fff}.btn.alt:hover{background:#30416a}
+.stats{display:flex;justify-content:center;gap:28px;margin:14px 0 6px;color:#9fb0cc;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.stats b{display:block;font-size:26px;color:#fff;letter-spacing:0}
+.home{display:inline-block;margin-top:14px;color:#9fb0cc;text-decoration:none;font-size:14px}.home:hover{color:#ffb02e}
+#err{color:#ff8a7a;margin-top:10px}
+/* ---------- in-game HUD ---------- */
+#hud{position:fixed;inset:0;z-index:3;pointer-events:none}
+#feed{position:absolute;left:16px;top:16px;width:380px;font-size:13.5px}
+#feed div{background:rgba(0,0,0,.45);padding:3px 9px;border-radius:6px;margin-bottom:4px;width:max-content;max-width:100%;transition:opacity .6s}
+#feed .me{background:rgba(255,176,46,.35)}
+#feed em{font-style:normal;color:#9fb0cc}
+#mini{position:absolute;right:16px;top:16px;width:190px;height:190px;border-radius:12px;border:2px solid rgba(255,255,255,.35);background:#0b3a63}
+#info{position:absolute;right:16px;top:214px;width:190px;display:flex;justify-content:space-between;font-weight:800;font-size:15px;text-shadow:0 1px 3px #000}
+#where{position:absolute;right:16px;top:238px;width:190px;text-align:center;font-size:12px;color:#d8e4ff;text-shadow:0 1px 3px #000;letter-spacing:.06em;text-transform:uppercase}
+#bars{position:absolute;left:16px;bottom:18px;width:300px}
+.bar{position:relative;height:20px;background:rgba(0,0,0,.5);border-radius:5px;overflow:hidden;margin-top:6px}
+.bar i{position:absolute;left:0;top:0;bottom:0;transition:width .15s}
+.bar span{position:absolute;left:8px;top:0;line-height:20px;font-weight:800;font-size:13px;text-shadow:0 1px 2px #000}
+#shBar i{background:linear-gradient(#5fc8ff,#2a8fe0)}#hpBar i{background:linear-gradient(#7cf07c,#36b336)}
+#slots{position:absolute;right:16px;bottom:18px;display:flex;gap:6px;align-items:flex-end}
+.slot{width:66px;height:66px;border-radius:9px;background:rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.18);position:relative;box-sizing:border-box;font-size:10.5px;font-weight:800;text-align:center;display:flex;align-items:center;justify-content:center;line-height:1.1;padding:3px}
+.slot.sel{border-color:#fff;transform:translateY(-6px);box-shadow:0 0 12px rgba(255,255,255,.35)}
+.slot .k{position:absolute;left:4px;top:2px;font-size:10px;color:#ddd}
+.slot .n{position:absolute;right:4px;bottom:2px;font-size:11px}
+#ammo{position:absolute;right:16px;bottom:100px;font-weight:900;font-size:30px;text-shadow:0 2px 4px #000;text-align:right}
+#ammo small{font-size:15px;color:#cfd8e8}
+#reserve{position:absolute;right:16px;bottom:140px;font-size:12px;color:#d6e0f0;text-shadow:0 1px 2px #000;text-align:right;line-height:1.5}
+#prompt{position:absolute;left:50%;top:62%;transform:translateX(-50%);background:rgba(0,0,0,.55);padding:6px 14px;border-radius:8px;font-weight:700;font-size:15px;white-space:nowrap}
+#prompt b{background:#fff;color:#000;border-radius:4px;padding:0 6px;margin-right:6px}
+#prog{position:absolute;left:50%;top:56%;transform:translateX(-50%);width:220px;text-align:center;font-size:13px;font-weight:700;text-shadow:0 1px 2px #000}
+#prog div{height:8px;background:rgba(0,0,0,.5);border-radius:4px;margin-top:4px;overflow:hidden}#prog i{display:block;height:100%;background:#ffb02e}
+#big{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:34px;font-weight:900;font-style:italic;text-transform:uppercase;text-shadow:0 3px 8px rgba(0,0,0,.7);text-align:center;white-space:nowrap}
+#big small{display:block;font-size:16px;font-style:normal;text-transform:none;font-weight:700;margin-top:4px}
+#alt{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);font-weight:800;font-size:16px;text-shadow:0 1px 3px #000}
+#toast{position:absolute;left:50%;top:70%;transform:translateX(-50%);font-weight:800;font-size:15px;color:#ffd66b;text-shadow:0 1px 3px #000}
+#bigmap{width:min(78vh,90vw);height:min(78vh,90vw);border-radius:14px;border:2px solid rgba(255,255,255,.4)}
+.res h2{margin:0;font-size:52px;font-weight:900;font-style:italic;text-transform:uppercase}
+.res h2.win{color:#ffb02e}
+.res .by{color:#b8c4da;margin:6px 0 4px}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="fx"></canvas>
+
+<div id="hud" class="hide">
+ <div id="feed"></div>
+ <canvas id="mini" width="380" height="380"></canvas>
+ <div id="info"><span id="alive">👤 26</span><span id="kills">💀 0</span></div>
+ <div id="where"></div>
+ <div id="bars">
+  <div class="bar" id="shBar"><i></i><span>0</span></div>
+  <div class="bar" id="hpBar"><i></i><span>100</span></div>
+ </div>
+ <div id="reserve"></div>
+ <div id="ammo"></div>
+ <div id="slots"></div>
+ <div id="prompt" class="hide"></div>
+ <div id="prog" class="hide"><span></span><div><i></i></div></div>
+ <div id="big" class="hide"></div>
+ <div id="alt" class="hide"></div>
+ <div id="toast" class="hide"></div>
+</div>
+
+<div class="scr" id="menu">
+ <div class="panel">
+  <h1>Drop <span>Zone</span></h1>
+  <div class="ver" id="ver"></div>
+  <p class="tag">Jump from the drop ship, loot up, and be the last one standing against 25 bots.</p>
+  <div class="cols">
+   <div class="box">
+    <h3>Your outfit</h3>
+    <div class="outfits" id="outfits"></div>
+    <label class="row">Mouse speed <input type="range" id="sens" min="0.3" max="2.5" step="0.05"> <span id="sensV"></span></label>
+    <label class="row">Graphics <select id="gfx"><option value="high">High</option><option value="low">Low (faster)</option></select></label>
+   </div>
+   <div class="box">
+    <h3>Controls</h3>
+    <div class="keys">
+     <b>W A S D</b><span>Move · <b>Shift</b> sprint · <b>Space</b> jump</span>
+     <b>Mouse</b><span>Look around</span>
+     <b>Left click</b><span>Shoot / use item</span>
+     <b>Right click</b><span>Aim (scope on snipers)</span>
+     <b>E</b><span>Pick up / open chest</span>
+     <b>1-5</b><span>Items · <b>Q</b> pickaxe · wheel scrolls</span>
+     <b>R</b><span>Reload · <b>G</b> drop item</span>
+     <b>M</b><span>Map · <b>Esc</b> pause</span>
+     <b>Space</b><span>Jump from the ship / open glider</span>
+    </div>
+   </div>
+  </div>
+  <button class="btn" id="play">Play</button>
+  <div id="err"></div>
+  <div class="stats"><div>Wins<b id="stWins">0</b></div><div>Matches<b id="stMatches">0</b></div><div>Best kills<b id="stKills">0</b></div></div>
+  <a class="home" href="/">&larr; More games</a>
+ </div>
+</div>
+
+<div class="scr hide" id="pause">
+ <div class="panel" style="max-width:420px">
+  <h2 style="margin:0 0 6px;font-size:34px;font-style:italic">PAUSED</h2>
+  <p class="tag">Click Resume to keep playing.</p>
+  <label class="row" style="justify-content:center">Mouse speed <input type="range" id="sens2" min="0.3" max="2.5" step="0.05"></label>
+  <p style="margin:20px 0 0"><button class="btn" id="resume">Resume</button></p>
+  <p style="margin:12px 0 0"><button class="btn alt" id="quit">Leave match</button></p>
+ </div>
+</div>
+
+<div class="scr hide" id="mapScr"><canvas id="bigmap" width="800" height="800"></canvas></div>
+
+<div class="scr hide" id="results">
+ <div class="panel res" style="max-width:520px">
+  <h2 id="resT"></h2>
+  <div class="by" id="resBy"></div>
+  <div class="stats"><div>Place<b id="resPlace"></b></div><div>Kills<b id="resKills"></b></div><div>Damage<b id="resDmg"></b></div><div>Survived<b id="resTime"></b></div></div>
+  <p style="margin:18px 0 0"><button class="btn" id="again">Play again</button></p>
+  <p style="margin:10px 0 0"><button class="btn alt" id="toMenu">Main menu</button></p>
+ </div>
+</div>
