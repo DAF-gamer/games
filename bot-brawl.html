@@ -73,7 +73,7 @@ button:hover,button:focus-visible{background:#4fe0bb;outline:none}
 
 <script>
 'use strict';
-const VERSION='Soldiers update, Dec 15 2026';
+const VERSION='Soldiers fix, Dec 15 2026';
 const $=id=>document.getElementById(id);
 $('ver').textContent=VERSION;
 const cv=$('cv'),ctx=cv.getContext('2d');
@@ -126,7 +126,7 @@ function boom(big){
 }
 
 /* ---------- game state ---------- */
-let deco=[],state='menu',player,bots,bullets,parts,pickups,texts,spawns,walls,decals;
+let deco=[],state='menu',player,bots=[],bullets=[],parts=[],pickups=[],texts=[],spawns=[],walls=[],decals=[];
 let score=0,wave=0,waveT=0,banner='',bannerT=0,shake=0,camX=0,camY=0,time=0,combo=0,comboT=0,msg='',msgT=0;
 let best=+(localStorage.getItem('botBrawlBest')||0);
 function showBest(){$('best').textContent=best?'Best score: '+best:''}
@@ -516,6 +516,7 @@ function drawMenuBg(){ // slowly drifting arena behind the menu
 /* ---------- loop ---------- */
 let last=performance.now();
 function frame(now){
+ requestAnimationFrame(frame); // ask for the next frame first so one bad frame can never freeze the game
  const dt=Math.min(.05,(now-last)/1000);last=now;
  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#161c22';ctx.fillRect(0,0,cv.width,cv.height);
  if(state==='menu'){drawMenuBg()}
@@ -524,7 +525,6 @@ function frame(now){
   else if(state==='over'){for(const q of parts){q.x+=q.vx*dt;q.y+=q.vy*dt;q.vx*=.9;q.vy*=.9;q.life-=dt}parts=parts.filter(q=>q.life>0);shake*=.9}
   drawWorld();drawHUD();
  }
- requestAnimationFrame(frame);
 }
 makeWalls();
 $('play').onclick=newGame;$('again').onclick=newGame;$('resume').onclick=togglePause;
