@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Fourth &amp; Goal</title>
 <style>
 /* Pixel fonts, embedded: Press Start 2P and VT323 (both SIL Open Font License) */
@@ -136,6 +136,35 @@ tr.me td{color:var(--acc)}
 .fsa-strip a.fsa-c{background:#000!important;border:3px solid var(--fc)!important;transition:none!important}
 .fsa-strip .fsa-d,.fsa-strip .fsa-m{font-size:17px!important}
 .fsa-cd em{font-family:PX!important;font-size:16px!important}
+/* touch controls */
+#tc{position:fixed;inset:0;pointer-events:none;z-index:28}
+body.touch #gl{touch-action:none}
+body.touch button,body.touch .qcard,body.touch .card{touch-action:manipulation}
+#stick{position:fixed;width:104px;height:104px;margin:-52px 0 0 -52px;border:3px dashed #fcfcfc;background:rgba(0,0,0,.25);display:none;align-items:center;justify-content:center}
+#stick.on{display:flex}
+#stick i{width:42px;height:42px;background:#f8b800;border:3px solid #000;outline:3px solid #fcfcfc}
+#stickhint{position:fixed;left:18px;bottom:16px;font-family:PX;font-size:9px;line-height:1.6;color:#fcfcfc;text-shadow:2px 2px 0 #000;opacity:.8}
+#tbtns{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:12px;display:flex;flex-direction:column-reverse;gap:10px;align-items:flex-end;pointer-events:auto}
+#tbtns button{min-width:128px;min-height:50px;font-size:12px;touch-action:none;user-select:none;-webkit-user-select:none}
+#tbtns button.big{min-width:150px;min-height:70px;font-size:16px}
+#tpause{position:fixed;left:max(10px,env(safe-area-inset-left));top:8px;pointer-events:auto;width:50px;height:44px;padding:0;font-size:14px}
+#rot{display:none;position:fixed;inset:0;background:#000;z-index:200;flex-direction:column;align-items:center;justify-content:center;gap:24px;text-align:center;font-family:PX;font-size:14px;line-height:2;color:#f8b800;padding:30px;pointer-events:auto}
+#rot i{display:block;width:44px;height:76px;border:4px solid #fcfcfc;animation:turn 1.6s steps(1) infinite}
+@keyframes turn{50%{transform:rotate(90deg)}}
+@media (orientation:portrait){body.touch #rot{display:flex}}
+body.touch #help,body.touch #tgbox,body.touch #log{display:none!important}
+@media (max-height:520px){
+ body{font-size:18px}
+ #hud{top:4px;font-size:9px;outline-width:2px} #hud .sc{font-size:14px;min-width:30px} #hud .mid{min-width:70px} #hud .mid .c{font-size:12px}
+ #hud .tm,#hud .mid,#hud .dd,#hud .pc,#hud .hot,#hud .wx{padding:3px 6px} #hud .dd{font-size:8px} #hud .dd small{font-size:14px}
+ .ov{padding:46px 6px 6px} .ov.screen{padding:6px} .panel{padding:10px 12px;box-shadow:6px 6px 0 #000}
+ h1{font-size:24px} h2{font-size:13px;margin-bottom:8px} h3{margin:8px 0 6px;font-size:9px} .sit .big{font-size:12px}
+ .panel .quick{gap:8px;grid-template-columns:repeat(4,1fr)} .qcard{padding:5px} .qcard canvas{height:auto} .qcard p{display:none} .qcard b{font-size:8px;margin:5px 0 0} .qcard .qk{font-size:10px;padding:3px 5px}
+ button{font-size:9px;padding:8px 9px}
+ #banner{top:20%} #banner .t{font-size:18px} #banner.big .t{font-size:28px;padding:8px 14px} #banner .s{font-size:20px}
+ .keys{font-size:16px;margin:6px auto} .callgrid{grid-template-columns:1fr 240px} #diag{width:240px;height:176px}
+ #flash{font-size:13px}
+}
 @media (max-width:900px){.callgrid{grid-template-columns:1fr}.teamgrid,.stand,.bracket{grid-template-columns:repeat(2,1fr)}.quick{grid-template-columns:repeat(2,1fr)}h1{font-size:28px}}
 </style>
 <!--fsa--><script data-game="fourth-and-goal">
@@ -990,6 +1019,7 @@ function carrierAI(p){
 function inputDir(){
   let f=0,r=0;
   if(keys.KeyW||keys.ArrowUp)f++;if(keys.KeyS||keys.ArrowDown)f--;if(keys.KeyD||keys.ArrowRight)r++;if(keys.KeyA||keys.ArrowLeft)r--;
+  if(TC.on&&Math.hypot(TC.dx,TC.dy)>0.25){f=-TC.dy;r=TC.dx;} // touch stick
   // top-down view: on offense the field runs left to right; on defense it is turned around
   const v=(P&&P.userDef)?-1:1;
   let x=v*f,z=v*r;const L=Math.hypot(x,z);return L?{x:x/L,z:z/L}:{x:0,z:0};
@@ -1615,7 +1645,7 @@ function showOffCall(){
     const {dd,on}=sitLine();
     const head=`<div class="sit"><span class="big">${dd}</span><span class="mut">Ball on ${on} · ${tOf(G.user).name} offense</span></div>`;
     if(!book){
-      o.innerHTML=`<div class="panel">${head}<h3>Pick a play: press 1-4</h3>
+      o.innerHTML=`<div class="panel">${head}<h3>${TOUCH?'Tap a play':'Pick a play: press 1-4'}</h3>
       <div class="quick">${sugg.map((id,i)=>{const p=PLAY[id];return `<div class="qcard" data-q="${i}" data-id="${id}"><span class="qk">${i+1}</span><canvas width="136" height="100"></canvas><b>${p.name}</b><p>${playDesc(p)}</p></div>`;}).join('')}</div>
       <div class="row" style="margin-top:14px"><button id="book">Full playbook (P)</button><button id="tob" ${G.to[G.user]>0&&G.clockRunning?'':'disabled'}>Timeout (${G.to[G.user]})</button>${replayBtn()}</div></div>`;
       o.querySelectorAll('.qcard').forEach(c=>{const p=PLAY[c.dataset.id];drawPlayDiagram(c.querySelector('canvas'),p,(p.tg||[]).slice(),false);c.onclick=()=>go(p,(p.tg||[]).slice(),false);});
@@ -1702,7 +1732,7 @@ function showDefCall(cpuCall){
     const {dd}=sitLine();const s=Math.round(G.spot);const on=s===50?'midfield':s<50?`their ${s}`:`your ${100-s}`;
     const head=`<div class="sit"><span class="big">${dd}</span><span class="mut">Ball on ${on} · ${tOf(G.user).name} defense vs ${tOf(G.poss).city}</span></div>`;
     if(!book){
-      o.innerHTML=`<div class="panel">${head}<h3>Call the defense: press 1-4</h3>
+      o.innerHTML=`<div class="panel">${head}<h3>${TOUCH?'Tap a defense':'Call the defense: press 1-4'}</h3>
       <div class="quick">${sugg.map((n,i)=>`<div class="qcard" data-q="${i}" data-n="${n}"><span class="qk">${i+1}</span><canvas width="136" height="100"></canvas><b>${n}</b><p>${DEFCALLS[n].desc}</p></div>`).join('')}</div>
       <div class="row" style="margin-top:14px"><button id="book">All coverages (P)</button><button id="tob" ${G.to[G.user]>0&&G.clockRunning?'':'disabled'}>Timeout (${G.to[G.user]})</button>${replayBtn()}</div></div>`;
       o.querySelectorAll('.qcard').forEach(c=>{drawDefDiagram(c.querySelector('canvas'),c.dataset.n,false);c.onclick=()=>go(c.dataset.n,false);});
@@ -1850,13 +1880,13 @@ function showTitle(){
   <div class="row c">${has?`<button class="pri" id="cont">Continue season</button>`:''}<button ${has?'':'class="pri"'} id="nl">New season</button><button id="drill">2-minute drill</button></div>
   <p class="mut" style="font-size:18px">2-minute drill: down late, 2:00 left, your ball. Score before the clock hits zero.${best?` Best run: ${best}.`:''}</p>
   ${qlenOpts()}
-  <div class="opts"><button id="snd">Sound: ${muted?'off':'on'}</button></div>
-  <div class="keys"><b>Offense</b><span>Press <b>1-4</b> to pick a play. <b>SPACE</b> snaps, <b>1 2 3</b> throw. Running: <b>SPACE</b> spin, <b>X</b> dive, <b>C</b> stiff-arm.</span><b>Defense</b><span>Pick a coverage, then steer your player (<b>TAB</b> switches, <b>SPACE</b> dives or jumps).</span><b>Hot streak</b><span>Keep making plays and your team catches fire: faster and tougher.</span><b>Replay</b><span>Press <b>R</b> after a big play to watch it again.</span></div>
-  <p class="blink" style="font-family:PX;font-size:10px;color:var(--acc)">PRESS ENTER</p></div>`,true);
+  <div class="opts"><button id="snd">Sound: ${muted?'off':'on'}</button>${TOUCH&&document.fullscreenEnabled?'<button id="fs">Full screen</button>':''}</div>
+  ${TOUCH?`<div class="keys"><b>Move</b><span>Drag on the left side of the screen.</span><b>Offense</b><span>Tap a play card, then <b>SNAP</b>. Tap a numbered receiver button to throw. Running: <b>SPIN</b>, <b>DIVE</b>, <b>STIFF ARM</b>.</span><b>Defense</b><span>Tap a coverage, steer your player, tap <b>DIVE / JUMP</b> to tackle.</span><b>Replay</b><span>Tap <b>REPLAY</b> after a big play.</span></div>`:''}<div class="keys ${TOUCH?'hidden':''}"><b>Offense</b><span>Press <b>1-4</b> to pick a play. <b>SPACE</b> snaps, <b>1 2 3</b> throw. Running: <b>SPACE</b> spin, <b>X</b> dive, <b>C</b> stiff-arm.</span><b>Defense</b><span>Pick a coverage, then steer your player (<b>TAB</b> switches, <b>SPACE</b> dives or jumps).</span><b>Hot streak</b><span>Keep making plays and your team catches fire: faster and tougher.</span><b>Replay</b><span>Press <b>R</b> after a big play to watch it again.</span></div>
+  <p class="blink" style="font-family:PX;font-size:10px;color:var(--acc)">${TOUCH?'':'PRESS ENTER'}</p></div>`,true);
   if($('#cont'))$('#cont').onclick=showHub;
   $('#nl').onclick=()=>{if(league)return confirmNew();showTeamSelect();};
   $('#drill').onclick=()=>{hideOv();startDrill();};
-  $('#snd').onclick=()=>{toggleMute();showTitle();};
+  $('#snd').onclick=()=>{toggleMute();showTitle();};if($('#fs'))$('#fs').onclick=goFullscreen;
   wireQlen(showTitle);
 }
 function confirmNew(){
@@ -1933,6 +1963,54 @@ function startDrill(){
 }
 
 // ======================================================================
+// Touch controls for phones and tablets: drag on the left half of the screen to move,
+// buttons on the right change with the situation (snap, throw 1-2-3, spin, dive...)
+// ======================================================================
+const TOUCH=!NORENDER&&(/[?&]touch/.test(location.search)||window.FORCE_TOUCH===true||matchMedia('(pointer:coarse)').matches);
+const TC={on:false,id:null,ox:0,oy:0,dx:0,dy:0,sig:null};
+function tcInit(){
+  if(!TOUCH)return;document.body.classList.add('touch');
+  const d=document.createElement('div');d.id='tc';
+  d.innerHTML='<div id="stick"><i></i></div><div id="stickhint" class="hidden">DRAG HERE<br>TO MOVE</div><div id="tbtns"></div><button id="tpause" class="hidden">II</button><div id="rot"><i></i><div>TURN YOUR PHONE<br>SIDEWAYS</div></div>';
+  document.body.appendChild(d);
+  const st=$('#stick'),kn=st.firstChild,R=50;
+  addEventListener('pointerdown',e=>{
+    if(TC.id!=null||e.clientX>innerWidth*0.55||!G||!$('#ov').classList.contains('hidden'))return;
+    if(e.target.closest&&e.target.closest('button'))return;
+    TC.id=e.pointerId;TC.ox=e.clientX;TC.oy=e.clientY;TC.dx=TC.dy=0;TC.on=true;
+    st.style.left=e.clientX+'px';st.style.top=e.clientY+'px';st.classList.add('on');kn.style.transform='';e.preventDefault();
+  },{passive:false});
+  addEventListener('pointermove',e=>{if(e.pointerId!==TC.id)return;let x=e.clientX-TC.ox,y=e.clientY-TC.oy;const L=Math.hypot(x,y);if(L>R){x*=R/L;y*=R/L;}TC.dx=x/R;TC.dy=y/R;kn.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`;});
+  const end=e=>{if(e.pointerId!==TC.id)return;TC.id=null;TC.on=false;TC.dx=TC.dy=0;st.classList.remove('on');};
+  addEventListener('pointerup',end);addEventListener('pointercancel',end);
+  $('#tpause').onclick=()=>key('Escape');
+  $('#tbtns').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();sfx('menu');key(b.dataset.code);setTimeout(()=>key(b.dataset.code,true),80);});
+}
+function tcList(){
+  const ovOpen=!$('#ov').classList.contains('hidden');
+  if(!G||G.paused||REPLAY||ovOpen)return[];
+  if(P&&G.phase==='presnap'&&P.userOff)return[['SNAP','Space','#f8b800',1]];
+  if(P&&G.phase==='live'&&P.userOff){
+    const h=P.ball.state==='held'?P.ball.holder:null;
+    if(h===P.qb&&!P.qbRan&&P.off.type==='pass'&&!P.thrown)return P.targets.map((r,i)=>[`${i+1} ${SLOTLBL[r.slot]}`,'Digit'+(i+1),TGC[i]]).concat([['THROW AWAY','KeyT']]);
+    if(h&&h.team==='O')return[['SPIN','Space','#f8b800'],['DIVE','KeyX'],['STIFF ARM','KeyC']];
+    return[];
+  }
+  if(P&&P.userDef&&(G.phase==='presnap'||G.phase==='live'))return[['DIVE / JUMP','Space','#f8b800',1],['SWITCH','Tab']];
+  if(LASTREC&&LASTREC.f.length>3&&!(P&&P.live)&&G.phase!=='over')return[['REPLAY','KeyR']];
+  return[];
+}
+function updateTouch(){
+  if(!TOUCH)return;
+  const l=tcList(),sig=JSON.stringify(l);
+  $('#tpause').classList.toggle('hidden',!G||G.over||!!REPLAY||!$('#ov').classList.contains('hidden'));
+  $('#stickhint').classList.toggle('hidden',!(P&&(G.phase==='presnap'||G.phase==='live')&&(P.userOff||P.userDef))||TC.on);
+  if(sig===TC.sig)return;TC.sig=sig;
+  $('#tbtns').innerHTML=l.map(([t,c,col,big])=>`<button data-code="${c}" class="${big?'big':''}" ${col?`style="background:${col};color:#000"`:''}>${t}</button>`).join('');
+}
+function goFullscreen(){const el=document.documentElement;try{const p=el.requestFullscreen?el.requestFullscreen():el.webkitRequestFullscreen&&el.webkitRequestFullscreen();if(p&&p.then)p.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{});}catch(e){}}).catch(()=>{});}catch(e){}}
+
+// ======================================================================
 // Main loop
 // ======================================================================
 const STOPAT=(location.search.match(/stopat=([\w.]+)/)||[])[1];
@@ -1954,7 +2032,7 @@ function frame(now){
   if(DEMO)setTimeout(()=>frame(performance.now()),16);else requestAnimationFrame(frame);
   const raw=(now-lastT)/1000;lastT=now;const dt=Math.min(0.05,raw);
   let left=Math.min(raw,DEMO?5:0.25);while(left>1e-6){const s=Math.min(1/60,left);step(s);left-=s;}
-  updateHUD();render(dt);
+  updateHUD();render(dt);updateTouch();
 
   if(DEMO&&(window._fc=(window._fc||0)+1)%120===0)report(`DEMOHB fc=${window._fc} phase=${G&&G.phase} plays=${G&&G.st[0].plays+G.st[1].plays} sim=${simTime.toFixed(1)}`);
   if(DEMO&&STOPAT&&G&&G.paused&&!window._shot&&CV&&(window._pf=(window._pf||0)+1)>60){window._shot=1;report(document.getElementById("gl").toDataURL("image/jpeg",0.85));}
@@ -2001,7 +2079,7 @@ function robotAct(){
   if(h&&h.team==="O"){keys.KeyW=true;keys.KeyA=Math.random()<0.1;keys.KeyD=!keys.KeyA&&Math.random()<0.1;if(Math.random()<0.05)key("Space");}else{keys.KeyW=keys.KeyA=keys.KeyD=false;}
 }
 function boot(){
-  initPix();
+  initPix();tcInit();
   if(ROBOT){newLeague(0);const g=userGameThisWeek();startMatch(g.home,g.away,false,"robot");window._log=[];const ol=logp;logp=t=>{window._log.push(`[Q${G?G.q:"-"} ${G?fmtClock(G.clock):""}] ${t}`);ol(t);};let n=0;let hb2=0;const loop=()=>{if(++hb2%4===0)report(`RHB phase=${G&&G.phase} ov=${document.getElementById("ov").dataset.kind} q=${G&&G.q} clock=${G&&G.clock.toFixed(0)} score=${G&&G.score} poss=${G&&G.poss} P=${!!P} live=${P&&P.live} t=${P&&P.t.toFixed(1)} sim=${simTime.toFixed(0)}\n`+window._log.slice(-4).join("\n"));for(let i=0;i<3000&&!autoDone;i++){step(1/40);if(++n%8===0)robotAct();}if(!autoDone)setTimeout(loop,0);};loop();return;}
   if(AUTO){
     newLeague(0);const g=userGameThisWeek();startMatch(g.home,g.away,false,'test');
