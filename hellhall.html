@@ -58,6 +58,45 @@ body.fullscreen-mode h1,body.fullscreen-mode p.help{display:none}
 body.fullscreen-mode #wrap{width:min(100vw,160vh,160dvh);max-width:none;flex:none}
 body.fullscreen-mode canvas#c{width:100%;height:auto}
 body.fullscreen-mode #hud{width:min(100vw,160vh,160dvh);margin:0;padding:5px 8px;font-size:clamp(.75rem,1.5vw,1.1rem)}
+/* ---- phone / tablet: full-screen landscape layout and touch controls (body.touch) ---- */
+body.touch{padding:0;height:100vh;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.touch h1,body.touch p.help,body.touch #fullBtn{display:none}
+body.touch #wrap{position:fixed;inset:0;max-width:none}
+body.touch canvas#c{width:100%;height:100%;aspect-ratio:auto;border:0;touch-action:none}
+body.touch #hud{position:fixed;top:calc(72px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);padding:0;font:700 12px "Courier New",monospace;z-index:4;pointer-events:none;text-shadow:1px 1px 2px #000;white-space:nowrap}
+body.touch #stat{left:50%;top:calc(4px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:230px;padding:5px 18px 5px 8px;gap:4px}
+body.touch #mini{left:auto;right:calc(8px + env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));width:84px;height:84px}
+body.touch #waveBanner{top:calc(96px + env(safe-area-inset-top,0px))}
+body.touch #msg{padding:12px calc(16px + env(safe-area-inset-right,0px)) 12px calc(16px + env(safe-area-inset-left,0px))}
+body.touch #msg b{font-size:1.6rem}body.touch #msg span{font-size:.9rem;line-height:1.4}
+.tchelp{margin-top:10px;max-width:34em;padding:8px 12px;border:1px solid #79513d;background:rgba(42,28,22,.85);font-size:.9rem;line-height:1.4;color:#ffd54a}
+#tc{display:none;position:absolute;inset:0;z-index:5;touch-action:none}
+body.touch.game-active #tc{display:block}
+#tcZone{position:absolute;inset:0;touch-action:none}
+#tcStick{position:absolute;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;border:3px solid rgba(255,255,255,.5);background:rgba(255,255,255,.08);pointer-events:none;display:none}
+#tcStick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,255,255,.45)}
+#tcStick.run{border-color:#ffd54a}#tcStick.run i{background:rgba(255,213,74,.7)}
+#tcHint{position:absolute;left:calc(70px + env(safe-area-inset-left,0px));bottom:40px;width:120px;height:120px;border-radius:50%;border:2px dashed rgba(255,255,255,.28);pointer-events:none;display:flex;align-items:center;justify-content:center;text-align:center;font:700 12px "Trebuchet MS",sans-serif;color:rgba(255,255,255,.55)}
+body.lefty #tcHint{left:auto;right:calc(70px + env(safe-area-inset-right,0px))}
+#tcPad{position:absolute;right:env(safe-area-inset-right,0px);bottom:env(safe-area-inset-bottom,0px);width:250px;height:240px;pointer-events:none}
+body.lefty #tcPad{right:auto;left:env(safe-area-inset-left,0px);transform:scaleX(-1)}body.lefty #tcPad b{transform:scaleX(-1)}
+.tcb{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;color:#fff;font:700 16px "Impact","Arial Black",sans-serif;letter-spacing:.04em;border:3px solid rgba(255,255,255,.85);background:rgba(0,0,0,.45);-webkit-tap-highlight-color:transparent}
+.tcb b{font-weight:700}
+.tcb.on{background:rgba(255,255,255,.35)}
+#tcFire{right:22px;bottom:26px;width:108px;height:108px;background:rgba(216,50,42,.75);font-size:20px}#tcFire.on{background:rgba(255,90,70,.9)}
+#tcRel{right:146px;bottom:18px;width:62px;height:62px;font-size:18px}
+#tcJump{right:40px;bottom:150px;width:58px;height:58px;font-size:22px}
+#tcPause{position:absolute;left:calc(10px + env(safe-area-inset-left,0px));top:calc(8px + env(safe-area-inset-top,0px));width:48px;height:42px;border-radius:10px;border:2px solid rgba(255,255,255,.6);background:rgba(0,0,0,.5);color:#fff;font:700 16px sans-serif;touch-action:none}
+#tcMenu{position:absolute;inset:0;z-index:8;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(10,5,4,.86);text-align:center;overflow-y:auto;touch-action:pan-y;padding:10px}
+#tcMenu.on{display:flex}
+#tcMenu b{font:700 1.8rem "Impact","Arial Black",sans-serif;color:var(--accent);letter-spacing:.06em}
+#tcMenu .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;color:var(--fg)}
+#tcMenu button{font:700 15px "Trebuchet MS",Verdana,sans-serif;color:var(--fg);background:#2a1c16;border:2px solid #5a3a2c;min-height:44px;min-width:44px;padding:6px 14px}
+#tcMenu button.big{font:700 1.3rem "Impact","Arial Black",sans-serif;color:#fff;background:#8a2a1c;border-color:#d8452a;padding:8px 40px}
+#tcMenu em{font-style:normal;min-width:3em;font-weight:700}
+#tcRot{display:none;position:fixed;inset:0;z-index:40;background:#120c0a;color:#e9d9c4;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;font:700 22px "Impact","Arial Black",sans-serif;letter-spacing:.04em;gap:12px}
+#tcRot small{font:15px "Trebuchet MS",Verdana,sans-serif;color:#bda58e;letter-spacing:0}
+@media (orientation:portrait){body.touch #tcRot{display:flex}}
 </style>
 <!--fsa--><script data-game="hellhall">
 (function(){
@@ -167,10 +206,10 @@ window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award
 <div id="stat"><div class="row"><span class="ic">&#10010;</span><div id="hpBar"><i id="hpTrail"></i><i id="hpFill"></i></div><span class="n" id="hpN">100</span></div><div class="row"><span class="ic" id="wpN">&#9646;</span><div id="mag"></div><span class="n" id="amN"></span></div><div id="spare"></div></div>
 <div id="fps"></div>
 <div id="waveBanner" aria-live="polite"></div>
-<div id="msg"><b>Survive the waves</b><span>Fight through ten waves of demons: 12 in wave 1, 18 in wave 2, then 24 in every wave after that. From wave 4 on they hit harder every wave, so each new wave patches you up with 40 health. Clear each wave to bring on the next. Fight through an abandoned small town: Main Street, crashed cars, a strip mall, the housing district, and the big town square, all sealed inside a quarantine fence. WASD to move, mouse or arrow keys to turn, hold click or Space to fire. M mutes all sound, N turns the music on or off. Ammo is short: grab the glowing ammo crates on car hoods and out in the open (yellow on the minimap). Choose your weapon:</span><div class="pick"><button data-w="rifle"><strong>Assault rifle</strong>Full auto · 32-round magazine · 96 total rounds</button><button data-w="shotgun"><strong>Shotgun</strong>15-pellet blast · 5-shell tube · 15 total shells</button></div><small id="cred">Sound effects from OpenGameArt.org: gunshots by Tabasco / Vincent Sevedge (CC-BY 3.0), reloads by SpringySpringo, zombies by artisticdude and ianzazz (CC0). Music: "rocky musicloop" by johndekale (CC0).</small></div>
+<div id="msg"><b>Survive the waves</b><span>Fight through ten waves of demons: 12 in wave 1, 18 in wave 2, then 24 in every wave after that. From wave 4 on they hit harder every wave, so each new wave patches you up with 40 health. Clear each wave to bring on the next. Fight through an abandoned small town: Main Street, crashed cars, a strip mall, the housing district, and the big town square, all sealed inside a quarantine fence. WASD to move, mouse or arrow keys to turn, hold click to fire · Space to jump · V third person. M mutes all sound, N turns the music on or off. Ammo is short: grab the glowing ammo crates on car hoods and out in the open (yellow on the minimap). Choose your weapon:</span><div class="pick"><button data-w="rifle"><strong>Assault rifle</strong>Full auto · 32-round magazine · 96 total rounds</button><button data-w="shotgun"><strong>Shotgun</strong>15-pellet blast · 5-shell tube · 15 total shells</button></div><small id="cred">Sound effects from OpenGameArt.org: gunshots by Tabasco / Vincent Sevedge (CC-BY 3.0), reloads by SpringySpringo, zombies by artisticdude and ianzazz (CC0). Music: "rocky musicloop" by johndekale (CC0).</small></div>
 </div>
 <div id="hud"><div id="kl">Wave 1/10 · 12 left</div></div>
-<p class="help">W/A/S/D move · mouse, trackpad or arrow keys look · hold click or Space to fire · press R to reload. Escape releases the cursor.</p>
+<p class="help">W/A/S/D move · double-tap W to sprint (3 s, then 5 s rest) · mouse, trackpad or arrow keys look · hold click to fire · Space to jump · V third person · press R to reload. Escape releases the cursor. On a phone or tablet: touch controls, play sideways.</p>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 <script>
 // Hellhall sound effects (AAC, mono 22 kHz), embedded so the game stays one file. Sources and licences: see the SOUND CREDITS comment in the game script.
@@ -1003,7 +1042,7 @@ function showCrate(a,v){a.on=v;a.g.visible=v;if(a.blob)a.blob.visible=v}
 function restockAmmo(){AMMO.forEach(function(a){showCrate(a,true)})}
 function updateAmmo(dt,t){AMMO.forEach(function(a,i){if(!a.on)return;a.f.position.y=(a.car?.1:.15)+.025*Math.sin(t*2.2+i);a.f.rotation.y=t*.8+i;
  if(Math.hypot(P.x-a.x,P.y-a.y)<a.r){showCrate(a,false);var add=MAG_SIZE[wp];P.reserve+=add;HM={t:'+'+add+(wp==='shotgun'?' SHELLS':' AMMO'),tm:.9};hudStat();sfx("pump",{rate:1.25,vol:.6})}})}
-function reset(){PEL=[];pitch=0;camKick=0;reloadActive=false;reloadElapsed=0;reloadDuration=0;reloadTarget=0;reloadLoaded=0;reloadCommitted=false;wave=1;waveDelay=-1;waveNotice=1.8;waveBanner.textContent='WAVE 1';waveBanner.style.display='block';P={x:START[0],y:START[1],a:Math.PI/2,hp:100,mag:MAG_SIZE[wp],reserve:TOTAL_AMMO[wp]-MAG_SIZE[wp]};if(window.FSArcade&&FSArcade.bonus()>=3)P.reserve+=MAG_SIZE[wp];blood.clear();dust.clear();makeWaveEnemies(WAVE_COUNTS[0]);restockAmmo();hudStat()}
+function reset(){sprT=0;sprLock=0;sprint=false;if(sprBar)sprBar.style.display='none';PEL=[];pitch=0;camKick=0;reloadActive=false;reloadElapsed=0;reloadDuration=0;reloadTarget=0;reloadLoaded=0;reloadCommitted=false;wave=1;waveDelay=-1;waveNotice=1.8;waveBanner.textContent='WAVE 1';waveBanner.style.display='block';P={x:START[0],y:START[1],a:Math.PI/2,hp:100,mag:MAG_SIZE[wp],reserve:TOTAL_AMMO[wp]-MAG_SIZE[wp]};if(window.FSArcade&&FSArcade.bonus()>=3)P.reserve+=MAG_SIZE[wp];blood.clear();dust.clear();makeWaveEnemies(WAVE_COUNTS[0]);restockAmmo();hudStat()}
 function kill(e){e.alive=false;var ax=e.x-P.x,ay=e.y-P.y,al=Math.hypot(ax,ay)||1,pow=wp==='shotgun'?1.6:1;ax/=al;ay/=al;e.kx=ax*6*pow;e.ky=ay*6*pow;e.vz=(3+Math.random())*pow;e.z=0;e.fy=Math.atan2(-ax,-ay);sfx("death",{at:e,rate:rv(.85,1.05)})}
 function dmg(e,z){var h=z==='head'?4:z==='chest'?1.5:.6;if(z==='head'||z==='chest')e.hp-=h;else e.hp=Math.max(.5,e.hp-h);e.pain=.15;if(z==='head')HM={t:'HEADSHOT',tm:.6};
 if(z==='armL'||z==='armR'){var k=z==='armL'?'aL':'aR';if(!e[k]){e[k]=true;HM={t:'ARM OFF',tm:.6};spawnArmGib(e,k==='aL'?-1:1)}}
@@ -1018,23 +1057,25 @@ function advanceReload(dt){if(!reloadActive)return;reloadElapsed+=dt;if(wp==='ri
 function fire(){if(state!=='play'||cool>0||reloadActive)return;if(P.mag<=0){if(wp==='shotgun'&&P.reserve>0)beginReload();else{sfx("click",{vol:.6});cool=.3;if(P.reserve>0)HM={t:RELOADMSG,tm:.9}}return;}P.mag--;var sg=wp==='shotgun';cool=sg?.85:.11;flash=sg?.12:.08;camKick+=sg?.035:.008;sfx(sg?"shotgun":"rifle",{vol:sg?.3:.18,rate:rv(.95,1.05)});if(sg&&P.mag>0)sfx("pump",{delay:.38,vol:.35});
  for(var pl=0;pl<(sg?15:1);pl++){var ox=0,oy=0;if(sg&&pl>0){var inn=pl<7,an2=(inn?pl*1.047:(pl-7)*.785+.39)+(Math.random()-.5)*.4,rr=(inn?.047:.097)*(.85+Math.random()*.3);ox=Math.cos(an2)*rr;oy=Math.sin(an2)*rr}shoot(ox,oy)}}
 var RC=new THREE.Raycaster();
-function shoot(ox,oy){var dir=new THREE.Vector3(Math.tan(ox),Math.tan(oy),-1).normalize().applyQuaternion(camera.quaternion),org=camera.position.clone();
+function shoot(ox,oy){var dir=new THREE.Vector3(Math.tan(ox),Math.tan(oy),-1).normalize().applyQuaternion(camera.quaternion),org=camera.position.clone();if(TP)org.addScaledVector(dir,tpD);
  var hl=Math.hypot(dir.x,dir.z)||1e-6,tMax=Math.min(60,cast(Math.atan2(dir.z,dir.x)).d/hl),kind='wall';
  if(dir.y<-1e-4){var tg=org.y/-dir.y;if(tg<tMax){tMax=tg;kind='ground'}}
  RC.set(org,dir);RC.far=tMax;var hits=RC.intersectObjects(hitList,false),best=null;
  for(var i=0;i<hits.length;i++){var u=hits[i].object.userData;if(!u.e.alive)continue;if((u.zone==='armL'&&u.e.aL)||(u.zone==='armR'&&u.e.aR))continue;best=hits[i];break}
  PEL.push({o:org,d:dir,dist:best?best.distance:tMax,tr:0,v:wp==='shotgun'?34:70,kind:best?'flesh':kind});
  if(best)dmg(best.object.userData.e,best.object.userData.zone)}
-function update(dt){var s=2.8*dt,fw=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),st=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+function update(dt){touchTick(dt);var fw=clamp1((keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-TC.y),st=clamp1((keys.KeyD?1:0)-(keys.KeyA?1:0)+TC.x),run=(sprint||TC.run)&&fw>0&&!sprLock,s=3.9*dt*(run?1.6:1);sprTick(run,dt);// double-tap W (or Up) and hold to sprint
+var tf=run?66:58;if(Math.abs(camera.fov-tf)>.05){camera.fov+=(tf-camera.fov)*Math.min(1,dt*8);camera.updateProjectionMatrix()}
 if(keys.ArrowLeft)P.a-=2.2*dt;if(keys.ArrowRight)P.a+=2.2*dt;
-var ca=Math.cos(P.a),sa=Math.sin(P.a);if(fw||st){move((ca*fw-sa*st)*s,(sa*fw+ca*st)*s);bob+=dt*9}
-if(keys.Space||md)fire();cool-=dt;if(wp==='shotgun'&&P.mag<=0&&P.reserve>0&&!reloadActive&&cool<=0)beginReload();advanceReload(dt);updateAmmo(dt,performance.now()/1000);flash-=dt;hurt-=dt;if(HM)HM.tm-=dt;
+var ca=Math.cos(P.a),sa=Math.sin(P.a);if(fw||st){move((ca*fw-sa*st)*s,(sa*fw+ca*st)*s);bob+=dt*(run?15:11)}
+if(md)fire();if(jumpQ&&!(P.z>0)){P.vz=2.6;jumpQ=false}if(P.z>0||P.vz>0){P.vz-=9*dt;P.z=(P.z||0)+P.vz*dt;if(P.z<=0){P.z=0;P.vz=0}}// Space jumps
+cool-=dt;if(wp==='shotgun'&&P.mag<=0&&P.reserve>0&&!reloadActive&&cool<=0)beginReload();advanceReload(dt);updateAmmo(dt,performance.now()/1000);flash-=dt;hurt-=dt;if(HM)HM.tm-=dt;
 PEL.forEach(function(p){p.tr+=p.v*dt;if(p.tr>=p.dist){var hp=p.o.clone().addScaledVector(p.d,p.dist);if(p.kind==='flesh')blood.emit(hp,9,2.2);else dust.emit(hp,6,1.6,1.4)}});PEL=PEL.filter(function(p){return p.tr<p.dist});
 GB.forEach(function(b){if(b.rest)return;b.vz-=14*dt;b.z+=b.vz*dt;var nx=b.x+b.vx*dt,ny=b.y+b.vy*dt;if(wall(nx,b.y))b.vx*=-.4;else b.x=nx;if(wall(b.x,ny))b.vy*=-.4;else b.y=ny;b.mesh.rotation.x+=b.sx*dt;b.mesh.rotation.z+=b.sz*dt;if(b.z<.04){b.z=.04;if(Math.abs(b.vz)>1.5){b.vz*=-.35;b.vx*=.6;b.vy*=.6}else{b.rest=true;b.mesh.rotation.set(Math.PI/2,b.mesh.rotation.y,b.mesh.rotation.z)}}b.mesh.position.set(b.x,b.z,b.y)});
 var FD=bfs(),left=0;E.forEach(function(e){if(!e.alive){if(e.z>0||e.vz>0){e.vz-=12*dt;e.z=Math.max(0,e.z+e.vz*dt);if(e.z===0)e.vz=0}if(e.kx||e.ky){var kx=e.x+e.kx*dt,ky=e.y+e.ky*dt;if(!wallNear(kx,e.y,.19))e.x=kx;else e.kx=0;if(!wallNear(e.x,ky,.19))e.y=ky;else e.ky=0;if(!(e.z>0)){var fr=Math.max(0,1-4*dt);e.kx*=fr;e.ky*=fr}}e.dt+=dt;e.pain-=dt;if(!(e.z>0)&&Math.abs(e.kx||0)+Math.abs(e.ky||0)<.5)e.gt=(e.gt||0)+dt;return}left++;e.gr=(e.gr==null?rv(1,6):e.gr)-dt;if(e.gr<=0){e.gr=rv(4,9);var gnow=performance.now();if(gnow-SND.lastGroan>600&&Math.hypot(P.x-e.x,P.y-e.y)<20){SND.lastGroan=gnow;sfx("groan",{at:e,rate:rv(.8,1.1),vol:.9})}}e.pain-=dt;e.cd-=dt;
 var dx=P.x-e.x,dy=P.y-e.y,d=Math.hypot(dx,dy),ox=e.x,oy=e.y;
 var vis=true,ang=Math.atan2(dy,dx),steps=Math.floor(d*4);for(var i=1;i<steps;i++){if(wall(e.x+Math.cos(ang)*i/4,e.y+Math.sin(ang)*i/4)){vis=false;break}}
-if(d>.55){var tx=P.x,ty=P.y;if(!vis){var cx=Math.floor(e.x),cy=Math.floor(e.y),bv=FD[cy*MW+cx],bx2=cx,by=cy;[[1,0],[-1,0],[0,1],[0,-1]].forEach(function(n){var X=cx+n[0],Y=cy+n[1];if(X<0||Y<0||X>=MW||Y>=MH)return;var v=FD[Y*MW+X];if(v<bv){bv=v;bx2=X;by=Y}});tx=bx2+.5;ty=by+.5}var ex=tx-e.x,ey=ty-e.y,el=Math.hypot(ex,ey)||1,sp=(e.cr?.3:1.1)*dt,nx=e.x+ex/el*sp,ny=e.y+ey/el*sp;if(!wallNear(nx,e.y,.19))e.x=nx;if(!wallNear(e.x,ny,.19))e.y=ny}
+if(d>.55){var tx=P.x,ty=P.y;if(!vis){var cx=Math.floor(e.x),cy=Math.floor(e.y),bv=FD[cy*MW+cx],bx2=cx,by=cy;[[1,0],[-1,0],[0,1],[0,-1]].forEach(function(n){var X=cx+n[0],Y=cy+n[1];if(X<0||Y<0||X>=MW||Y>=MH)return;var v=FD[Y*MW+X];if(v<bv){bv=v;bx2=X;by=Y}});tx=bx2+.5;ty=by+.5}var ex=tx-e.x,ey=ty-e.y,el=Math.hypot(ex,ey)||1,sp=(e.cr?.7:2.6)*dt,nx=e.x+ex/el*sp,ny=e.y+ey/el*sp;if(!wallNear(nx,e.y,.19))e.x=nx;if(!wallNear(e.x,ny,.19))e.y=ny}
 e.ph+=Math.hypot(e.x-ox,e.y-oy)*(e.cr?9:7.5)+dt*.4;
 if(vis&&d<.75&&e.cd<=0){e.cd=1;P.hp-=hitDmg();hurt=.25;sfx("attack",{at:e,rate:rv(.9,1.1)})}});
 hudStat();
@@ -1046,7 +1087,7 @@ document.getElementById('kl').textContent='Wave '+wave+'/'+WAVE_COUNTS.length+' 
 if(P.hp<=0)end('You died','You were overwhelmed. Click to play again.');
 // Out of ammo is not game over: the gun stays empty until you walk over an ammo crate.
 else if(P.mag<=0&&P.reserve<=0&&!reloadActive&&(!HM||HM.tm<=0||HM.t===NOAMMO))HM={t:NOAMMO,tm:.3};}
-function end(t,s){state='over';if(window.FSArcade&&t==="All waves cleared"){FSArcade.award("hh-clear");if(wp==="shotgun")FSArcade.award("hh-shotgun")}musicStop();waveBanner.style.display='none';document.body.classList.remove('game-active');md=false;autoStart(t,s);msg.style.display='flex';if(document.pointerLockElement)document.exitPointerLock()}
+function end(t,s){state='over';if(sprBar)sprBar.style.display='none';if(window.FSArcade&&t==="All waves cleared"){FSArcade.award("hh-clear");if(wp==="shotgun")FSArcade.award("hh-shotgun")}musicStop();waveBanner.style.display='none';document.body.classList.remove('game-active');md=false;autoStart(t,s);msg.style.display='flex';if(document.pointerLockElement)document.exitPointerLock()}
 
 // ---------- drawing ----------
 var gv=new THREE.Vector3(),gv2=new THREE.Vector3(),gv3=new THREE.Vector3();
@@ -1087,9 +1128,31 @@ function drawMini(){var w=mini.width,ms=w/MW;mg.clearRect(0,0,w,w);mg.fillStyle=
  mg.fillStyle="#ffcf3a";AMMO.forEach(function(a){if(a.on)mg.fillRect(a.x*ms-ms*.4,a.y*ms-ms*.4,ms*.8,ms*.8)});
  E.forEach(function(e){if(e.alive){mg.fillStyle='#ff3a2a';mg.beginPath();mg.arc(e.x*ms,e.y*ms,ms*.35,0,7);mg.fill()}});
  mg.save();mg.translate(P.x*ms,P.y*ms);mg.rotate(P.a);mg.fillStyle='#6f6';mg.beginPath();mg.moveTo(ms*.7,0);mg.lineTo(-ms*.4,ms*.4);mg.lineTo(-ms*.4,-ms*.4);mg.closePath();mg.fill();mg.restore()}
+// Third person (V toggles, remembered): over-the-shoulder camera pulled back from the eye, kept out of walls,
+// and a simple soldier figure in place of the first-person gun.
+var TP=false,tpD=0,hero=null,TPV=new THREE.Vector3(),tpLx=0,tpLy=0,tpSw=0;try{TP=localStorage.getItem('hhTP')==='1'}catch(_){}
+function makeHero(){var g=new THREE.Group(),aim=new THREE.Group(),L={};
+ function mat(c){return new THREE.MeshStandardMaterial({color:c,roughness:.85})}
+ var jacket=mat(0x4b5a3a),pants=mat(0x3a3a32),skin=mat(0xc99a78),boot=mat(0x1e1e1e),helm=mat(0x3c4830),gunm=mat(0x161616);
+ function bx(w,h,d,m,x,y,z,par){var o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;par.add(o);return o}
+ ['L','R'].forEach(function(s){var hip=new THREE.Group();hip.position.set(s==='L'?-.06:.06,.42,0);g.add(hip);bx(.09,.38,.1,pants,0,-.19,0,hip);bx(.1,.06,.15,boot,0,-.39,.025,hip);L[s]=hip});
+ bx(.25,.3,.15,jacket,0,.58,0,g);bx(.26,.05,.16,pants,0,.43,0,g);
+ var head=new THREE.Mesh(new THREE.SphereGeometry(.07,14,10),skin);head.position.set(0,.8,0);head.castShadow=true;g.add(head);
+ var hm=new THREE.Mesh(new THREE.SphereGeometry(.082,14,8,0,Math.PI*2,0,Math.PI/2),helm);hm.position.set(0,.81,0);hm.castShadow=true;g.add(hm);
+ aim.position.set(0,.67,0);g.add(aim);
+ bx(.07,.07,.3,jacket,-.13,0,.13,aim);bx(.07,.07,.3,jacket,.13,0,.13,aim);bx(.06,.06,.06,skin,.03,-.01,.3,aim);
+ bx(.045,.08,.55,gunm,.05,.02,.3,aim);bx(.03,.09,.04,gunm,.05,-.06,.22,aim);
+ g.visible=false;scene.add(g);return{g:g,aim:aim,L:L}}
+function tpCam(dt){if(!hero)hero=makeHero();hero.g.visible=TP;if(!TP){tpD=0;return}
+ TPV.set(.3,.16,1.35).applyQuaternion(camera.quaternion);
+ var hl=Math.hypot(TPV.x,TPV.z)||1e-6,d=cast(Math.atan2(TPV.z,TPV.x)).d-.18;TPV.multiplyScalar(Math.max(.08,Math.min(1,d/hl)));
+ camera.position.add(TPV);if(camera.position.y<.12)camera.position.y=.12;tpD=TPV.length();
+ var mv=Math.hypot(P.x-tpLx,P.y-tpLy)>1e-4;tpLx=P.x;tpLy=P.y;tpSw+=((mv&&!(P.z>0)?1:0)-tpSw)*Math.min(1,dt*10);
+ hero.g.position.set(P.x,P.z||0,P.y);hero.g.rotation.y=Math.PI/2-P.a;hero.aim.rotation.x=-Math.max(-1.2,Math.min(1.2,pitch));
+ var sw=Math.sin(bob)*.6*tpSw+(P.z>0?.5:0);hero.L.L.rotation.x=sw;hero.L.R.rotation.x=P.z>0?-.3:-sw}
 function render(dt){
  camKick=Math.max(0,camKick-dt*.25);
- camera.position.set(P.x,EYE+Math.sin(bob)*.012,P.y);camera.rotation.set(Math.max(-1.35,Math.min(1.35,pitch+camKick)),-P.a-Math.PI/2,0);
+ camera.position.set(P.x,EYE+(P.z||0)+(P.z>0?0:Math.sin(bob)*.012),P.y);camera.rotation.set(Math.max(-1.35,Math.min(1.35,pitch+camKick)),-P.a-Math.PI/2,0);tpCam(dt);
  sky.position.copy(camera.position);
  E.forEach(function(e){poseZombie(e,dt);if(QL===QMAX&&Math.hypot(e.x-P.x,e.y-P.y)>FOGFAR+1)e.m.root.visible=false});
  blood.step(dt);dust.step(dt);
@@ -1098,7 +1161,7 @@ function render(dt){
  camera.updateMatrixWorld();
  if(flash>0){gv.set(.2,-.1,-1).applyQuaternion(camera.quaternion);muzzleLight.position.copy(camera.position).add(gv);muzzleLight.intensity=wp==='shotgun'?5:2.5}else muzzleLight.intensity=0;
  poseGun();
- renderer.clear();renderer.render(scene,camera);renderer.clearDepth();renderer.render(gunScene,gunCam);
+ renderer.clear();renderer.render(scene,camera);renderer.clearDepth();if(!TP)renderer.render(gunScene,gunCam);
  hmEl.style.opacity=HM&&HM.tm>0?Math.min(1,HM.tm*3):0;if(HM)hmEl.textContent=HM.t;
  hurtEl.style.opacity=hurt>0?Math.min(.6,hurt*2.4):0;
  drawMini()}
@@ -1135,7 +1198,7 @@ var FPS={on:0,n:0,t0:0,v:0,cpu:0,c:0,lo:999,lw:999,l:0};
 function fpsTick(ts,cpu){FPS.c+=cpu;if(FPS.t0){FPS.n++;var fd=ts-(FPS.l||ts);if(fd>0)FPS.lw=Math.min(FPS.lw,1000/fd);if(ts-FPS.t0>=500){FPS.v=Math.round(FPS.n*1000/(ts-FPS.t0));FPS.lo=Math.round(FPS.lw);FPS.lw=999;FPS.cpu=FPS.c/FPS.n;FPS.n=0;FPS.c=0;FPS.t0=ts;
   fpsEl.textContent=FPS.v+" FPS · "+FPS.cpu.toFixed(1)+" ms · low "+FPS.lo+" · GFX "+QN[QL]+(GFX==="auto"?" (auto)":"");fpsEl.style.color=FPS.v>=55?"#5cff6a":FPS.v>=30?"#ffd23a":"#ff4a3d"}}else FPS.t0=ts;FPS.l=ts;fpsEl.style.display=FPS.on?"block":"none"}
 var lastDraw=0;
-function loop(t){if(QL===QMAX&&lastDraw&&t-lastDraw<28){requestAnimationFrame(loop);return}lastDraw=t;var pT=performance.now();autoQ(t);var dt=Math.min(.05,(t-last)/1000||0);last=t;if(state==="play")update(dt);else P.a+=dt*.06;render(dt);fpsTick(t,performance.now()-pT);requestAnimationFrame(loop)}
+function loop(t){if(QL===QMAX&&lastDraw&&t-lastDraw<28){requestAnimationFrame(loop);return}lastDraw=t;var pT=performance.now();autoQ(t);var dt=Math.min(.05,(t-last)/1000||0);last=t;if(state==="play"){if(!TC.paused)update(dt)}else P.a+=dt*.06;render(dt);fpsTick(t,performance.now()-pT);requestAnimationFrame(loop)}
 
 // ---------- input ----------
 // after a run ends the next one starts by itself after AUTO_SECS with the same weapon; STOP (or Escape) cancels it and shows the
@@ -1144,7 +1207,7 @@ var AUTO_SECS=5,autoT=null,autoLeft=0,lastEnd=null;
 function autoCancel(){if(autoT){clearInterval(autoT);autoT=null}}
 function autoStart(t,s){lastEnd=[t,s.replace(/\s*Click to (try|play) again\./,'')];autoCancel();autoLeft=AUTO_SECS;
  msg.innerHTML='<b>'+t+'</b><span>'+lastEnd[1]+'</span><div id="hhAuto">Next run starts in <em id="hhAutoN">'+autoLeft+'</em> with the '+(wp==='shotgun'?'shotgun':'assault rifle')+'</div><div class="pick"><button id="hhStop"><strong>STOP</strong>Esc \u00B7 see results, pick a weapon</button></div>';
- autoT=setInterval(function(){if(document.hidden||state!=='over')return;autoLeft--;var n=document.getElementById('hhAutoN');if(n)n.textContent=autoLeft;if(autoLeft<=0){autoCancel();start();setTimeout(function(){if(state==='play'&&!document.pointerLockElement)HM={t:'CLICK TO AIM WITH THE MOUSE',tm:3}},400)}},1000)}
+ autoT=setInterval(function(){if(document.hidden||state!=='over')return;autoLeft--;var n=document.getElementById('hhAutoN');if(n)n.textContent=autoLeft;if(autoLeft<=0){autoCancel();start();setTimeout(function(){if(state==='play'&&!document.pointerLockElement&&!TC.on)HM={t:'CLICK TO AIM WITH THE MOUSE',tm:3}},400)}},1000)}
 function autoStop(){autoCancel();if(state!=='over'||!lastEnd)return;msg.innerHTML='<b>'+lastEnd[0]+'</b><span>'+lastEnd[1]+' Pick a weapon to go again.</span>'+PICK+gfxHTML()+(window.FSArcade?FSArcade.strip():"")+CRED}
 document.addEventListener('keydown',function(e){if(e.code==='Escape'&&autoT)autoStop()});
 function lockMouse(){try{if(cv.requestPointerLock){var r=cv.requestPointerLock();if(r&&r.catch)r.catch(function(){});}}catch(e){}}
@@ -1161,7 +1224,7 @@ window.addEventListener('focus',function(){lastMouseX=null;lastMouseY=null;});
 // Pointer-lock is preferred. If the browser blocks it (common inside embedded previews),
 // use ordinary trackpad/mouse movement deltas instead; the cursor is hidden during play.
 document.addEventListener('mousemove',function(e){
- if(state!=='play')return;
+ if(state!=='play'||(TC.on&&performance.now()-TC.lastTouch<1000))return;
  var locked=document.pointerLockElement===cv;
  var dx=typeof e.movementX==='number'?e.movementX:0;
  var dy=typeof e.movementY==='number'?e.movementY:0;
@@ -1171,8 +1234,94 @@ document.addEventListener('mousemove',function(e){
  }
  var k=locked?.0025:.008;P.a+=dx*k;pitch=Math.max(-1.3,Math.min(1.3,pitch-dy*k));
 });
-document.addEventListener('keydown',function(e){keys[e.code]=true;if(e.code==='KeyR'){e.preventDefault();if(!e.repeat)beginReload()}if(e.code==="KeyP"&&!e.repeat)FPS.on^=1;if(e.code==="KeyM"&&!e.repeat)sndMute();if(e.code==="KeyN"&&!e.repeat)musicToggle();if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(e.code)>-1)e.preventDefault()});
-document.addEventListener('keyup',function(e){keys[e.code]=false});
+document.addEventListener('keydown',function(e){keys[e.code]=true;if(e.code==='KeyV'&&!e.repeat){TP=!TP;try{localStorage.setItem('hhTP',TP?'1':'0')}catch(_){}}if(e.code==='Space'&&!e.repeat)jumpQ=true;if((e.code==='KeyW'||e.code==='ArrowUp')&&!e.repeat){var tn=performance.now();if(tn-lastW<300&&!sprLock)sprint=true;lastW=tn}if(e.code==='KeyR'){e.preventDefault();if(!e.repeat)beginReload()}if(e.code==="KeyP"&&!e.repeat)FPS.on^=1;if(e.code==="KeyM"&&!e.repeat)sndMute();if(e.code==="KeyN"&&!e.repeat)musicToggle();if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(e.code)>-1)e.preventDefault()});
+var sprint=false,lastW=-1e9,jumpQ=false,sprT=0,sprLock=0,sprBar=null;
+// sprint lasts 3 s, then you must wait 5 s; stopping early refills it (full again after 5 s)
+function sprTick(run,dt){if(run){sprT+=dt;if(sprT>=3){sprT=3;sprLock=5;sprint=false}}else if(sprLock>0){sprLock-=dt;if(sprLock<=0){sprLock=0;sprT=0}}else sprT=Math.max(0,sprT-dt*.6);sprShow()}
+function sprShow(){if(!sprBar){sprBar=document.createElement('div');sprBar.style.cssText='position:fixed;left:50%;bottom:64px;width:160px;height:8px;margin-left:-80px;border-radius:4px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.35);z-index:20;pointer-events:none;overflow:hidden';sprBar.innerHTML='<i style="display:block;height:100%;width:100%"></i>';document.body.appendChild(sprBar)}
+ var on=state==='play'&&(sprT>0||sprLock>0),f=sprLock>0?(5-sprLock)/5:(3-sprT)/3;sprBar.style.display=on?'block':'none';var i=sprBar.firstChild;i.style.width=(f*100).toFixed(1)+'%';i.style.background=sprLock>0?'#d8452a':'#ffd54a'}
+document.addEventListener('keyup',function(e){keys[e.code]=false;if(e.code==='KeyW'||e.code==='ArrowUp')sprint=false});addEventListener('blur',function(){sprint=false});
+
+// ---------- phone / tablet touch controls ----------
+// Turned on for touch screens (or with ?touch in the address, for testing on a computer); keyboard and mouse
+// are unchanged. Left thumb: a joystick that appears where it lands (pushed to the edge while going forward =
+// sprint). Anywhere on the other side: drag to look. Buttons: FIRE (hold; dragging on it also aims), R reload,
+// jump, pause. Aim assist gently turns the view toward a zombie near the crosshair while you aim or fire.
+// The rifle reloads itself when empty. Settings (look speed, left-handed, aim assist) are remembered.
+var TC={on:false,x:0,y:0,run:false,paused:false,stick:null,look:null,fire:null,lastTouch:-1e9,sens:1,left:false,assist:true,R:56};
+try{var tcs=JSON.parse(localStorage.getItem('hhTouch')||'{}');if(tcs.sens>=.4&&tcs.sens<=2.5)TC.sens=+tcs.sens;TC.left=!!tcs.left;if(tcs.assist===false)TC.assist=false}catch(_){}
+function tcSave(){try{localStorage.setItem('hhTouch',JSON.stringify({sens:TC.sens,left:TC.left,assist:TC.assist}))}catch(_){}}
+function clamp1(v){return v<-1?-1:v>1?1:v}
+var tcEl={};
+function tcEnable(){if(TC.on)return;TC.on=true;var b=document.body;b.classList.add('touch');b.classList.toggle('lefty',TC.left);
+ var wrap=document.getElementById('wrap'),d=document.createElement('div');d.id='tc';
+ d.innerHTML='<div id="tcZone"></div><div id="tcHint">MOVE<br>thumb here</div><div id="tcStick"><i></i></div>'+
+  '<div id="tcPad"><div class="tcb" id="tcFire"><b>FIRE</b></div><div class="tcb" id="tcRel"><b>R</b></div><div class="tcb" id="tcJump"><b>&#9650;</b></div></div>'+
+  '<button id="tcPause" type="button" aria-label="Pause">&#10074;&#10074;</button>'+
+  '<div id="tcMenu"><b>PAUSED</b><button type="button" class="big" data-a="resume">RESUME</button>'+
+  '<div class="row">Look speed <button type="button" data-a="s-" aria-label="Slower">&minus;</button><em id="tcSens"></em><button type="button" data-a="s+" aria-label="Faster">+</button></div>'+
+  '<div class="row"><button type="button" data-a="assist" id="tcAs"></button><button type="button" data-a="left" id="tcLh"></button></div>'+
+  '<div class="row"><button type="button" data-a="tp" id="tcTp"></button><button type="button" data-a="snd" id="tcSn"></button><button type="button" data-a="restart">Restart run</button></div></div>';
+ wrap.appendChild(d);
+ var r=document.createElement('div');r.id='tcRot';r.innerHTML='<div>TURN YOUR PHONE SIDEWAYS</div><small>Hellhall plays in landscape.</small>';b.appendChild(r);
+ ['Zone','Stick','Fire','Rel','Jump','Pause','Menu','Hint'].forEach(function(k){tcEl[k]=document.getElementById('tc'+k)});
+ var sp=msg.querySelector('span');if(sp)sp.insertAdjacentHTML('afterend','<div class="tchelp">On a phone: turn it sideways. Left thumb moves (push to the edge to sprint), drag on the right to look, hold FIRE to shoot. Pause button top left.</div>');
+ tcWire();tcMenuSync();
+ if(GFX==='auto'&&QL<2){var saved=null;try{saved=localStorage.getItem('hhQL')}catch(_){}if(saved===null)setQ(2)}// phones start at LOW; auto quality steps up if it runs smoothly
+ resize()}
+function tcPos(e){var r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top,w:r.width,h:r.height}}
+function tcLook(e,o){var dx=e.clientX-o.lx,dy=e.clientY-o.ly;o.lx=e.clientX;o.ly=e.clientY;var k=.0058*TC.sens;P.a+=dx*k;pitch=Math.max(-1.3,Math.min(1.3,pitch-dy*k))}
+function tcStickMove(e){var o=TC.stick,dx=e.clientX-o.cx,dy=e.clientY-o.cy,L=Math.hypot(dx,dy),m=Math.min(1,L/TC.R);
+ if(L>0){TC.x=dx/L*m;TC.y=dy/L*m}else{TC.x=TC.y=0}
+ TC.run=m>.92&&TC.y<-.6;var k=tcEl.Stick.firstChild,s=Math.min(L,TC.R)/(L||1);k.style.transform='translate('+(dx*s).toFixed(1)+'px,'+(dy*s).toFixed(1)+'px)';tcEl.Stick.classList.toggle('run',TC.run&&!sprLock)}
+function tcStickEnd(){TC.stick=null;TC.x=TC.y=0;TC.run=false;tcEl.Stick.style.display='none';tcEl.Stick.classList.remove('run')}
+function tcRelease(){md=false;if(TC.stick)tcStickEnd();TC.look=null;TC.fire=null;tcEl.Fire.classList.remove('on')}
+function tcWire(){var Z=tcEl.Zone;
+ function cap(el,e){try{el.setPointerCapture(e.pointerId)}catch(_){}}
+ Z.addEventListener('pointerdown',function(e){TC.lastTouch=performance.now();if(state!=='play'||TC.paused)return;e.preventDefault();var p=tcPos(e),moveSide=TC.left?p.x>p.w/2:p.x<p.w/2;
+  if(moveSide&&!TC.stick){var cx=Math.max(TC.R+10,Math.min(p.w-TC.R-10,p.x)),cy=Math.max(TC.R+10,Math.min(p.h-TC.R-10,p.y)),r=cv.getBoundingClientRect();
+   TC.stick={id:e.pointerId,cx:cx+r.left,cy:cy+r.top};var S=tcEl.Stick;S.style.left=cx+'px';S.style.top=cy+'px';S.style.display='block';tcEl.Hint.style.display='none';tcStickMove(e);cap(Z,e)}
+  else if(!TC.look){TC.look={id:e.pointerId,lx:e.clientX,ly:e.clientY};cap(Z,e)}});
+ Z.addEventListener('pointermove',function(e){TC.lastTouch=performance.now();if(TC.stick&&e.pointerId===TC.stick.id)tcStickMove(e);else if(TC.look&&e.pointerId===TC.look.id)tcLook(e,TC.look)});
+ function zEnd(e){if(TC.stick&&e.pointerId===TC.stick.id)tcStickEnd();if(TC.look&&e.pointerId===TC.look.id)TC.look=null}
+ Z.addEventListener('pointerup',zEnd);Z.addEventListener('pointercancel',zEnd);
+ var F=tcEl.Fire;
+ F.addEventListener('pointerdown',function(e){TC.lastTouch=performance.now();e.preventDefault();e.stopPropagation();if(state!=='play'||TC.paused)return;TC.fire={id:e.pointerId,lx:e.clientX,ly:e.clientY};md=true;F.classList.add('on');cap(F,e)});
+ F.addEventListener('pointermove',function(e){if(TC.fire&&e.pointerId===TC.fire.id)tcLook(e,TC.fire)});
+ function fEnd(e){if(TC.fire&&e.pointerId===TC.fire.id){TC.fire=null;md=false;F.classList.remove('on')}}
+ F.addEventListener('pointerup',fEnd);F.addEventListener('pointercancel',fEnd);
+ function tap(el,fn){el.addEventListener('pointerdown',function(e){TC.lastTouch=performance.now();e.preventDefault();e.stopPropagation();if(state==='play'&&!TC.paused)fn();el.classList.add('on');setTimeout(function(){el.classList.remove('on')},120)})}
+ tap(tcEl.Rel,beginReload);tap(tcEl.Jump,function(){jumpQ=true});
+ tcEl.Pause.addEventListener('pointerdown',function(e){e.preventDefault();e.stopPropagation();if(state==='play')tcPause(true)});
+ tcEl.Menu.addEventListener('click',function(e){var bt=e.target.closest&&e.target.closest('button');if(!bt)return;var a=bt.getAttribute('data-a');
+  if(a==='resume')tcPause(false);
+  else if(a==='s-'||a==='s+'){TC.sens=Math.round(Math.max(.4,Math.min(2.5,TC.sens+(a==='s+'?.2:-.2)))*10)/10;tcSave()}
+  else if(a==='assist'){TC.assist=!TC.assist;tcSave()}
+  else if(a==='left'){TC.left=!TC.left;document.body.classList.toggle('lefty',TC.left);tcSave()}
+  else if(a==='tp'){TP=!TP;try{localStorage.setItem('hhTP',TP?'1':'0')}catch(_){}}
+  else if(a==='snd')sndMute();
+  else if(a==='restart'){tcPause(false);state='over';start()}
+  tcMenuSync()});
+ document.addEventListener('visibilitychange',function(){if(document.hidden&&state==='play')tcPause(true)});
+ window.addEventListener('resize',function(){if(state==='play'&&innerHeight>innerWidth)tcPause(true)});
+ msg.addEventListener('click',function(e){if(!(e.target.closest&&e.target.closest('button[data-w]')))return;// go full screen where the phone allows it (Android); iPhone keeps the browser bars
+  var el=document.documentElement;try{if(!document.fullscreenElement&&el.requestFullscreen){var q=el.requestFullscreen({navigationUI:'hide'});if(q&&q.then)q.then(function(){try{var o=screen.orientation;if(o&&o.lock)o.lock('landscape').catch(function(){})}catch(_){}}).catch(function(){})}}catch(_){}},true)}
+function tcMenuSync(){var g=function(id){return document.getElementById(id)};if(!g('tcSens'))return;g('tcSens').textContent=TC.sens.toFixed(1);
+ g('tcAs').textContent='Aim assist: '+(TC.assist?'ON':'OFF');g('tcLh').textContent='Controls: '+(TC.left?'left-handed':'right-handed');
+ g('tcTp').textContent='View: '+(TP?'third person':'first person');g('tcSn').textContent='Sound: '+(SND.on?'ON':'OFF')}
+function tcPause(on){if(!TC.on)return;TC.paused=on;tcRelease();tcEl.Menu.classList.toggle('on',on);tcMenuSync();
+ if(SND.ctx){try{if(on)SND.ctx.suspend();else SND.ctx.resume()}catch(_){}}}
+function touchTick(dt){if(!TC.on)return;
+ if(wp==='rifle'&&P.mag<=0&&P.reserve>0&&!reloadActive)beginReload();
+ if(!TC.assist||!(TC.look||TC.fire))return;
+ // aim assist: the zombie closest to the crosshair (within ~8 degrees, in plain sight) pulls the view toward its chest
+ var best=null,be=.14,eye=EYE+(P.z||0);
+ for(var i=0;i<E.length;i++){var e=E[i];if(!e.alive)continue;var dx=e.x-P.x,dy=e.y-P.y,d=Math.hypot(dx,dy);if(d<.4||d>30)continue;
+  var ya=Math.atan2(dy,dx),dya=Math.atan2(Math.sin(ya-P.a),Math.cos(ya-P.a)),pt=Math.atan2(.62+(e.z||0)-eye,d),dp=pt-pitch,err=Math.hypot(dya,dp);
+  if(err<be&&cast(ya).d>d-.4){be=err;best={dya:dya,dp:dp}}}
+ if(best&&be>.004){var k=Math.min(1,dt*(TC.fire?5:3))*.55;P.a+=best.dya*k;pitch+=best.dp*k}}
+if(matchMedia('(pointer:coarse)').matches||/[?&]touch\b/.test(location.search))tcEnable();
+addEventListener('pointerdown',function(e){if(e.pointerType==='touch')tcEnable()},true);
 
 reset();
 requestAnimationFrame(loop);
