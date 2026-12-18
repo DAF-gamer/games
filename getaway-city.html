@@ -248,13 +248,13 @@ function copSees(){ // any cop with a clear view of the player?
 }
 function addHeat(n,needWitness,callChance){
   if(needWitness&&!S.seen&&!(rnd()<(callChance||0)))return;
-  const before=stars();S.heat=Math.min(5.99,Math.max(S.heat,before)+n);S.unseen=0;S.lkp={x:px(),z:pz()};
+  const before=stars();n/=1+0.6*before;S.heat=Math.min(5.99,before===0&&n>=0.25?Math.max(1,S.heat+n):S.heat+n);if(S.starAt&&stars()>before)S.starAt.push(stars()+'@'+Math.round(S.t));S.unseen=0;S.lkp={x:px(),z:pz()};
   const now=stars();if(now>before){S.maxStars=Math.max(S.maxStars,now);sfx('star');msg(now+' STAR'+(now>1?'S':'')+(now>=5?' MAX HEAT!':''),['','Cops are on you','More cops coming','Road blocks ahead!','Helicopter up!','Armored trucks!'][now],'#ffd21f',2);}
 }
 function crashEvent(a,b,imp){
   const pc=pcar();if(!pc||(a!==pc&&b!==pc))return;const o=a===pc?b:a;
-  if(o.T.police&&o.driver)addHeat(0.5,false);
-  else if(imp>10)addHeat(0.15,true,0);
+  if(o.T.police&&o.driver)addHeat(0.25,false);
+  else if(imp>10)addHeat(0.1,true,0);
 }
 
 // ======================================================================
@@ -407,7 +407,7 @@ function personCollide(p,r){
 function knockDown(p,c,v){
   p.down=2.2;p.vx=c.vx*0.6;p.vz=c.vz*0.6;p.vy=4;if(G3&&isNear(p,60))sfx('thud',0.6);
   if(p===player){S.bust+=0.6;return;}
-  if(c===pcar()){addHeat(p.role==='cop'?0.6:0.25,p.role!=='cop',0.3);}
+  if(c===pcar()){addHeat(p.role==='cop'?0.4:0.15,p.role!=='cop',0.3);}
 }
 function updatePed(p,dt){
   if(p.down>0){p.down-=dt;p.x+=p.vx*dt;p.z+=p.vz*dt;p.vx*=0.9;p.vz*=0.9;personCollide(p,0.4);return;}
@@ -457,9 +457,9 @@ function toggleCar(){
   if(!best)return;
   if(best.driver==='cop'){msg('A COP IS IN THERE!','','#4cc4ff',1);return;}
   if(best.driver==='civ'){ // carjack: pull the driver out
-    const d=makePerson('ped',best.x+2,best.z);d.flee=4;d.lot=null;sfx('yell');addHeat(0.6,true,0.35);
-  }else if(best.T.police){addHeat(1,false);}
-  else addHeat(0.4,true,0);
+    const d=makePerson('ped',best.x+2,best.z);d.flee=4;d.lot=null;sfx('yell');addHeat(0.3,true,0.35);
+  }else if(best.T.police){addHeat(0.6,false);}
+  else addHeat(0.25,true,0);
   best.driver='player';best.parked=false;best.ai=best.ai||{};player.car=best;S.steals++;sfx('door');
   if(best.T.police)msg('STOLEN COP CAR!','','#4cc4ff',1.4);
 }
@@ -516,7 +516,7 @@ function update(dt){
   // heat: are the cops looking at you?
   S.seenT-=dt;if(S.seenT<=0){S.seenT=0.2;S.seen=stars()>0?copSees():copSees();if(S.seen)S.lkp={x:px(),z:pz()};}
   if(stars()>0){
-    if(S.seen){S.unseen=0;S.heat=Math.min(5.99,S.heat+dt*0.0045);}
+    if(S.seen){S.unseen=0;S.heat=Math.min(5.99,S.heat+dt*0.002);}
     else{S.unseen+=dt;const need=7+2*stars();if(S.unseen>need){S.heat=stars()-1;S.unseen=0;msg(stars()?'LOST THEM... FOR NOW':'YOU GOT AWAY!',stars()?'':'Heat gone','#5be36b',1.8);sfx(stars()?'star':'cash');}}
   }else S.unseen=0;
   // busting: stopped next to cops
@@ -529,7 +529,7 @@ function update(dt){
   if(!pc&&stars()>0)for(const c of cars){if(c.T.police&&c.driver==='cop'&&c.ai&&c.ai.mode!=='block'&&carSpeed(c)<4&&hyp(c.x-player.x,c.z-player.z)<22){
     c.driver=null;const f=fwd(c);const p=makePerson('cop',c.x-f.z*1.8,c.z+f.x*1.8);p.car=c;}}
   // cash
-  for(const b of cashBags.slice()){if(hyp(b.x-px(),b.z-pz())<(pc?3.2:1.8)){const v=100+100*stars();S.cash+=v;sfx('cash');addHeat(1,false);msg('+$'+v,'','#5be36b',1.2);
+  for(const b of cashBags.slice()){if(hyp(b.x-px(),b.z-pz())<(pc?3.2:1.8)){const v=100+100*stars();S.cash+=v;S.bags=(S.bags||0)+1;sfx('cash');addHeat(0.5,false);msg('+$'+v,'','#5be36b',1.2);
     cashBags.splice(cashBags.indexOf(b),1);if(b.mesh&&G3)G3.scene.remove(b.mesh);spawnCash();}}
   // paint shop wipes your heat, if nobody sees you go in
   S.shopCd-=dt;
@@ -546,7 +546,7 @@ function explode(c){
   for(const p of people)if(hyp(p.x-c.x,p.z-c.z)<7&&!p.down){p.down=2;p.vx=(p.x-c.x)*2;p.vz=(p.z-c.z)*2;}
   if(player.car===c)return wrecked();
   if(!player.car&&hyp(player.x-c.x,player.z-c.z)<6){player.down=1.4;player.vx=(player.x-c.x)*2;player.vz=(player.z-c.z)*2;}
-  if(c.T.police&&c.driver==='cop')addHeat(0.5,false);
+  if(c.T.police&&c.driver==='cop')addHeat(0.4,false);
   removeCar(c);
 }
 let crowdT=0;
@@ -893,7 +893,7 @@ function title(){
   ${best.cash!=null?`<p class="stats">BEST: $${best.cash} · ${fmtT(best.t||0)} · ${best.stars||0} STARS</p>`:''}
   ${TOUCH?`<div class="keys"><b>Move</b><span>Drag on the left side. In a car, point where you want to go.</span><b>Buttons</b><span><b>STEAL CAR</b> / <b>GET OUT</b>, <b>BRAKE</b>, <b>DRIFT</b>, <b>RUN</b>.</span>`
    :`<div class="keys"><b>WASD</b><span>Drive or walk (arrow keys work too)</span><b>E</b><span>Steal a car / get out</span><b>SPACE</b><span>Handbrake drift</span><b>SHIFT</b><span>Run when on foot</span><b>H</b><span>Horn</span><b>ESC</b><span>Pause · <b>M</b> sound</span>`}
-  <b>Cash</b><span>Every $ bag pays more the hotter you are, but adds a star.</span><b>Stars</b><span>1-2 police cars · 3 road blocks + SWAT · 4 helicopter · 5 armored trucks.</span><b>Escape</b><span>Get out of sight until the stars fade, or drive into a purple PAINT SHOP unseen.</span><b>Busted</b><span>Stopped next to cops too long, or tackled on foot.</span></div></div>`);
+  <b>Cash</b><span>Every $ bag pays more the hotter you are, but raises your heat.</span><b>Stars</b><span>1-2 police cars · 3 road blocks + SWAT · 4 helicopter · 5 armored trucks.</span><b>Escape</b><span>Get out of sight until the stars fade, or drive into a purple PAINT SHOP unseen.</span><b>Busted</b><span>Stopped next to cops too long, or tackled on foot.</span></div></div>`);
   $('#play').onclick=()=>{hideOv();$('#hud').classList.remove('hidden');newGame();};
   $('#snd').onclick=toggleMute;
 }
@@ -947,7 +947,7 @@ function autoPilot(dt,A){
 }
 function runAuto(){
   const A={};let inside=0,maxCops=0,rb=0,heliSeen=0,minHp=1e9;
-  newGame();const tStart=performance.now();
+  newGame();S.starAt=[];const tStart=performance.now();
   const step=()=>{
     for(let i=0;i<600&&!S.over&&S.t<480;i++){
       autoPilot(1/60,A);const pc=pcar();if(pc){pc.hand=false;}
@@ -957,7 +957,7 @@ function runAuto(){
       maxCops=Math.max(maxCops,cars.filter(c=>c.T.police&&c.driver==='cop').length);rb=Math.max(rb,cars.filter(c=>c.ai&&c.ai.mode==='block').length);if(heli)heliSeen++;
     }
     if(!S.over&&S.t<480){setTimeout(step,0);return;}
-    document.title=`AUTOTEST DONE t=${S.t.toFixed(0)} over=${S.over?S.kind+' ('+S.why+')':'no'} cash=${S.cash} maxStars=${S.maxStars} steals=${S.steals} maxCops=${maxCops} roadblock=${rb} heliFrames=${heliSeen} insideBuildingFrames=${inside} cars=${cars.length} people=${people.length} bail=${A.bail||0} ms=${(performance.now()-tStart).toFixed(0)}`;
+    document.title=`AUTOTEST DONE t=${S.t.toFixed(0)} over=${S.over?S.kind+' ('+S.why+')':'no'} cash=${S.cash} maxStars=${S.maxStars} stars=[${S.starAt.join(' ')}] bags=${S.bags||0} steals=${S.steals} maxCops=${maxCops} roadblock=${rb} heliFrames=${heliSeen} insideBuildingFrames=${inside} cars=${cars.length} people=${people.length} bail=${A.bail||0} ms=${(performance.now()-tStart).toFixed(0)}`;
   };
   step();
 }
