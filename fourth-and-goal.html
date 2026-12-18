@@ -1365,7 +1365,7 @@ function liveScene(dt){
       const sp=Math.hypot(p.vx,p.vz);
       const back=P.live&&p.team==='D'&&(p.role==='CB'||p.role==='S'||p.role==='LB')&&p.job!=='rush'&&P.ball.state==='held'&&P.ball.holder===P.qb&&!P.thrown&&p.vz>0.8&&Math.abs(p.vx)<p.vz*1.5;
       if(back)p.face=lerpAngle(p.face,Math.PI,Math.min(1,dt*8));else if(sp>0.4)p.face=lerpAngle(p.face,Math.atan2(p.vx,p.vz),Math.min(1,dt*10));
-      let pose=0;if(p.fall>0.5||(p.dive!=null&&P.t-p.dive<0.5&&P.t-p.dive>=0))pose=3;else if(sp>0.7){p.anim+=dt*sp*1.15;pose=1+(Math.floor(p.anim)&1);}
+      let pose=0;if(p.fall>0.5||(p.dive!=null&&P.t-p.dive<0.5&&P.t-p.dive>=0))pose=3;
       sc.pl.push({x:p.x,z:p.z,face:p.face,pose,side:p.team==='O'?P.O:P.D,big:p.role==='OL'||p.role==='DL',spin:p.juke>P.t?P.t:0});
     }
     if(!K){sc.los=P.los;if(G&&!G.twoPt&&G.line<100)sc.line=G.line;}
@@ -1385,7 +1385,7 @@ function liveScene(dt){
 }
 // players on kicks: the kicking team runs down under the ball, the return team sets up and closes in
 function kickCrowd(sc,dt){
-  const u=clamp(K.t/K.T,0,1),ks=K.kside,rs=1-ks,fg=K.tz>=103&&K.h<10,run=1+(Math.floor(K.t*7)&1);
+  const u=clamp(K.t/K.T,0,1),ks=K.kside,rs=1-ks,fg=K.tz>=103&&K.h<10,run=0;
   if(fg){const los=K.sz+7;
     [-4,-2.4,-0.8,0.8,2.4,4].forEach((dx,i)=>{sc.pl.push({x:K.sx+dx,z:los-0.8,face:0,pose:0,side:ks,big:true});sc.pl.push({x:K.sx+dx+0.8,z:los+0.9+u*0.6,face:Math.PI,pose:u>0.1?run:0,side:rs,big:true});});
     sc.pl.push({x:K.sx-0.6,z:K.sz,face:0,pose:0,side:ks,big:false});sc.pl.push({x:K.sx+0.8,z:K.sz-1.6,face:0,pose:u<0.15?run:0,side:ks,big:false});
