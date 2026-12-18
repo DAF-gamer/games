@@ -302,7 +302,7 @@ function newGame(){
   for(let k=0;k<34;k++)spawnPed(true);
   for(let k=0;k<6;k++)spawnCash();
   // you start with 1 star: two police cars are already on their way
-  S.heat=1;S.maxStars=1;S.lkp={x:player.x,z:player.z};S.unseen=-15; // 15 extra seconds before they can lose track of you
+  S.heat=1;S.maxStars=1;S.lkp={x:player.x,z:player.z};
   for(let k=0;k<2;k++)spawnCop('chase');
   spawnCop('patrol');
   camP.x=player.x;camP.z=player.z;camP.zoom=1;
@@ -566,10 +566,11 @@ function update(dt){
   }
   // heat: are the cops looking at you?
   S.seenT-=dt;if(S.seenT<=0){S.seenT=0.2;S.seen=stars()>0?copSees():copSees();if(S.seen)S.lkp={x:px(),z:pz()};}
-  if(stars()>0){
-    if(S.seen){S.unseen=0;S.heat=Math.min(5.99,S.heat+dt*0.002);}
-    else{S.unseen+=dt;const need=7+2*stars();if(S.unseen>need){S.heat=stars()-1;S.unseen=0;msg(stars()?'LOST THEM... FOR NOW':'YOU GOT AWAY!',stars()?'':'Heat gone','#5be36b',1.8);sfx(stars()?'star':'cash');}}
-  }else S.unseen=0;
+  // no escape: the cops always know where you are, and the heat only goes up (about one star every 3 minutes on its own)
+  S.lkp={x:px(),z:pz()};S.unseen=0;
+  const st0=stars();S.heat=Math.min(5.99,S.heat+dt*0.006);
+  if(stars()>st0){const n=stars();S.maxStars=Math.max(S.maxStars,n);sfx('star');if(S.starAt)S.starAt.push(n+'@'+Math.round(S.t));
+    msg(n+' STARS'+(n>=5?' MAX HEAT!':''),['','','More cops coming','Road blocks ahead!','Helicopter up!','Armored trucks!'][n],'#ffd21f',2);}
   // busting: stopped next to cops
   const pc=pcar();let near=false;
   if(pc){for(const c of cars)if(c.T.police&&c.driver==='cop'&&hyp(c.x-pc.x,c.z-pc.z)<7.5){near=true;break;}
@@ -586,9 +587,7 @@ function update(dt){
   // paint shop wipes your heat, if nobody sees you go in
   S.shopCd-=dt;
   if(pc&&S.shopCd<=0)for(const s of shops){if(pc.x>s.x0&&pc.x<s.x1&&pc.z>s.z0&&pc.z<s.z1){S.shopCd=4;
-    if(stars()===0){msg('PAINT SHOP','Come back when the cops are after you','#fff',1.6);}
-    else if(S.seen){msg('THEY SAW YOU GO IN!','Lose them first','#ff4a3d',1.8);sfx('bad');}
-    else{S.heat=0;pc.color=pick(['#ff2d2d','#18c0ff','#ffd21f','#7ad151','#f4a7c1','#ffffff','#7a1fd1'].filter(x=>x!==pc.color));pc.hp=pc.T.hp;if(G3)G3.recolor(pc);msg('NEW PAINT!','Heat gone, car fixed','#5be36b',2);sfx('cash');}}}
+    {pc.color=pick(['#ff2d2d','#18c0ff','#ffd21f','#7ad151','#f4a7c1','#ffffff','#7a1fd1'].filter(x=>x!==pc.color));pc.hp=pc.T.hp;if(G3)G3.recolor(pc);msg('CAR FIXED!','New paint, but they are still after you','#5be36b',2);sfx('cash');}}}
   manageCrowd(dt);
   if(heli)updateHeli(dt);
 }
@@ -978,7 +977,7 @@ function title(){
   ${best.cash!=null?`<p class="stats">BEST: $${best.cash} · ${fmtT(best.t||0)} · ${best.stars||0} STARS</p>`:''}
   ${TOUCH?`<div class="keys"><b>Move</b><span>Drag on the left side. In a car, point where you want to go.</span><b>Buttons</b><span><b>STEAL CAR</b> / <b>GET OUT</b>, <b>BRAKE</b>, <b>DRIFT</b>, <b>RUN</b>.</span>`
    :`<div class="keys"><b>WASD</b><span>Drive or walk (arrow keys work too)</span><b>E</b><span>Steal a car / get out</span><b>SPACE</b><span>Handbrake drift</span><b>SHIFT</b><span>Run when on foot</span><b>H</b><span>Horn</span><b>ESC</b><span>Pause · <b>M</b> sound</span>`}
-  <b>Cash</b><span>Every $ bag pays more the hotter you are, but raises your heat.</span><b>Stars</b><span>1-2 police cars · 3 road blocks + SWAT · 4 helicopter · 5 armored trucks.</span><b>Escape</b><span>Get out of sight until the stars fade, or drive into a purple PAINT SHOP unseen.</span><b>Map</b><span>City in the middle, desert to the east, the bay to the west. Steal a boat at the docks: police cars can't follow you out there, but police boats can. Cars sink!</span><b>Busted</b><span>Stopped next to cops too long, tackled on foot, or fished out of the water.</span></div></div>`);
+  <b>Cash</b><span>Every $ bag pays more the hotter you are, but raises your heat.</span><b>Stars</b><span>1-2 police cars · 3 road blocks + SWAT · 4 helicopter · 5 armored trucks.</span><b>No escape</b><span>The cops never stop and the stars only go up. Stay free as long as you can. Purple PAINT SHOPS fix your car.</span><b>Map</b><span>City in the middle, desert to the east, the bay to the west. Steal a boat at the docks: police cars can't follow you out there, but police boats can. Cars sink!</span><b>Busted</b><span>Stopped next to cops too long, tackled on foot, or fished out of the water.</span></div></div>`);
   $('#play').onclick=()=>{hideOv();$('#hud').classList.remove('hidden');newGame();};
   $('#snd').onclick=toggleMute;
 }
