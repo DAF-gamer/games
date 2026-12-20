@@ -86,60 +86,115 @@ window.onerror=function(m,s,l){const e=document.getElementById('err')||document.
 // World units are roughly metres. x runs east, z runs south; the camera looks north at an angle.
 // ======================================================================
 const Q=location.search;
-const AUTO=/autotest=1|boattest=1/.test(Q);     // headless self test: an AI player drives around, nothing is drawn
+const AUTO=/autotest=1|boattest=1|endless=1|drivetest=1/.test(Q);     // headless self test: an AI player drives around, nothing is drawn
 const SHOT=(Q.match(/shot=(\w+)/)||[])[1]; // test screenshots
 const $=s=>document.querySelector(s);
 const rnd=Math.random,clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,pick=a=>a[Math.floor(rnd()*a.length)];
 const hyp=Math.hypot;
 function angDiff(a,b){let d=b-a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d;}
-let seed=20261217;const srnd=()=>(seed=(seed*16807)%2147483647)/2147483647; // same city every time
 
-// ---------- city layout ----------
-const N=28,B=44,R=14,SIZE=N*B+R,LANE=3.0;
-// columns i<WC are the bay (water), columns i>=DC are desert, the city is in between
-const WC=4,DC=N-7,SHORE=WC*B;
-// lot (i,j) covers x in [i*B+R,(i+1)*B], z in [j*B+R,(j+1)*B]; roads run between lots
-const lots=[],rects=[],trees=[],shops=[],cacti=[],rocks=[],piers=[];
-const GRID=[];for(let i=0;i<=N;i++){GRID[i]=[];for(let j=0;j<=N;j++)GRID[i][j]=[];}
-const cellOf=v=>clamp(Math.floor(v/B),0,N);
-function addRect(x0,z0,x1,z1,h,kind){const r={x0,z0,x1,z1,h,kind};rects.push(r);for(let i=cellOf(x0-3);i<=cellOf(x1+3);i++)for(let j=cellOf(z0-3);j<=cellOf(z1+3);j++)GRID[i][j].push(r);return r;}
+// ---------- the world: endless, built in chunks around you as you drive ----------
+// Lots sit B metres apart with roads R wide between them: lot (i,j) covers x in [i*B+R,(i+1)*B], z in [j*B+R,(j+1)*B].
+// East-west the land repeats a pattern every P lot columns: sea, city, desert, city, then the next sea, forever.
+// North-south it is city, with a stretch of desert every 40 blocks. Causeway bridges cross the sea every BR blocks.
+// Every lot is built from its own seeded random numbers, so a place always looks the same when you come back.
+const B=44,R=14,LANE=3.0,P=44,SEA=6,BR=10,CH=6,CW=CH*B,CRAD=2;
+const START={i:14,j:1};
+const mod=(a,n)=>((a%n)+n)%n,fl=Math.floor;
+const isSeaCol=i=>mod(i,P)<SEA;
+const colZone=i=>{const m=mod(i,P);return m<SEA?'sea':m>=22&&m<30?'desert':'city';};
+function lotZone(i,j){const z=colZone(i);if(z!=='city')return z;const r=mod(j,40);return r>=26&&r<32?'desert':'city';}
+function seaSpan(x){const i=fl(x/B);if(!isSeaCol(i))return null;const s=i-mod(i,P);return{x0:s*B,x1:(s+SEA)*B};}
+function lrng(a,b,c){let h=(Math.imul(a|0,0x27d4eb2d)^Math.imul(b|0,0x165667b1)^Math.imul(c|0,0x5bd1e995))>>>0;
+  return()=>{h=(h+0x6D2B79F5)>>>0;let t=h;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
+let lots=[],shops=[],piers=[];   // everything in the loaded chunks
+const GRID=new Map(),EMPTY=[],chunks=new Map(),lotMap=new Map(),meshQ=[];
+const ckey=(i,j)=>(i+32768)*65536+(j+32768);
+const cellRects=(x,z)=>GRID.get(ckey(fl(x/B),fl(z/B)))||EMPTY;
+const lotAt=(i,j)=>lotMap.get(ckey(i,j));
+function rectCells(r,f){for(let i=fl((r.x0-3)/B);i<=fl((r.x1+3)/B);i++)for(let j=fl((r.z0-3)/B);j<=fl((r.z1+3)/B);j++)f(ckey(i,j));}
+function addRect(ch,x0,z0,x1,z1,h,kind){const r={x0,z0,x1,z1,h,kind};ch.rects.push(r);rectCells(r,k=>{let a=GRID.get(k);if(!a)GRID.set(k,a=[]);a.push(r);});return r;}
 const nodePos=(i,j)=>({x:i*B+R/2,z:j*B+R/2});
-function buildCity(){
-  const mid=(WC+DC)/2,shopAt=[[6,22],[18,4],[12,13],[19,23],[6,6],[15,9],[24,14]];
-  for(let i=0;i<N;i++)for(let j=0;j<N;j++){
-    if(i<WC)continue; // the bay
-    const x0=i*B+R,z0=j*B+R,x1=(i+1)*B,z1=(j+1)*B,d=hyp((i+0.5-mid)/((DC-WC)/2),(j+0.5-N/2)/(N/2));
-    const L={i,j,x0,z0,x1,z1,kind:'bld'};lots.push(L);
-    if(shopAt.some(([a,b])=>a===i&&b===j)){L.kind='shop';const s={x0:x0+2,z0:z1-13,x1:x1-2,z1:z1-1,lot:L};shops.push(s);addRect(x0+2,z0+2,x1-2,z1-15,9,'shop');continue;}
-    if(i>=DC){L.kind='desert';desertLot(L);continue;}
-    const r=srnd();
-    if(r<0.1&&d>0.25){L.kind='park';for(let k=0;k<7;k++){const t={x:x0+4+srnd()*(x1-x0-8),z:z0+4+srnd()*(z1-z0-8),r:1};trees.push(t);addRect(t.x-0.6,t.z-0.6,t.x+0.6,t.z+0.6,0,'tree');}continue;}
-    if(r<0.16&&d>0.2){L.kind='lot';continue;} // empty parking lot
-    const tall=Math.max(0.15,1-d)*(0.6+srnd()*0.8),hh=()=>5+tall*24*(0.5+srnd());
-    const a=x0+2,b=z0+2,c=x1-2,e=z1-2,s=srnd();
-    if(s<0.3)addRect(a,b,c,e,hh(),'bld');
-    else if(s<0.55){const m=lerp(a,c,0.4+srnd()*0.2);addRect(a,b,m-1,e,hh(),'bld');addRect(m+1,b,c,e,hh(),'bld');}
-    else if(s<0.8){const m=lerp(b,e,0.4+srnd()*0.2);addRect(a,b,c,m-1,hh(),'bld');addRect(a,m+1,c,e,hh(),'bld');}
-    else{const m=(a+c)/2,n=(b+e)/2;addRect(a,b,m-1,n-1,hh(),'bld');addRect(m+1,b,c,n-1,hh(),'bld');addRect(a,n+1,m-1,e,hh(),'bld');addRect(m+1,n+1,c,e,hh(),'bld');}
+const nodeOK=(i,j)=>!isSeaCol(i)||mod(j,BR)===0; // road crossings: on land, or on a causeway
+function genChunk(ci,cj){
+  const ch={ci,cj,rects:[],lots:[],trees:[],cacti:[],rocks:[],shops:[],piers:[],boats:[],mesh:null};
+  for(let i=ci*CH;i<ci*CH+CH;i++)for(let j=cj*CH;j<cj*CH+CH;j++){
+    const zn=lotZone(i,j);
+    if(zn==='sea')seaLot(ch,i,j);else genLot(ch,i,j,zn,lrng(i,j,7));
   }
-  // wooden docks sticking out into the bay
-  for(let j=1;j<N;j+=4){const zc=j*B+R+(B-R)/2;piers.push(addRect(SHORE-30,zc-2,SHORE+0.5,zc+2,0,'pier'));}
-  const W=6;addRect(-W,-W,SIZE+W,0,3,'wall');addRect(-W,SIZE,SIZE+W,SIZE+W,3,'wall');addRect(-W,0,0,SIZE,3,'wall');addRect(SIZE,0,SIZE+W,SIZE,3,'wall');
+  return ch;
 }
-function desertLot(L){ // sand, cactus, rocks, now and then a low adobe house
+function seaLot(ch,i,j){
+  const m=mod(i,P);
+  if(mod(j,BR)===0){addRect(ch,i*B,j*B-0.6,(i+1)*B,j*B,1,'rail');addRect(ch,i*B,j*B+R,(i+1)*B,j*B+R+0.6,1,'rail');} // causeway railings
+  if(mod(j,4)===1){const zc=j*B+R+(B-R)/2; // wooden docks out from both shores
+    if(m===SEA-1){const E=(i+1)*B;ch.piers.push(addRect(ch,E-30,zc-2,E+0.5,zc+2,0,'pier'));}
+    if(m===0){const W=i*B;ch.piers.push(addRect(ch,W-0.5,zc-2,W+30,zc+2,0,'pier'));}}
+}
+function genLot(ch,i,j,zn,rr){
+  const x0=i*B+R,z0=j*B+R,x1=(i+1)*B,z1=(j+1)*B,L={i,j,x0,z0,x1,z1,kind:'bld'};ch.lots.push(L);
+  if(mod(i,9)===4&&mod(j,8)===3){L.kind='shop';const s={x0:x0+2,z0:z1-13,x1:x1-2,z1:z1-1,lot:L};ch.shops.push(s);addRect(ch,x0+2,z0+2,x1-2,z1-15,9,'shop');return;}
+  if(zn==='desert'){L.kind='desert';desertLot(ch,L,rr);return;}
+  // downtown towers in the middle of each stretch of city, lower near the sea and the desert
+  const m=mod(i,P),a=m<22?SEA:30,b=m<22?22:P,u=1-Math.abs(2*(m+0.5-a)/(b-a)-1),v=0.55+0.45*Math.sin(j*0.26+fl(i/P)*1.7),d=1-u*v;
+  const r=rr();
+  if(r<0.1&&d>0.25){L.kind='park';for(let k=0;k<7;k++){const t={x:x0+4+rr()*(x1-x0-8),z:z0+4+rr()*(z1-z0-8),r:1};ch.trees.push(t);addRect(ch,t.x-0.6,t.z-0.6,t.x+0.6,t.z+0.6,0,'tree');}return;}
+  if(r<0.16&&d>0.2){L.kind='lot';return;} // empty parking lot
+  const tall=Math.max(0.15,1-d)*(0.6+rr()*0.8),hh=()=>5+tall*24*(0.5+rr());
+  const A=x0+2,Bz=z0+2,c=x1-2,e=z1-2,s=rr();
+  if(s<0.3)addRect(ch,A,Bz,c,e,hh(),'bld');
+  else if(s<0.55){const q=lerp(A,c,0.4+rr()*0.2);addRect(ch,A,Bz,q-1,e,hh(),'bld');addRect(ch,q+1,Bz,c,e,hh(),'bld');}
+  else if(s<0.8){const q=lerp(Bz,e,0.4+rr()*0.2);addRect(ch,A,Bz,c,q-1,hh(),'bld');addRect(ch,A,q+1,c,e,hh(),'bld');}
+  else{const q=(A+c)/2,n=(Bz+e)/2;addRect(ch,A,Bz,q-1,n-1,hh(),'bld');addRect(ch,q+1,Bz,c,n-1,hh(),'bld');addRect(ch,A,n+1,q-1,e,hh(),'bld');addRect(ch,q+1,n+1,c,e,hh(),'bld');}
+}
+function desertLot(ch,L,rr){ // sand, cactus, rocks, now and then a low adobe house
   const {x0,z0,x1,z1}=L;
-  if(srnd()<0.22){const w=8+srnd()*12,h=8+srnd()*12,cx=lerp(x0+w/2+3,x1-w/2-3,srnd()),cz=lerp(z0+h/2+3,z1-h/2-3,srnd());addRect(cx-w/2,cz-h/2,cx+w/2,cz+h/2,4+srnd()*3,'adobe');}
-  const nc=2+Math.floor(srnd()*4);
-  for(let k=0;k<nc;k++){const x=x0+3+srnd()*(x1-x0-6),z=z0+3+srnd()*(z1-z0-6);if(solidAt(x,z))continue;cacti.push({x,z,h:2.5+srnd()*2.5});addRect(x-0.45,z-0.45,x+0.45,z+0.45,0,'cactus');}
-  if(srnd()<0.6){const x=x0+4+srnd()*(x1-x0-8),z=z0+4+srnd()*(z1-z0-8),r=1+srnd()*1.6;if(!solidAt(x,z)){rocks.push({x,z,s:r});addRect(x-r,z-r,x+r,z+r,r,'rock');}}
+  if(rr()<0.22){const w=8+rr()*12,h=8+rr()*12,cx=lerp(x0+w/2+3,x1-w/2-3,rr()),cz=lerp(z0+h/2+3,z1-h/2-3,rr());addRect(ch,cx-w/2,cz-h/2,cx+w/2,cz+h/2,4+rr()*3,'adobe');}
+  const nc=2+fl(rr()*4);
+  for(let k=0;k<nc;k++){const x=x0+3+rr()*(x1-x0-6),z=z0+3+rr()*(z1-z0-6),h=2.5+rr()*2.5;if(solidAt(x,z))continue;ch.cacti.push({x,z,h});addRect(ch,x-0.45,z-0.45,x+0.45,z+0.45,0,'cactus');}
+  if(rr()<0.6){const x=x0+4+rr()*(x1-x0-8),z=z0+4+rr()*(z1-z0-8),r=1+rr()*1.6;if(!solidAt(x,z)){ch.rocks.push({x,z,s:r});addRect(ch,x-r,z-r,x+r,z+r,r,'rock');}}
 }
-const SOFT={tree:1,cactus:1,rock:1,pier:1}; // small things that don't block line of sight
-function solidAt(x,z){for(const r of GRID[cellOf(x)][cellOf(z)])if(x>r.x0&&x<r.x1&&z>r.z0&&z<r.z1&&!SOFT[r.kind])return true;return false;}
-const onPier=(x,z)=>{for(const p of piers)if(x>p.x0&&x<p.x1&&z>p.z0&&z<p.z1)return true;return false;};
-const inWater=(x,z)=>x<SHORE&&!onPier(x,z);
-const inSand=(x,z)=>x>DC*B+R&&(x%B)>=R&&(z%B)>=R;
+// load the chunks around a point (and drop far ones); 'now' also builds their 3D right away
+let curC=null;
+function ensureChunks(x,z,now){
+  const ci=fl(x/CW),cj=fl(z/CW),k=ckey(ci,cj);if(curC===k&&!now)return;curC=k;let changed=false;
+  for(let d=0;d<=CRAD;d++)for(let a=ci-d;a<=ci+d;a++)for(let b=cj-d;b<=cj+d;b++){ // nearest first
+    if(Math.max(Math.abs(a-ci),Math.abs(b-cj))!==d)continue;const kk=ckey(a,b);if(chunks.has(kk))continue;
+    const ch=genChunk(a,b);chunks.set(kk,ch);changed=true;for(const L of ch.lots)lotMap.set(ckey(L.i,L.j),L);
+    if(S&&player)dockBoats(ch);
+    if(G3&&G3.renderer){if(now)G3.chunkMesh(ch);else meshQ.push(ch);}
+  }
+  for(const [kk,ch] of chunks)if(Math.abs(ch.ci-ci)>CRAD+1||Math.abs(ch.cj-cj)>CRAD+1){dropChunk(ch);chunks.delete(kk);changed=true;}
+  if(changed){lots=[];shops=[];piers=[];for(const ch of chunks.values()){for(const L of ch.lots)lots.push(L);for(const s of ch.shops)shops.push(s);for(const p of ch.piers)piers.push(p);}}
+}
+function dropChunk(ch){
+  for(const r of ch.rects)rectCells(r,k=>{const a=GRID.get(k);if(!a)return;const n=a.indexOf(r);if(n>=0)a.splice(n,1);if(!a.length)GRID.delete(k);});
+  for(const L of ch.lots)lotMap.delete(ckey(L.i,L.j));
+  for(const b of ch.boats)if(!(player&&player.car===b)&&cars.includes(b))removeCar(b);
+  const q=meshQ.indexOf(ch);if(q>=0)meshQ.splice(q,1);
+  if(ch.mesh&&G3)G3.dropMesh(ch.mesh);ch.mesh=null;
+}
+function dockBoats(ch){for(const p of ch.piers){const east=p.x0<seaSpan(p.x1-1).x0+B; // a dock on the sea's west shore points east
+  for(const sd of [-1,1])if(rnd()<0.75){const b=makeCarObj('boat',p.x0+5+rnd()*18,sd<0?p.z0-1.5:p.z1+1.5,east?Math.PI/2:-Math.PI/2);b.dock=true;ch.boats.push(b);}}}
+const SOFT={tree:1,cactus:1,rock:1,pier:1,rail:1}; // small things that don't block line of sight
+function solidAt(x,z){for(const r of cellRects(x,z))if(x>r.x0&&x<r.x1&&z>r.z0&&z<r.z1&&!SOFT[r.kind])return true;return false;}
+const onPier=(x,z)=>{for(const p of cellRects(x,z))if(p.kind==='pier'&&x>p.x0&&x<p.x1&&z>p.z0&&z<p.z1)return true;return false;};
+const onCauseway=(x,z)=>mod(fl(z/B),BR)===0&&mod(z,B)<R;
+const inWater=(x,z)=>isSeaCol(fl(x/B))&&!onCauseway(x,z)&&!onPier(x,z);
+const inSand=(x,z)=>lotZone(fl(x/B),fl(z/B))==='desert'&&mod(x,B)>=R&&mod(z,B)>=R;
 function los(a,b){const d=hyp(b.x-a.x,b.z-a.z),n=Math.ceil(d/3);for(let k=1;k<n;k++){const t=k/n;if(solidAt(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t))return false;}return true;}
-const nearNode=(x,z)=>({i:clamp(Math.round((x-R/2)/B),WC,N),j:clamp(Math.round((z-R/2)/B),0,N)});
+function nearNode(x,z){const i=Math.round((x-R/2)/B),j=Math.round((z-R/2)/B);if(nodeOK(i,j))return{i,j};
+  for(let k=1;k<12;k++){if(nodeOK(i+k,j))return{i:i+k,j};if(nodeOK(i-k,j))return{i:i-k,j};}return{i,j:Math.round(j/BR)*BR};}
+// the nearest spot on land (a road by the shore) for a point out at sea, and the nearest open water for a point on land
+function landPoint(x,z){if(!inWater(x,z))return{x,z};const s=seaSpan(x);return x-s.x0<s.x1-x?{x:s.x0-B+R/2,z}:{x:s.x1+R/2,z};}
+function shoreX(x){const s=seaSpan(x);return x-s.x0<s.x1-x?s.x0-0.6:s.x1+0.6;}
+function waterPoint(x,z){if(isSeaCol(fl(x/B)))return{x,z};const i=fl(x/B),s0=i-mod(i,P),e=(s0+SEA)*B,w=(s0+P)*B;return x-e<w-x?{x:e-5,z}:{x:w+5,z};}
+function boatShore(o,r){ // how far to push a boat circle back off the land
+  let k=fl((o.x+r)/B);if(!isSeaCol(k)&&isSeaCol(k-1))return k*B-r-o.x;
+  k=fl((o.x-r)/B);if(!isSeaCol(k)&&isSeaCol(k+1))return (k+1)*B+r-o.x;return 0;}
+function nearestLot(x,z){let best=null,bd=1e9;const i=fl(x/B),j=fl(z/B);
+  for(let a=i-2;a<=i+2;a++)for(let b=j-2;b<=j+2;b++){const L=lotAt(a,b);if(!L)continue;const d=hyp((L.x0+L.x1)/2-x,(L.z0+L.z1)/2-z);if(d<bd){bd=d;best=L;}}return best;}
+function pickLot(minD,maxD){for(let t=0;t<40;t++){const a=rnd()*Math.PI*2,d=minD+rnd()*(maxD-minD),L=lotAt(fl((px()+Math.cos(a)*d)/B),fl((pz()+Math.sin(a)*d)/B));if(L)return L;}return null;}
 
 // ---------- car types ----------
 // top = top speed, acc = acceleration, turn = steering, grip = how little it slides, hp = how much damage it takes
@@ -210,8 +265,8 @@ function circles(c){const f=fwd(c);return c.circ.map(o=>({x:c.x+f.x*o,z:c.z+f.z*
 // push a circle out of buildings; returns the hardest impact
 function rectPush(o,r,cb,boat){ // boats only bump into docks and walls; everything else walks/drives over docks
   let hit=0;
-  for(const q of GRID[cellOf(o.x)][cellOf(o.z)]){
-    if(boat?!(q.kind==='pier'||q.kind==='wall'):q.kind==='pier')continue;
+  for(const q of cellRects(o.x,o.z)){
+    if(boat?!(q.kind==='pier'||q.kind==='rail'):q.kind==='pier')continue;
     const rr=r;
     const nx=clamp(o.x,q.x0,q.x1),nz=clamp(o.z,q.z0,q.z1);let dx=o.x-nx,dz=o.z-nz,d2=dx*dx+dz*dz;
     if(d2>rr*rr)continue;
@@ -230,7 +285,7 @@ function carCollideWorld(c){
       worst=Math.max(worst,rectPush(o,c.r,(ux,uz,pen)=>{
         c.x+=ux*pen;c.z+=uz*pen;o.x+=ux*pen;o.z+=uz*pen;
         const vn=c.vx*ux+c.vz*uz;if(vn<0){c.vx-=ux*vn*1.3;c.vz-=uz*vn*1.3;c.vx*=0.9;c.vz*=0.9;return -vn;}return 0;},c.T.boat));
-      if(c.T.boat&&o.x>SHORE-c.r){const pen=o.x-(SHORE-c.r);c.x-=pen;o.x-=pen;if(c.vx>0){worst=Math.max(worst,c.vx);c.vx*=-0.3;}} // boats stay in the water
+      if(c.T.boat){const pe=boatShore(o,c.r);if(pe){c.x+=pe;o.x+=pe;if(c.vx*pe<0){worst=Math.max(worst,Math.abs(c.vx));c.vx*=-0.3;}}} // boats stay in the water
     }
   }
   if(worst>7)carHurt(c,(worst-7)*1.3,null,worst);
@@ -291,14 +346,15 @@ function newGame(){
   if(heli){if(G3)G3.scene.remove(heli.mesh);heli=null;}
   if(player&&player.mesh&&G3)G3.scene.remove(player.mesh);
   S={t:0,heat:0,cash:0,maxStars:0,seen:false,unseen:0,lkp:null,bust:0,over:false,steals:0,shopCd:0,rbT:0,seenT:0,spawnT:0,lastMsg:''};
-  const start=nodePos(N/2,N/2+1);
+  const start=nodePos(START.i,START.j);
   player={x:start.x+0.4,z:start.z+15,vx:0,vz:0,a:Math.PI,car:null,anim:0,stam:4,down:0};
   player.mesh=G3?G3.personMesh('player'):null;
+  ensureChunks(player.x,player.z,true);
   // a car waiting right next to you
   const c=makeCarObj('sports',start.x+LANE,start.z+14,Math.PI,'#ff2d2d');c.parked=true;
   for(let k=0;k<22;k++)spawnTraffic(true);
   for(let k=0;k<12;k++)spawnParked();
-  for(const p of piers)for(const sd of [-1,1])if(rnd()<0.75){const b=makeCarObj('boat',p.x0+5+rnd()*18,sd<0?p.z0-1.5:p.z1+1.5,-Math.PI/2);b.dock=true;}
+  for(const ch of chunks.values()){ch.boats=ch.boats.filter(b=>cars.includes(b));if(!ch.boats.length)dockBoats(ch);} // boats tied up at the docks
   for(let k=0;k<34;k++)spawnPed(true);
   for(let k=0;k<6;k++)spawnCash();
   // you start with 1 star: two police cars are already on their way
@@ -309,10 +365,10 @@ function newGame(){
   msg('THE COPS ARE COMING!',TOUCH?'Steal a car and get out of here':'Steal a car (E) and get out of here','#ff4a3d',3.5);sfx('star');
 }
 function farNode(minD,maxD){
-  for(let t=0;t<60;t++){const i=WC+Math.floor(rnd()*(N+1-WC)),j=Math.floor(rnd()*(N+1)),p=nodePos(i,j),d=hyp(p.x-px(),p.z-pz());if(d>=minD&&d<=maxD)return{i,j,p};}
-  const i=WC+Math.floor(rnd()*(N+1-WC)),j=Math.floor(rnd()*(N+1));return{i,j,p:nodePos(i,j)};
+  for(let t=0;t<60;t++){const a=rnd()*Math.PI*2,r=minD+rnd()*(maxD-minD),n=nearNode(px()+Math.cos(a)*r,pz()+Math.sin(a)*r),p=nodePos(n.i,n.j),d=hyp(p.x-px(),p.z-pz());if(d>=minD&&d<=maxD)return{i:n.i,j:n.j,p};}
+  const n=nearNode(px()+minD,pz());return{i:n.i,j:n.j,p:nodePos(n.i,n.j)};
 }
-function nbrs(i,j){const o=[];if(i>WC)o.push([i-1,j]);if(i<N)o.push([i+1,j]);if(j>0)o.push([i,j-1]);if(j<N)o.push([i,j+1]);return o;}
+function nbrs(i,j){const o=[];if(nodeOK(i-1,j))o.push([i-1,j]);if(nodeOK(i+1,j))o.push([i+1,j]);if(!isSeaCol(i)){if(nodeOK(i,j-1))o.push([i,j-1]);if(nodeOK(i,j+1))o.push([i,j+1]);}return o;}
 function laneStart(n,toI,toJ){const p=nodePos(n.i,n.j),q=nodePos(toI,toJ),dx=Math.sign(q.x-p.x),dz=Math.sign(q.z-p.z);return{x:p.x+dx*9-dz*LANE,z:p.z+dz*9+dx*LANE,a:Math.atan2(dx,dz)};}
 function spawnTraffic(any){
   const n=any?farNode(30,170):farNode(90,150);const nb=pick(nbrs(n.i,n.j));const s=laneStart(n,nb[0],nb[1]);
@@ -320,7 +376,7 @@ function spawnTraffic(any){
   const f=fwd(c);c.vx=f.x*8;c.vz=f.z*8;return c;
 }
 function spawnParked(){
-  for(let t=0;t<30;t++){const L=pick(lots);const side=Math.floor(rnd()*4);let x,z,a;
+  for(let t=0;t<30;t++){const L=pickLot(25,160);if(!L)continue;const side=Math.floor(rnd()*4);let x,z,a;
     if(side===0){x=L.x0-1.6;z=lerp(L.z0+4,L.z1-4,rnd());a=0;}else if(side===1){x=L.x1+R-0+(-R)+1.6;z=lerp(L.z0+4,L.z1-4,rnd());a=Math.PI;}
     else if(side===2){z=L.z0-1.6;x=lerp(L.x0+4,L.x1-4,rnd());a=Math.PI/2;}else{z=L.z1+1.6;x=lerp(L.x0+4,L.x1-4,rnd());a=-Math.PI/2;}
     if(side===1)x=L.x1+1.6;
@@ -332,25 +388,25 @@ function sidewalkPoint(L,s){ // walk around a lot on its sidewalk; s in [0,1)
   if(d<w)return{x:a+d,z:b};d-=w;if(d<h)return{x:a+w,z:b+d};d-=h;if(d<w)return{x:a+w-d,z:b+h};d-=w;return{x:a,z:b+h-d};
 }
 function spawnPed(any){
-  for(let t=0;t<30;t++){const L=pick(lots);if(L.kind==='desert'&&rnd()<0.85)continue;const c={x:(L.x0+L.x1)/2,z:(L.z0+L.z1)/2},d=hyp(c.x-px(),c.z-pz());if(d>(any?150:110)||(!any&&d<45))continue;
+  for(let t=0;t<30;t++){const L=pickLot(any?0:45,any?150:110);if(!L)continue;if(L.kind==='desert'&&rnd()<0.85)continue;const c={x:(L.x0+L.x1)/2,z:(L.z0+L.z1)/2},d=hyp(c.x-px(),c.z-pz());if(d>(any?150:110)||(!any&&d<45))continue;
     const s=rnd(),p0=sidewalkPoint(L,s);const p=makePerson('ped',p0.x,p0.z);p.lot=L;p.s=s;p.dir=rnd()<0.5?-1:1;return p;}
 }
 function spawnCash(){
-  if(rnd()<0.18){const x=15+rnd()*(SHORE-40),z=20+rnd()*(SIZE-40); // a cash crate floating in the bay
-    if(!onPier(x,z)&&!cashBags.some(b=>hyp(b.x-x,b.z-z)<80)){const b={x,z,t:0,water:1};b.mesh=G3?G3.cashMesh():null;cashBags.push(b);return;}}
-  for(let t=0;t<60;t++){const L=pick(lots);const p=sidewalkPoint(L,rnd());const d=player?hyp(p.x-px(),p.z-pz()):99;if(d<70||d>260)continue;if(cashBags.some(b=>hyp(b.x-p.x,b.z-p.z)<80))continue;
+  if(rnd()<0.18)for(let t=0;t<20;t++){const a=rnd()*Math.PI*2,r=70+rnd()*190,x=px()+Math.cos(a)*r,z=pz()+Math.sin(a)*r; // a cash crate floating at sea
+    if(inWater(x,z)&&inWater(x+4,z)&&inWater(x-4,z)&&!cashBags.some(b=>hyp(b.x-x,b.z-z)<80)){const b={x,z,t:0,water:1};b.mesh=G3?G3.cashMesh():null;cashBags.push(b);return;}}
+  for(let t=0;t<60;t++){const L=pickLot(70,260);if(!L)continue;const p=sidewalkPoint(L,rnd());const d=player?hyp(p.x-px(),p.z-pz()):99;if(d<70||d>260)continue;if(cashBags.some(b=>hyp(b.x-p.x,b.z-p.z)<80))continue;
     const b={x:p.x,z:p.z,t:rnd()*6};b.mesh=G3?G3.cashMesh():null;cashBags.push(b);return;}
 }
 function spawnCop(kind){
   const st=stars();let type='cop';if(st>=3&&rnd()<0.3)type='swat';if(st>=5&&rnd()<0.35)type='armor';
-  const n=farNode(kind==='patrol'?60:75,kind==='patrol'?200:130);const nb=pick(nbrs(n.i,n.j));const s=laneStart(n,nb[0],nb[1]);
+  const n=farNode(kind==='patrol'?60:75,kind==='patrol'?200:130);if(!nodeOK(n.i,n.j))return null;const nb=pick(nbrs(n.i,n.j));const s=laneStart(n,nb[0],nb[1]);
   const c=makeCarObj(type,s.x,s.z,s.a);c.driver='cop';c.ai={mode:kind==='patrol'?'cruise':'chase',fi:n.i,fj:n.j,ti:nb[0],tj:nb[1],losT:0,see:false};
   return c;
 }
 function spawnRoadblock(){
   if(inWater(px(),pz()))return;
   const vx=pcar()?pcar().vx:0,vz=pcar()?pcar().vz:0,sp=hyp(vx,vz);if(sp<8)return;
-  const tx=px()+vx/sp*75,tz=pz()+vz/sp*75,n=nearNode(tx,tz),p=nodePos(n.i,n.j);
+  const tx=px()+vx/sp*75,tz=pz()+vz/sp*75,n=nearNode(tx,tz),p=nodePos(n.i,n.j);if(isSeaCol(n.i))return;
   if(hyp(p.x-px(),p.z-pz())<45)return;
   const across=Math.abs(vx)>Math.abs(vz)?0:Math.PI/2; // park across the road you're driving on
   const along=Math.abs(vx)>Math.abs(vz)?{x:Math.sign(vx),z:0}:{x:0,z:Math.sign(vz)};
@@ -391,34 +447,44 @@ function cruise(c,dt,speed){
   if(ahead&&ahead<6){c.thr=(c.vF||0)>0.5?-1:0;}
 }
 function gridTo(c,goal,dt,speed){
-  if(goal.x<SHORE+7)goal={x:SHORE+7,z:goal.z};
+  goal=landPoint(goal.x,goal.z);
   const A=c.ai,me=nearNode(c.x,c.z),you=nearNode(goal.x,goal.z);
   if(me.i===you.i&&me.j===you.j&&hyp(goal.x-c.x,goal.z-c.z)<B)return driveTo(c,goal.x,goal.z,speed,dt);
   if(A.ti==null||hyp(nodePos(A.ti,A.tj).x-c.x,nodePos(A.ti,A.tj).z-c.z)<7||A.gt>12){
-    const base=(A.ti==null||A.gt>12)?me:{i:A.ti,j:A.tj},di=you.i-base.i,dj=you.j-base.j;A.gt=0;
+    const base=(A.ti==null||A.gt>12)?me:{i:A.ti,j:A.tj},tg=routeVia(base,you),di=tg.i-base.i,dj=tg.j-base.j;A.gt=0;
     if(!di&&!dj){A.ti=base.i;A.tj=base.j;}
-    else if(Math.abs(di)>Math.abs(dj)||(Math.abs(di)===Math.abs(dj)&&rnd()<0.5)){A.ti=base.i+Math.sign(di);A.tj=base.j;}else{A.ti=base.i;A.tj=base.j+Math.sign(dj);}
+    else{const h=[Math.sign(di),0],v=[0,Math.sign(dj)],order=(Math.abs(di)>Math.abs(dj)||(Math.abs(di)===Math.abs(dj)&&rnd()<0.5))?[h,v]:[v,h],nb=nbrs(base.i,base.j);
+      let st=order.find(o=>(o[0]||o[1])&&nb.some(n=>n[0]===base.i+o[0]&&n[1]===base.j+o[1]));const n=st?[base.i+st[0],base.j+st[1]]:pick(nb);A.ti=n[0];A.tj=n[1];}
   }
   A.gt=(A.gt||0)+dt;
   const p=nodePos(A.ti,A.tj);driveTo(c,p.x,p.z,speed,dt);
 }
+// to get across the sea, first drive to the causeway row, then straight along it
+const landSeg=i=>fl((i-SEA)/P);
+function routeVia(a,b){
+  if(isSeaCol(a.i))return b;                                         // on a causeway already: keep going along it
+  if(!isSeaCol(b.i)&&landSeg(a.i)===landSeg(b.i))return b;           // same stretch of land: no sea in the way
+  const jb=isSeaCol(b.i)?b.j:Math.round(a.j/BR)*BR;                  // the causeway row to use
+  return a.j!==jb?{i:a.i,j:jb}:{i:b.i,j:jb};
+}
 function chase(c,dt){
-  const A=c.ai,T=c.T,target={x:Math.max(SHORE+7,px()),z:pz()};
+  const A=c.ai,T=c.T,target=landPoint(px(),pz());
   A.losT-=dt;if(A.losT<=0){A.losT=0.25;A.see=hyp(c.x-target.x,c.z-target.z)<70&&los(c,target);}
   const goal=S.seen||A.see?target:(S.lkp||target),d=hyp(goal.x-c.x,goal.z-c.z);
   if(A.see&&d<70){const pc=pcar(),lead=pc?Math.min(1.2,d/30):0;
-    driveTo(c,Math.max(SHORE+7,goal.x+(pc?pc.vx*lead:0)),goal.z+(pc?pc.vz*lead:0),T.top,dt);
+    const lp=landPoint(goal.x+(pc?pc.vx*lead:0),goal.z+(pc?pc.vz*lead:0));driveTo(c,lp.x,lp.z,T.top,dt);
     if(!pc&&d<14)c.thr=(c.vF||0)>2?-1:0; // you're on foot: pull up so the cop can jump out
     return;}
   gridTo(c,goal,dt,T.top*0.92);
 }
 function boatChase(c,dt){ // police boats go straight for you
-  const tx=Math.min(px(),SHORE-4),tz=pz();
+  const wp=waterPoint(px(),pz()),tx=wp.x,tz=wp.z;
   driveTo(c,tx,tz,stars()>0?c.T.top:8,dt);
   if(hyp(tx-c.x,tz-c.z)<8&&!inWater(px(),pz()))c.thr=0;
 }
 function spawnCopBoat(){
-  for(let t=0;t<20;t++){const x=10+rnd()*(SHORE-20),z=clamp(pz()+(rnd()<0.5?-1:1)*(70+rnd()*60),10,SIZE-10);if(onPier(x,z))continue;
+  const sp=seaSpan(waterPoint(px(),pz()).x);if(!sp)return null;
+  for(let t=0;t<20;t++){const x=sp.x0+10+rnd()*(sp.x1-sp.x0-20),z=pz()+(rnd()<0.5?-1:1)*(70+rnd()*60);if(!inWater(x,z))continue;
     const c=makeCarObj('copboat',x,z,Math.atan2(px()-x,pz()-z));c.driver='cop';c.ai={mode:'boat'};return c;}
 }
 function updateCarAI(c,dt){
@@ -442,7 +508,7 @@ function updateCarAI(c,dt){
 // ======================================================================
 function personCollide(p,r){
   rectPush(p,r,(ux,uz,pen)=>{p.x+=ux*pen;p.z+=uz*pen;return 0;});
-  if(p!==player&&inWater(p.x,p.z))p.x=Math.max(p.x,SHORE+0.5); // only you go swimming
+  if(p!==player&&inWater(p.x,p.z))p.x=shoreX(p.x); // only you go swimming
   for(const c of cars){if(Math.abs(c.x-p.x)>6||Math.abs(c.z-p.z)>6)continue;
     for(const o of circles(c)){const dx=p.x-o.x,dz=p.z-o.z,d=hyp(dx,dz),rr=c.r+r;if(d>=rr||d<1e-4)continue;
       const ux=dx/d,uz=dz/d;p.x+=ux*(rr-d);p.z+=uz*(rr-d);
@@ -461,7 +527,7 @@ function updatePed(p,dt){
   if(threat&&p.flee<=0){const c=threat.c,sp=carSpeed(c),s=threat.side>=0?1:-1;p.vx=c.vz/sp*s*9;p.vz=-c.vx/sp*s*9;p.dive=0.45;}
   if(p.dive>0){p.dive-=dt;p.x+=p.vx*dt;p.z+=p.vz*dt;personCollide(p,0.4);p.a=Math.atan2(p.vx,p.vz);return;}
   if(p.flee>0){p.flee-=dt;const dx=p.x-px(),dz=p.z-pz(),d=hyp(dx,dz)||1;p.vx=dx/d*6;p.vz=dz/d*6;p.x+=p.vx*dt;p.z+=p.vz*dt;p.a=Math.atan2(p.vx,p.vz);p.anim+=dt*10;personCollide(p,0.4);
-    if(p.flee<=0&&p.lot==null){p.lot=lots.reduce((b,L)=>hyp((L.x0+L.x1)/2-p.x,(L.z0+L.z1)/2-p.z)<hyp((b.x0+b.x1)/2-p.x,(b.z0+b.z1)/2-p.z)?L:b,lots[0]);p.s=0;}return;}
+    if(p.flee<=0&&p.lot==null){p.lot=nearestLot(p.x,p.z);p.s=0;}return;}
   if(!p.lot)return;
   const per=2*((p.lot.x1-p.lot.x0-2)+(p.lot.z1-p.lot.z0-2));
   const tgt=sidewalkPoint(p.lot,p.s+p.dir*0.6/per*10);
@@ -474,7 +540,7 @@ function updatePed(p,dt){
 function updateFootCop(p,dt){
   if(p.down>0){p.down-=dt;p.x+=p.vx*dt;p.z+=p.vz*dt;p.vx*=0.9;p.vz*=0.9;personCollide(p,0.4);return;}
   let tx,tz,spd=p.spd;
-  if(!player.car){tx=player.x;tz=player.z;if(inWater(tx,tz))tx=Math.max(tx,SHORE+0.8); // cops on foot won't swim
+  if(!player.car){tx=player.x;tz=player.z;if(inWater(tx,tz))tx=shoreX(tx); // cops on foot won't swim
     if(hyp(tx-p.x,tz-p.z)<1.3&&player.down<=0){p.grab+=dt;if(p.grab>0.35)return busted('Tackled on foot');}else p.grab=0;
     if(player.down>0&&hyp(tx-p.x,tz-p.z)<1.6)return busted('Caught while down');}
   else if(p.car&&!p.car.dead&&p.car.driver===null){tx=p.car.x;tz=p.car.z;if(hyp(tx-p.x,tz-p.z)<3){p.car.driver='cop';removePerson(p);return;}}
@@ -547,6 +613,7 @@ function wrecked(){if(S.over)return;S.over=true;S.kind='WRECKED';S.why='You stay
 function update(dt){
   if(!S||S.over||paused)return;
   S.t+=dt;
+  ensureChunks(px(),pz());
   updatePlayer(dt);
   for(const c of cars.slice())updateCarAI(c,dt);
   for(const c of cars)carStep(c,dt);
@@ -668,66 +735,76 @@ function makeG3(){
   scene.add(new T.HemisphereLight(0xdfefff,0x5a6a4a,0.75));
   const sun=new T.DirectionalLight(0xfff2dc,0.75);sun.position.set(-60,120,80);scene.add(sun);
   const near=T.NearestFilter;
-  // ground: one big texture with roads, lines, sidewalks and parks
-  const M=60,PX=Math.min(3,3072/(SIZE+2*M)),GW=Math.ceil((SIZE+2*M)*PX);
-  const gc=document.createElement('canvas');gc.width=gc.height=GW;const g=gc.getContext('2d');
-  const gx=v=>Math.round((v+M)*PX);
-  g.fillStyle='#5b8f3e';g.fillRect(0,0,GW,GW);
-  g.fillStyle='#d9b26a';g.fillRect(gx(DC*B),0,GW,GW); // desert sand past the east wall
-  g.fillStyle='#3b3f46';g.fillRect(gx(0),gx(0),Math.round(SIZE*PX),Math.round(SIZE*PX));
-  for(const L of lots){g.fillStyle=L.kind==='desert'?'#d9b26a':'#a9a69c';g.fillRect(gx(L.x0),gx(L.z0),Math.round((L.x1-L.x0)*PX),Math.round((L.z1-L.z0)*PX));
-    if(L.kind==='park'){g.fillStyle='#6fae48';g.fillRect(gx(L.x0+2),gx(L.z0+2),Math.round((L.x1-L.x0-4)*PX),Math.round((L.z1-L.z0-4)*PX));}
-    if(L.kind==='lot'){g.fillStyle='#55595f';g.fillRect(gx(L.x0+2),gx(L.z0+2),Math.round((L.x1-L.x0-4)*PX),Math.round((L.z1-L.z0-4)*PX));g.fillStyle='#e8e8e8';for(let x=L.x0+4;x<L.x1-3;x+=3.2)g.fillRect(gx(x),gx(L.z0+3),1,Math.round(5*PX));}
-  }
-  for(const s of shops){g.fillStyle='#7a2fd1';g.fillRect(gx(s.x0),gx(s.z0),Math.round((s.x1-s.x0)*PX),Math.round((s.z1-s.z0)*PX));g.fillStyle='#ffd21f';for(let x=s.x0;x<s.x1;x+=2)g.fillRect(gx(x),gx(s.z1)-3,Math.round(PX),3);}
-  // lane markings and crosswalks
-  for(let i=0;i<=N;i++){const c=i*B+R/2;g.fillStyle='#e8c43a';
-    for(let v=0;v<SIZE;v+=4){if(v%B<R+1)continue;g.fillRect(gx(c)-1,gx(v),2,Math.round(2*PX));g.fillRect(gx(v),gx(c)-1,Math.round(2*PX),2);}}
-  g.fillStyle='#e9e9e9';
-  for(let i=0;i<=N;i++)for(let j=0;j<=N;j++){const x=i*B+R/2,z=j*B+R/2;
-    for(let k=-5;k<=5;k+=2){g.fillRect(gx(x+k)-1,gx(z-R/2-2),3,Math.round(1.4*PX));g.fillRect(gx(x+k)-1,gx(z+R/2+0.6),3,Math.round(1.4*PX));g.fillRect(gx(x-R/2-2),gx(z+k)-1,Math.round(1.4*PX),3);g.fillRect(gx(x+R/2+0.6),gx(z+k)-1,Math.round(1.4*PX),3);}}
-  // the bay: deep blue with little pixel waves and a pale shoreline
-  g.fillStyle='#1d4f8a';g.fillRect(0,0,gx(SHORE),GW);
-  g.fillStyle='#3d78b8';for(let k=0;k<1400;k++)g.fillRect(Math.floor(srnd()*gx(SHORE)),Math.floor(srnd()*GW),Math.round(3*PX),Math.max(1,Math.round(PX*0.5)));
-  g.fillStyle='#c9c2a8';g.fillRect(gx(SHORE)-Math.round(PX),0,Math.round(PX),GW);
-  for(const L of lots)if(L.kind==='desert'){g.fillStyle='#c9a25a';for(let k=0;k<25;k++)g.fillRect(gx(L.x0+srnd()*(L.x1-L.x0)),gx(L.z0+srnd()*(L.z1-L.z0)),Math.round(PX),Math.round(PX));}
-  const gtex=new T.CanvasTexture(gc);gtex.magFilter=near;gtex.minFilter=T.LinearMipmapLinearFilter;gtex.anisotropy=4;
-  const ground=new T.Mesh(new T.PlaneGeometry(SIZE+2*M,SIZE+2*M),new T.MeshLambertMaterial({map:gtex}));ground.rotation.x=-Math.PI/2;ground.position.set(SIZE/2,0,SIZE/2);scene.add(ground);
-  // buildings: one merged mesh, coloured per building, with a pixel window texture
+  // the world is drawn one chunk at a time: a ground picture (roads, lines, sidewalks, parks, sea) and one merged mesh of buildings
   const wc=document.createElement('canvas');wc.width=wc.height=16;const w=wc.getContext('2d');
   w.fillStyle='#fff';w.fillRect(0,0,16,16);w.fillStyle='#5d7590';w.fillRect(3,3,10,9);w.fillStyle='#8fb0cf';w.fillRect(3,3,5,4);w.fillStyle='#e9e4d8';w.fillRect(0,14,16,2);
   const wtex=new T.CanvasTexture(wc);wtex.magFilter=near;wtex.minFilter=near;wtex.wrapS=wtex.wrapT=T.RepeatWrapping;
-  const pos=[],nor=[],uv=[],col=[],idx=[];
+  const bmat=new T.MeshLambertMaterial({map:wtex,vertexColors:true});
+  const waterMat=new T.MeshLambertMaterial({color:'#2f86d8',transparent:true,opacity:0.55});
   const pal=['#d8c3a5','#b9b2a8','#c98d6b','#8e9aa8','#e3d9b8','#a56f5a','#6f8aa3','#cfcfcf','#b6a07c','#d19c8a'];
-  function box(x0,y0,z0,x1,y1,z1,c,win){
-    const [r,gg,b]=hexRGB(c).map(v=>v/255);
-    const faces=[[[1,0,0],[[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]],z1-z0],[[-1,0,0],[[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]],z1-z0],
-      [[0,0,1],[[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],x1-x0],[[0,0,-1],[[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]],x1-x0],[[0,1,0],[[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0]],0]];
-    for(const [n,v,len] of faces){const base=pos.length/3;const top=n[1]===1;
-      const us=win&&!top?Math.max(1,Math.round(len/3.2)):0,vs=win&&!top?Math.max(1,Math.round((y1-y0)/3.4)):0;
-      const shade=top?0.85:1;
-      v.forEach((p,k)=>{pos.push(...p);nor.push(...n);col.push(r*shade,gg*shade,b*shade);
-        if(!win||top)uv.push(0.02,0.02);else uv.push((k===1||k===2)?us:0,(k>=2)?vs:0.12);});
-      idx.push(base,base+1,base+2,base,base+2,base+3);}
+  const PX=2,GW=CW*PX;
+  function chunkMesh(ch){
+    const ox=ch.ci*CW,oz=ch.cj*CW,i0=ch.ci*CH,j0=ch.cj*CH,rr=lrng(ch.ci,ch.cj,99),grp=new T.Group();
+    const gc=document.createElement('canvas');gc.width=gc.height=GW;const g=gc.getContext('2d');
+    const gx=v=>Math.round((v-ox)*PX),gz=v=>Math.round((v-oz)*PX),S_=v=>Math.max(1,Math.round(v*PX));
+    g.fillStyle='#3b3f46';g.fillRect(0,0,GW,GW);
+    for(const L of ch.lots){g.fillStyle=L.kind==='desert'?'#d9b26a':'#a9a69c';g.fillRect(gx(L.x0),gz(L.z0),S_(L.x1-L.x0),S_(L.z1-L.z0));
+      if(L.kind==='park'){g.fillStyle='#6fae48';g.fillRect(gx(L.x0+2),gz(L.z0+2),S_(L.x1-L.x0-4),S_(L.z1-L.z0-4));}
+      if(L.kind==='lot'){g.fillStyle='#55595f';g.fillRect(gx(L.x0+2),gz(L.z0+2),S_(L.x1-L.x0-4),S_(L.z1-L.z0-4));g.fillStyle='#e8e8e8';for(let x=L.x0+4;x<L.x1-3;x+=3.2)g.fillRect(gx(x),gz(L.z0+3),1,S_(5));}
+      if(L.kind==='desert'){g.fillStyle='#c9a25a';for(let k=0;k<25;k++)g.fillRect(gx(L.x0+rr()*(L.x1-L.x0)),gz(L.z0+rr()*(L.z1-L.z0)),S_(1),S_(1));}
+    }
+    for(const s of ch.shops){g.fillStyle='#7a2fd1';g.fillRect(gx(s.x0),gz(s.z0),S_(s.x1-s.x0),S_(s.z1-s.z0));g.fillStyle='#ffd21f';for(let x=s.x0;x<s.x1;x+=2)g.fillRect(gx(x),gz(s.z1)-3,S_(1),3);}
+    // the sea: deep blue with little pixel waves, a pale shoreline, and causeway roads across
+    for(let i=i0;i<i0+CH;i++)if(isSeaCol(i)){const X=gx(i*B);g.fillStyle='#1d4f8a';g.fillRect(X,0,S_(B),GW);
+      g.fillStyle='#3d78b8';for(let k=0;k<70;k++)g.fillRect(X+fl(rr()*S_(B)),fl(rr()*GW),S_(3),S_(0.5));
+      g.fillStyle='#c9c2a8';if(!isSeaCol(i-1))g.fillRect(X,0,S_(1),GW);if(!isSeaCol(i+1))g.fillRect(gx((i+1)*B)-S_(1),0,S_(1),GW);
+      g.fillStyle='#3b3f46';for(let j=j0;j<j0+CH;j++)if(mod(j,BR)===0)g.fillRect(X,gz(j*B),S_(B),S_(R));}
+    // lane markings and crosswalks
+    g.fillStyle='#e8c43a';
+    for(let i=i0;i<i0+CH;i++){if(isSeaCol(i))continue;const c=i*B+R/2;for(let v=oz;v<oz+CW;v+=4){if(mod(v,B)<R+1)continue;g.fillRect(gx(c)-1,gz(v),2,S_(2));}}
+    for(let j=j0;j<j0+CH;j++){const c=j*B+R/2,cw=mod(j,BR)===0;for(let v=ox;v<ox+CW;v+=4){const sea=isSeaCol(fl(v/B));if(sea?!cw:mod(v,B)<R+1)continue;g.fillRect(gx(v),gz(c)-1,S_(2),2);}}
+    g.fillStyle='#e9e9e9';
+    for(let i=i0;i<=i0+CH;i++)for(let j=j0;j<=j0+CH;j++){if(isSeaCol(i)||isSeaCol(i-1))continue;const x=i*B+R/2,z=j*B+R/2;
+      for(let k=-5;k<=5;k+=2){g.fillRect(gx(x+k)-1,gz(z-R/2-2),3,S_(1.4));g.fillRect(gx(x+k)-1,gz(z+R/2+0.6),3,S_(1.4));g.fillRect(gx(x-R/2-2),gz(z+k)-1,S_(1.4),3);g.fillRect(gx(x+R/2+0.6),gz(z+k)-1,S_(1.4),3);}}
+    const gtex=new T.CanvasTexture(gc);gtex.magFilter=near;gtex.minFilter=T.LinearMipmapLinearFilter;gtex.anisotropy=4;
+    const ground=new T.Mesh(new T.PlaneGeometry(CW,CW),new T.MeshLambertMaterial({map:gtex}));ground.rotation.x=-Math.PI/2;ground.position.set(ox+CW/2,0,oz+CW/2);grp.add(ground);
+    // see-through water over the sea, cut around the causeways
+    for(let i=i0;i<i0+CH;i++)if(isSeaCol(i)){let z=oz;const cuts=[];for(let j=j0;j<j0+CH;j++)if(mod(j,BR)===0)cuts.push([j*B,j*B+R]);cuts.push([oz+CW,oz+CW]);
+      for(const [a,b] of cuts){if(a>z){const wm=new T.Mesh(new T.PlaneGeometry(B,a-z),waterMat);wm.rotation.x=-Math.PI/2;wm.position.set(i*B+B/2,0.15,(z+a)/2);grp.add(wm);}z=b;}}
+    // buildings and props: one merged mesh, coloured per box, with a pixel window texture
+    const pos=[],nor=[],uv=[],col=[],idx=[];
+    function box(x0,y0,z0,x1,y1,z1,c,win){
+      const [r,gg,b]=hexRGB(c).map(v=>v/255);
+      const faces=[[[1,0,0],[[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]],z1-z0],[[-1,0,0],[[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]],z1-z0],
+        [[0,0,1],[[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],x1-x0],[[0,0,-1],[[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]],x1-x0],[[0,1,0],[[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0]],0]];
+      for(const [n,v,len] of faces){const base=pos.length/3;const top=n[1]===1;
+        const us=win&&!top?Math.max(1,Math.round(len/3.2)):0,vs=win&&!top?Math.max(1,Math.round((y1-y0)/3.4)):0;
+        const shade=top?0.85:1;
+        v.forEach((p,k)=>{pos.push(...p);nor.push(...n);col.push(r*shade,gg*shade,b*shade);
+          if(!win||top)uv.push(0.02,0.02);else uv.push((k===1||k===2)?us:0,(k>=2)?vs:0.12);});
+        idx.push(base,base+1,base+2,base,base+2,base+3);}
+    }
+    for(const q of ch.rects){
+      if(q.kind==='bld'){const c=pal[fl(rr()*pal.length)];box(q.x0,0,q.z0,q.x1,q.h,q.z1,c,true);
+        if(rr()<0.5)box(q.x0+2,q.h,q.z0+2,q.x0+2+Math.min(5,q.x1-q.x0-4),q.h+2,q.z0+2+Math.min(4,q.z1-q.z0-4),'#9a9a9a',false);
+        box(q.x0-0.2,q.h,q.z0-0.2,q.x1+0.2,q.h+0.6,q.z1+0.2,'#6d6d6d',false);}
+      else if(q.kind==='shop'){box(q.x0,0,q.z0,q.x1,q.h,q.z1,'#5a2aa0',true);box(q.x0,q.h,q.z1-2,q.x1,q.h+3.2,q.z1-1,'#ffd21f',false);}
+      else if(q.kind==='adobe'){box(q.x0,0,q.z0,q.x1,q.h,q.z1,['#c98d5a','#d9a86c','#b8774a'][fl(rr()*3)],true);box(q.x0-0.3,q.h,q.z0-0.3,q.x1+0.3,q.h+0.4,q.z1+0.3,'#a8683e',false);}
+      else if(q.kind==='rail'){box(q.x0,-1.5,q.z0,q.x1,0.35,q.z1,'#8d9196',false);for(let x=q.x0+1;x<q.x1;x+=4)box(x,0.35,q.z0+0.1,x+0.3,1.1,q.z1-0.1,'#c9ccd1',false);box(q.x0,1.0,q.z0+0.1,q.x1,1.2,q.z1-0.1,'#e0e2e5',false);}
+    }
+    for(const t of ch.cacti){const k='#3f8a3a',h=t.h;box(t.x-0.4,0,t.z-0.4,t.x+0.4,h,t.z+0.4,k,false);
+      box(t.x-1.3,h*0.45,t.z-0.25,t.x-0.4,h*0.45+0.5,t.z+0.25,k,false);box(t.x-1.3,h*0.45,t.z-0.25,t.x-0.8,h*0.8,t.z+0.25,k,false);
+      box(t.x+0.4,h*0.6,t.z-0.25,t.x+1.1,h*0.6+0.45,t.z+0.25,k,false);box(t.x+0.6,h*0.6,t.z-0.25,t.x+1.1,h*0.9,t.z+0.25,k,false);}
+    for(const r of ch.rocks)box(r.x-r.s,0,r.z-r.s,r.x+r.s,r.s*1.1,r.z+r.s,'#9a6b45',false);
+    for(const p of ch.piers){box(p.x0,0,p.z0,p.x1,0.45,p.z1,'#8a6038',false);for(let x=p.x0+1;x<p.x1;x+=5)for(const z of [p.z0+0.2,p.z1-0.4])box(x,-0.5,z,x+0.4,0.6,z+0.2,'#5a3a20',false);}
+    for(const t of ch.trees){box(t.x-0.35,0,t.z-0.35,t.x+0.35,2.2,t.z+0.35,'#6b4a2b',false);box(t.x-1.6,2.2,t.z-1.6,t.x+1.6,5,t.z+1.6,rr()<0.5?'#3f8f3a':'#4fa043',false);}
+    // street lamps on the city corners
+    for(const L of ch.lots){if(lotZone(L.i,L.j)!=='city')continue;const x=L.x0+0.8,z=L.z0+0.8;box(x-0.15,0,z-0.15,x+0.15,6,z+0.15,'#4a4d52',false);box(x-1.4,6,z-0.2,x+0.15,6.3,z+0.2,'#4a4d52',false);}
+    const bg=new T.BufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute(pos,3));bg.setAttribute('normal',new T.Float32BufferAttribute(nor,3));bg.setAttribute('uv',new T.Float32BufferAttribute(uv,2));bg.setAttribute('color',new T.Float32BufferAttribute(col,3));bg.setIndex(idx);
+    grp.add(new T.Mesh(bg,bmat));
+    scene.add(grp);ch.mesh=grp;
   }
-  for(const q of rects){
-    if(q.kind==='bld'){const c=pal[Math.floor(srnd()*pal.length)];box(q.x0,0,q.z0,q.x1,q.h,q.z1,c,true);
-      if(srnd()<0.5)box(q.x0+2,q.h,q.z0+2,q.x0+2+Math.min(5,q.x1-q.x0-4),q.h+2,q.z0+2+Math.min(4,q.z1-q.z0-4),'#9a9a9a',false);
-      box(q.x0-0.2,q.h,q.z0-0.2,q.x1+0.2,q.h+0.6,q.z1+0.2,'#6d6d6d',false);}
-    else if(q.kind==='shop'){box(q.x0,0,q.z0,q.x1,q.h,q.z1,'#5a2aa0',true);box(q.x0,q.h,q.z1-2,q.x1,q.h+3.2,q.z1-1,'#ffd21f',false);}
-    else if(q.kind==='wall'){box(q.x0,0,q.z0,q.x1,q.h,q.z1,'#8a8f96',false);}
-    else if(q.kind==='adobe'){box(q.x0,0,q.z0,q.x1,q.h,q.z1,['#c98d5a','#d9a86c','#b8774a'][Math.floor(srnd()*3)],true);box(q.x0-0.3,q.h,q.z0-0.3,q.x1+0.3,q.h+0.4,q.z1+0.3,'#a8683e',false);}
-  }
-  for(const t of cacti){const k='#3f8a3a',h=t.h;box(t.x-0.4,0,t.z-0.4,t.x+0.4,h,t.z+0.4,k,false);
-    box(t.x-1.3,h*0.45,t.z-0.25,t.x-0.4,h*0.45+0.5,t.z+0.25,k,false);box(t.x-1.3,h*0.45,t.z-0.25,t.x-0.8,h*0.8,t.z+0.25,k,false);
-    box(t.x+0.4,h*0.6,t.z-0.25,t.x+1.1,h*0.6+0.45,t.z+0.25,k,false);box(t.x+0.6,h*0.6,t.z-0.25,t.x+1.1,h*0.9,t.z+0.25,k,false);}
-  for(const r of rocks)box(r.x-r.s,0,r.z-r.s,r.x+r.s,r.s*1.1,r.z+r.s,'#9a6b45',false);
-  for(const p of piers){box(p.x0,0,p.z0,p.x1,0.45,p.z1,'#8a6038',false);for(let x=p.x0+1;x<p.x1;x+=5)for(const z of [p.z0+0.2,p.z1-0.4])box(x,-0.5,z,x+0.4,0.6,z+0.2,'#5a3a20',false);}
-  for(const t of trees){box(t.x-0.35,0,t.z-0.35,t.x+0.35,2.2,t.z+0.35,'#6b4a2b',false);box(t.x-1.6,2.2,t.z-1.6,t.x+1.6,5,t.z+1.6,srnd()<0.5?'#3f8f3a':'#4fa043',false);}
-  // street lamps at every crossing
-  for(let i=0;i<=N;i++)for(let j=0;j<=N;j++){const p=nodePos(i,j),x=p.x+R/2+0.8,z=p.z+R/2+0.8;if(x>SIZE||z>SIZE||i<WC||i>=DC)continue;box(x-0.15,0,z-0.15,x+0.15,6,z+0.15,'#4a4d52',false);box(x-1.4,6,z-0.2,x+0.15,6.3,z+0.2,'#4a4d52',false);}
-  const bg=new T.BufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute(pos,3));bg.setAttribute('normal',new T.Float32BufferAttribute(nor,3));bg.setAttribute('uv',new T.Float32BufferAttribute(uv,2));bg.setAttribute('color',new T.Float32BufferAttribute(col,3));bg.setIndex(idx);
-  scene.add(new T.Mesh(bg,new T.MeshLambertMaterial({map:wtex,vertexColors:true})));
+  function dropMesh(grp){scene.remove(grp);grp.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==bmat&&o.material!==waterMat){if(o.material.map)o.material.map.dispose();o.material.dispose();}});}
   // shared bits for cars and people
   const geo={},mat={};
   const BX=(w,h,l)=>geo[w+'/'+h+'/'+l]||(geo[w+'/'+h+'/'+l]=new T.BoxGeometry(w,h,l));
@@ -735,8 +812,6 @@ function makeG3(){
   const red=new T.MeshBasicMaterial({color:'#ff2020'}),blue=new T.MeshBasicMaterial({color:'#2060ff'});
   const blobMat=new T.MeshBasicMaterial({color:0,transparent:true,opacity:0.3,depthWrite:false}),blobGeo=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
   function part(gr,w,h,l,x,y,z,c,basic){const m=new T.Mesh(BX(w,h,l),typeof c==='string'?M_(c,basic):c);m.position.set(x,y,z);gr.add(m);return m;}
-  const water=new T.Mesh(new T.PlaneGeometry(SHORE+M,SIZE+2*M),new T.MeshLambertMaterial({color:'#2f86d8',transparent:true,opacity:0.55}));
-  water.rotation.x=-Math.PI/2;water.position.set((SHORE-M)/2,0.15,SIZE/2);scene.add(water);
   function boatMesh(c){
     const t=c.T,gr=new T.Group(),col=c.color,pol=t.police;
     const hull=part(gr,t.w,0.9,t.l*0.75,0,0.15,-t.l*0.125,col),bow=part(gr,t.w*0.72,0.9,t.l*0.25,0,0.15,t.l*0.375,col),tip=part(gr,t.w*0.4,0.9,0.6,0,0.15,t.l/2-0.2,col);
@@ -812,12 +887,13 @@ function makeG3(){
   for(let i=0;i<SN;i++){dm.makeScale(0,0,0);sim.setMatrixAt(i,dm);}scene.add(sim);
   const q=new T.Quaternion(),yv=new T.Vector3(0,1,0),one=new T.Vector3(1,1,1),pv=new T.Vector3();
   function skid(x,z,a){q.setFromAxisAngle(yv,a);dm.compose(pv.set(x,0.04,z),q,one);sim.setMatrixAt(sk,dm);sk=(sk+1)%SN;sim.instanceMatrix.needsUpdate=true;}
-  return{scene,camera,renderer,carMesh,personMesh,cashMesh,heliMesh,recolor,burst,smoke,stepParts,skid,red,blue};
+  return{chunkMesh,dropMesh,scene,camera,renderer,carMesh,personMesh,cashMesh,heliMesh,recolor,burst,smoke,stepParts,skid,red,blue};
 }
 let shakeT=0;function shake(s){shakeT=Math.max(shakeT,s);}
 const camP={x:0,z:0,y:0,zoom:1};let lightT=0;
 function render(dt){
   if(!G3||!G3.renderer)return;
+  if(meshQ.length){const ch=meshQ.shift();if(chunks.get(ckey(ch.ci,ch.cj))===ch&&!ch.mesh)G3.chunkMesh(ch);} // one new chunk a frame
   const T3=G3;lightT+=dt;const on=Math.floor(lightT*6)&1;T3.red.color.set(on?'#ff2020':'#400');T3.blue.color.set(on?'#102040':'#3070ff');
   for(const c of cars){const m=c.mesh;if(!m)continue;m.position.set(c.x,c.T.boat?Math.sin(lightT*2.2+c.id*9)*0.08:c.sink>0?-c.sink*0.9:onPier(c.x,c.z)?0.45:0,c.z);m.rotation.y=c.a;
     if(c.T.boat)m.rotation.x=-clamp((c.vF||0)/70,0,0.12);
@@ -853,15 +929,7 @@ function render(dt){
 let msgT=0;
 function msg(t,sub,col,dur){if(AUTO)return;const m=$('#msg');m.innerHTML=`<span style="color:${col||'#fff'}">${t}</span>${sub?`<small>${sub}</small>`:''}`;m.style.opacity=1;msgT=dur||1.5;}
 const fmtT=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
-let mapBase=null,mapT=0;
-function makeMapBase(){
-  const c=document.createElement('canvas');c.width=c.height=SIZE;const g=c.getContext('2d');
-  g.fillStyle='#4a5160';g.fillRect(0,0,SIZE,SIZE);
-  for(const L of lots){g.fillStyle=L.kind==='park'?'#3f7a3a':L.kind==='lot'?'#3d4350':L.kind==='desert'?'#9c7a45':'#1c212b';g.fillRect(L.x0,L.z0,L.x1-L.x0,L.z1-L.z0);}
-  g.fillStyle='#2a63a8';g.fillRect(0,0,SHORE,SIZE);g.fillStyle='#8a6038';for(const p of piers)g.fillRect(p.x0,p.z0,p.x1-p.x0,p.z1-p.z0);
-  for(const s of shops){g.fillStyle='#a24dff';g.fillRect(s.x0,s.z0,s.x1-s.x0,s.z1-s.z0);}
-  mapBase=c;
-}
+let mapT=0;
 function updateHUD(dt){
   if(!S)return;
   msgT-=dt;if(msgT<=0)$('#msg').style.opacity=0;
@@ -882,7 +950,12 @@ function updateHUD(dt){
 function drawMap(){
   const cv=$('#map'),g=cv.getContext('2d'),W=cv.width,Rr=110,sc=W/(2*Rr),cx=px(),cz=pz();
   g.fillStyle='#4a5160';g.fillRect(0,0,W,W);
-  g.imageSmoothingEnabled=false;g.drawImage(mapBase,cx-Rr,cz-Rr,2*Rr,2*Rr,0,0,W,W);
+  const M=(x,z)=>[(x-cx)*sc+W/2,(z-cz)*sc+W/2],Bs=B*sc+0.6;
+  for(let i=fl((cx-Rr)/B);i<=fl((cx+Rr)/B);i++)for(let j=fl((cz-Rr)/B);j<=fl((cz+Rr)/B);j++){
+    if(isSeaCol(i)){const [x,y]=M(i*B,j*B);g.fillStyle='#2a63a8';g.fillRect(x,y,Bs,Bs);if(mod(j,BR)===0){g.fillStyle='#4a5160';g.fillRect(x,y,Bs,R*sc);}continue;}
+    const L=lotAt(i,j);if(!L)continue;const [x,y]=M(L.x0,L.z0);g.fillStyle=L.kind==='park'?'#3f7a3a':L.kind==='lot'?'#3d4350':L.kind==='desert'?'#9c7a45':'#1c212b';g.fillRect(x,y,(L.x1-L.x0)*sc,(L.z1-L.z0)*sc);}
+  for(const p of piers){if(Math.abs(p.x0-cx)>Rr+40||Math.abs(p.z0-cz)>Rr+10)continue;const [x,y]=M(p.x0,p.z0);g.fillStyle='#8a6038';g.fillRect(x,y,(p.x1-p.x0)*sc,(p.z1-p.z0)*sc);}
+  for(const s of shops){if(Math.abs(s.x0-cx)>Rr+40||Math.abs(s.z0-cz)>Rr+20)continue;const [x,y]=M(s.x0,s.z0);g.fillStyle='#a24dff';g.fillRect(x,y,(s.x1-s.x0)*sc,(s.z1-s.z0)*sc);}
   const P=(x,z)=>[clamp((x-cx)*sc+W/2,3,W-3),clamp((z-cz)*sc+W/2,3,W-3)];
   for(const b of cashBags){const [x,y]=P(b.x,b.z);g.fillStyle='#000';g.fillRect(x-4,y-4,8,8);g.fillStyle='#5be36b';g.fillRect(x-3,y-3,6,6);}
   const bl=Math.floor(performance.now()/250)&1;
@@ -977,7 +1050,7 @@ function title(){
   ${best.cash!=null?`<p class="stats">BEST: $${best.cash} · ${fmtT(best.t||0)} · ${best.stars||0} STARS</p>`:''}
   ${TOUCH?`<div class="keys"><b>Move</b><span>Drag on the left side. In a car, point where you want to go.</span><b>Buttons</b><span><b>STEAL CAR</b> / <b>GET OUT</b>, <b>BRAKE</b>, <b>DRIFT</b>, <b>RUN</b>.</span>`
    :`<div class="keys"><b>WASD</b><span>Drive or walk (arrow keys work too)</span><b>E</b><span>Steal a car / get out</span><b>SPACE</b><span>Handbrake drift</span><b>SHIFT</b><span>Run when on foot</span><b>H</b><span>Horn</span><b>ESC</b><span>Pause · <b>M</b> sound</span>`}
-  <b>Cash</b><span>Every $ bag pays more the hotter you are, but raises your heat.</span><b>Stars</b><span>1-2 police cars · 3 road blocks + SWAT · 4 helicopter · 5 armored trucks.</span><b>No escape</b><span>The cops never stop and the stars only go up. Stay free as long as you can. Purple PAINT SHOPS fix your car.</span><b>Map</b><span>City in the middle, desert to the east, the bay to the west. Steal a boat at the docks: police cars can't follow you out there, but police boats can. Cars sink!</span><b>Busted</b><span>Stopped next to cops too long, tackled on foot, or fished out of the water.</span></div></div>`);
+  <b>Cash</b><span>Every $ bag pays more the hotter you are, but raises your heat.</span><b>Stars</b><span>1-2 police cars · 3 road blocks + SWAT · 4 helicopter · 5 armored trucks.</span><b>No escape</b><span>The cops never stop and the stars only go up. Stay free as long as you can. Purple PAINT SHOPS fix your car.</span><b>Map</b><span>It never ends. Drive east or west and you hit sea, city, desert, city, then the next sea, over and over. Bridges cross the sea, or steal a boat at the docks: police cars can't follow you out there, but police boats can. Cars sink!</span><b>Busted</b><span>Stopped next to cops too long, tackled on foot, or fished out of the water.</span></div></div>`);
   $('#play').onclick=()=>{hideOv();$('#hud').classList.remove('hidden');newGame();};
   $('#snd').onclick=toggleMute;
 }
@@ -1011,7 +1084,7 @@ function frame(now){
 }
 let idleA=0;
 function idleCam(dt){ // title screen: slow fly over the city
-  if(!G3||!G3.renderer)return;idleA+=dt*0.05;const cx=SIZE/2+Math.sin(idleA)*150,cz=SIZE/2+Math.cos(idleA*0.8)*150;
+  if(!G3||!G3.renderer)return;idleA+=dt*0.05;const st=nodePos(START.i,START.j),cx=st.x+Math.sin(idleA)*150,cz=st.z+Math.cos(idleA*0.8)*150;
   G3.camera.position.set(cx,60,cz+50);G3.camera.lookAt(cx,0,cz);G3.stepParts(dt);
   for(const c of cars){if(c.mesh){c.mesh.position.set(c.x,0,c.z);c.mesh.rotation.y=c.a;}if(c.blob){c.blob.position.set(c.x,0.03,c.z);c.blob.rotation.y=c.a;}}
   G3.renderer.render(G3.scene,G3.camera);
@@ -1026,7 +1099,7 @@ function autoPilot(dt,A){
   for(const k of ['KeyW','KeyS','KeyA','KeyD'])keys[k]=false;
   const c=player.car;if(c.fire>0||c.hp<c.T.hp*0.2){A.bail=(A.bail||0)+1;const v=carSpeed(c);if(v<12)toggleCar();else{c.thr=-1;}return;}
   const land=cashBags.filter(b=>!b.water);let tgt=land.reduce((b,x)=>hyp(x.x-c.x,x.z-c.z)<hyp(b.x-c.x,b.z-c.z)?x:b,land[0]);if(!tgt)return;
-  if(stars()>=3){const s=shops.reduce((b,x)=>hyp((x.x0+x.x1)/2-c.x,(x.z1-6)-c.z)<hyp((b.x0+b.x1)/2-c.x,(b.z1-6)-c.z)?x:b,shops[0]);tgt={x:(s.x0+s.x1)/2,z:s.z1-6};}
+  if(stars()>=3&&shops.length){const s=shops.reduce((b,x)=>hyp((x.x0+x.x1)/2-c.x,(x.z1-6)-c.z)<hyp((b.x0+b.x1)/2-c.x,(b.z1-6)-c.z)?x:b,shops[0]);tgt={x:(s.x0+s.x1)/2,z:s.z1-6};}
   c.ai=A.ai||(A.ai={});gridTo(c,tgt,dt,c.T.top*0.85);
 }
 function runAuto(){
@@ -1046,11 +1119,10 @@ function runAuto(){
   step();
 }
 function boot(){
-  buildCity();
   if(typeof THREE==='undefined'){openOv('<div class="panel"><h2>Could not load 3D</h2><p>Check your internet connection and reload.</p></div>');return;}
-  G3=makeG3();if(!AUTO)makeMapBase();
+  G3=makeG3();const st=nodePos(START.i,START.j);ensureChunks(st.x,st.z,true);
   tcInit();
-  if(AUTO){/boattest=1/.test(Q)?boatTest():runAuto();return;}
+  if(AUTO){/boattest=1/.test(Q)?boatTest():/endless=1/.test(Q)?endlessTest():/drivetest=1/.test(Q)?driveTest():runAuto();return;}
   // a few cars drive around behind the title screen
   title();
   if(SHOT){$('#play').click();shotSetup(SHOT);}
@@ -1058,27 +1130,59 @@ function boot(){
 }
 function boatTest(){ // ?boattest=1: steal a boat, get chased on the water, then drive a car into the bay
   const r={};newGame();
-  r.lotsInWater=rects.filter(q=>!SOFT[q.kind]&&q.kind!=='wall'&&q.x0<SHORE).length;r.desertLots=lots.filter(L=>L.kind==='desert').length;r.cacti=cacti.length;r.piers=piers.length;r.boats=cars.filter(c=>c.T.boat).length;
+  r.lotsInWater=[...chunks.values()].flatMap(ch=>ch.rects).filter(q=>!SOFT[q.kind]&&inWater((q.x0+q.x1)/2,(q.z0+q.z1)/2)).length;r.desertLots=lots.filter(L=>L.kind==='desert').length;r.cacti=[...chunks.values()].reduce((n,ch)=>n+ch.cacti.length,0);r.piers=piers.length;r.boats=cars.filter(c=>c.T.boat).length;
   const bt=cars.find(c=>c.dock),bp=piers.find(p=>Math.abs(bt.z-p.z0)<3||Math.abs(bt.z-p.z1)<3);player.x=bt.x;player.z=Math.abs(bt.z-bp.z0)<3?bp.z0+0.6:bp.z1-0.6;toggleCar();r.inBoat=!!(pcar()&&pcar().T.boat);
   S.heat=3.2;const x0=pcar()?pcar().x:0;let boatOnLand=0,maxCB=0;
-  for(let i=0;i<60*20&&!S.over;i++){const c=pcar();if(c){c.thr=1;c.steer=Math.sin(i/90);}update(1/60);
-    for(const b of cars)if(b.T.boat&&b.x>SHORE)boatOnLand++;maxCB=Math.max(maxCB,cars.filter(c=>c.type==='copboat').length);}
+  const z0=pcar()?pcar().z:0;r.boatMax=0;for(let i=0;i<60*20&&!S.over;i++){const c=pcar();if(c){c.thr=1;c.steer=/straight/.test(Q)?0:Math.sin(i/90);}update(1/60);if(c)r.boatMax=Math.max(r.boatMax,Math.round(hyp(c.x-x0,c.z-z0)));
+    for(const b of cars)if(b.T.boat&&!isSeaCol(fl(b.x/B)))boatOnLand++;maxCB=Math.max(maxCB,cars.filter(c=>c.type==='copboat').length);}
   r.boatTravel=pcar()?hyp(pcar().x-x0,0).toFixed(0):'-';r.maxCopBoats=maxCB;r.boatOnLandFrames=boatOnLand;r.over1=S.over?S.why:'no';
   // a car off the shore road into the bay
   newGame();const car=cars.find(c=>!c.T.boat&&!c.T.police&&c.type!=='bus');car.driver=null;player.car=null;player.x=car.x;player.z=car.z;toggleCar();
-  car.x=SHORE+6;car.z=SIZE/2;car.a=-Math.PI/2;car.vx=car.vz=0;
+  car.x=seaSpan(waterPoint(px(),pz()).x).x1+6;car.z=3*B+30;car.a=-Math.PI/2;car.vx=car.vz=0;
   for(let i=0;i<60*3;i++){car.thr=1;car.steer=0;update(1/60);}
   r.sank=car.sink>0?1:0;r.swimming=!player.car&&player.swim?1:0;
   keys.KeyD=true;for(let i=0;i<60*6;i++)update(1/60);keys.KeyD=false;
   r.backOnLand=!inWater(player.x,player.z)?1:0;
   // a car in the desert sand
-  const L=lots.find(L=>L.kind==='desert'&&L.j===14&&L.i===DC+2);const d=cars.find(c=>!c.T.boat&&!c.dead&&c!==car);d.x=L.x0+15;d.z=L.z0+15;update(1/60);r.sand=d.sand?1:0;
+  const L=lots.filter(L=>L.kind==='desert').sort((a,b)=>hyp(a.x0-px(),a.z0-pz())-hyp(b.x0-px(),b.z0-pz()))[0];const d=cars.find(c=>!c.T.boat&&!c.dead&&c!==car);d.x=L.x0+15;d.z=L.z0+15;update(1/60);r.sand=d.sand?1:0;
   document.title='BOATTEST '+JSON.stringify(r);
+}
+function endlessTest(){ // ?endless=1: jump all over the endless map and check it builds, stays the same, and tidies up
+  const r={jumps:0,maxChunks:0,maxLots:0,noLots:0,lotsInWater:0,badNodes:0,zones:{},same:1,genMs:0};newGame();
+  const sig=(i,j)=>{const L=lotAt(i,j);return L?L.kind+':'+cellRects(L.x0+1,L.z0+1).filter(q=>q.kind==='bld').map(q=>q.h.toFixed(2)).join(','):'none';};
+  const homeSig=[0,1,2,3].map(k=>sig(START.i+k,START.j+k)).join('|');
+  const go=(x,z)=>{player.x=x;player.z=z;const t0=performance.now();ensureChunks(x,z);r.genMs=Math.max(r.genMs,performance.now()-t0);for(let k=0;k<5;k++){update(1/60);S.over=false;}
+    r.jumps++;r.maxChunks=Math.max(r.maxChunks,chunks.size);r.maxLots=Math.max(r.maxLots,lots.length);if(!lots.length)r.noLots++;
+    const z_=lotZone(fl(x/B),fl(z/B));r.zones[z_]=(r.zones[z_]||0)+1;
+    for(let k=0;k<30;k++){const n=nearNode(x+(rnd()-0.5)*400,z+(rnd()-0.5)*400);if(!nodeOK(n.i,n.j)||!nbrs(n.i,n.j).length)r.badNodes++;}};
+  const s=nodePos(START.i,START.j);
+  for(let k=1;k<=60;k++)go(s.x+k*230,s.z);          // 14 km east
+  for(let k=1;k<=60;k++)go(s.x-k*230,s.z+k*90);     // back west and south
+  for(let k=1;k<=40;k++)go(s.x+k*37,s.z-k*450);     // 18 km north
+  go(s.x+3e5,s.z-2e5);go(s.x-4e5,s.z+5e5);         // very far away
+  r.lotsInWater=[...chunks.values()].flatMap(ch=>ch.rects).filter(q=>!SOFT[q.kind]&&inWater((q.x0+q.x1)/2,(q.z0+q.z1)/2)).length;
+  go(s.x,s.z);r.same=[0,1,2,3].map(k=>sig(START.i+k,START.j+k)).join('|')===homeSig?1:0;
+  r.chunksNow=chunks.size;r.gridCells=GRID.size;r.cars=cars.length;r.people=people.length;r.over=S.why||'no';
+  document.title='ENDLESS '+JSON.stringify(r);
+}
+function driveTest(){ // ?drivetest=1: the robot drives east for 4 minutes along the causeway road, over the sea, through desert and city
+  const r={};newGame();S.heat=1;toggleCar();const c=pcar()||(()=>{const n=cars.find(q=>!q.T.boat&&!q.T.police);player.x=n.x;player.z=n.z;toggleCar();return pcar();})();
+  const x0=c.x;let seaFrames=0,sand=0,sank=0,maxCh=0,stuck=0,lastX=c.x,crossings=0,wasSea=false;c.anchoredGod=true;
+  for(let i=0;i<60*240&&!S.over;i++){
+    const car=pcar();if(!car){toggleCar();if(!pcar())break;continue;}
+    car.hp=car.T.hp;car.ai=car.ai||{};gridTo(car,{x:car.x+600,z:R/2+LANE},1/60,car.T.top*0.9);update(1/60);
+    const sea=isSeaCol(fl(car.x/B));if(sea){seaFrames++;if(!wasSea)crossings++;}wasSea=sea;if(car.sand)sand++;if(car.sink)sank++;maxCh=Math.max(maxCh,chunks.size);
+    if(i%600===599){if(car.x-lastX<30)stuck++;lastX=car.x;}
+  }
+  r.km=((pcar()?pcar().x:player.x)-x0)/1000;r.seaCrossings=crossings;r.seaFrames=seaFrames;r.sandFrames=sand;r.sank=sank;r.maxChunks=maxCh;r.stuckMinutes=stuck/6;r.over=S.over?S.why:'no';r.stars=stars();r.t=S.t.toFixed(0);
+  document.title='DRIVETEST '+JSON.stringify(r);
 }
 function shotSetup(k){
   if(k==='boat'){const bt=cars.filter(c=>c.dock).sort((a,b)=>hyp(a.x-px(),a.z-pz())-hyp(b.x-px(),b.z-pz()))[0];player.x=bt.x;player.z=bt.z+(bt.z<pz()?1:-1)*2.2;camP.x=player.x;toggleCar();const c=pcar();if(c){c.x-=12;c.a=-2.2;const f=fwd(c);c.vx=f.x*16;c.vz=f.z*16;}S.heat=2.5;
     for(let i=0;i<2;i++){const b=spawnCopBoat();if(b){b.x=px()-22-i*10;b.z=pz()+14*(i?1:-1);}}}
-  if(k==='desert'){toggleCar();const c=pcar(),L=lots.find(L=>L.kind==='desert'&&L.i===DC+1&&L.j===14);c.x=L.x0-7;c.z=L.z0+10;c.a=Math.PI/2;const f=fwd(c);c.vx=f.x*20;c.vz=f.z*20;}
+  if(k==='desert'){toggleCar();const c=pcar(),L=lots.filter(L=>L.kind==='desert'&&mod(L.i,P)===23).sort((a,b)=>hyp(a.x0-px(),a.z0-pz())-hyp(b.x0-px(),b.z0-pz()))[0];c.x=L.x0-7;c.z=L.z0+10;c.a=Math.PI/2;const f=fwd(c);c.vx=f.x*20;c.vz=f.z*20;}
+  if(k==='bridge'){toggleCar();const c=pcar(),s=seaSpan(waterPoint(px(),pz()).x);c.x=s.x1+30;c.z=R/2+LANE*0.5;c.a=-Math.PI/2;const f=fwd(c);c.vx=f.x*22;c.vz=f.z*22;camP.x=c.x;camP.z=c.z;}
+  if(k==='far'){toggleCar();const c=pcar(),n=nodePos(START.i+P*37,START.j+211);c.x=n.x+LANE;c.z=n.z+20;c.a=Math.PI;ensureChunks(c.x,c.z,true);const f=fwd(c);c.vx=f.x*15;c.vz=f.z*15;camP.x=c.x;camP.z=c.z;}
   if(k==='drive'||k==='cops'){toggleCar();const c=pcar();const f=fwd(c);c.vx=f.x*15;c.vz=f.z*15;}
   if(k==='cops'){S.heat=3.2;for(let i=0;i<4;i++){const c=spawnCop('chase');const a=rnd()*6.28;c.x=px()+Math.cos(a)*18;c.z=pz()+Math.sin(a)*18;}}
   if(k==='heli'){toggleCar();S.heat=4.5;spawnHeli();heli.x=px()+10;heli.z=pz()+5;}
