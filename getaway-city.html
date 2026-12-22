@@ -207,11 +207,11 @@ const CT={
   van:{w:2.2,l:4.9,h:1.9,cab:null,top:23,acc:11,turn:2.0,grip:6.5,mass:1.7,hp:140,cols:['#f2f2f2','#c9b38a','#3d6fb5','#596066']},
   taxi:{w:2.0,l:4.4,h:0.85,cab:[1.75,0.75,2.2,-0.2],top:28,acc:15,turn:2.5,grip:7,mass:1.1,hp:95,cols:['#ffc21f'],sign:true},
   bus:{w:2.6,l:9.5,h:2.7,cab:null,top:17,acc:7,turn:1.5,grip:6,mass:3.2,hp:260,cols:['#f0a020','#2a8f4a'],windows:true},
-  cop:{w:2.0,l:4.5,h:0.85,cab:[1.75,0.75,2.2,-0.2],top:34,acc:19,turn:2.6,grip:7.5,mass:1.25,hp:110,cols:['#16181c'],police:1},
-  swat:{w:2.3,l:5.0,h:2.0,cab:null,top:29,acc:15,turn:2.1,grip:7,mass:2.3,hp:220,cols:['#1d2733'],police:2},
-  armor:{w:2.7,l:5.6,h:1.7,cab:[2.3,0.8,2.2,-0.6],top:27,acc:13,turn:1.9,grip:7,mass:3.6,hp:420,cols:['#3e4a36'],police:3},
+  cop:{w:2.0,l:4.5,h:0.85,cab:[1.75,0.75,2.2,-0.2],top:28,acc:15,turn:2.6,grip:7.5,mass:1.25,hp:110,cols:['#16181c'],police:1},
+  swat:{w:2.3,l:5.0,h:2.0,cab:null,top:25,acc:12,turn:2.1,grip:7,mass:2.3,hp:220,cols:['#1d2733'],police:2},
+  armor:{w:2.7,l:5.6,h:1.7,cab:[2.3,0.8,2.2,-0.6],top:23,acc:11,turn:1.9,grip:7,mass:3.6,hp:420,cols:['#3e4a36'],police:3},
   boat:{w:2.4,l:6.2,h:0.9,cab:null,top:30,acc:16,turn:2.4,grip:2.2,mass:1.2,hp:120,boat:1,cols:['#f2f2f2','#ffd21f','#ff4a3d','#18c0ff']},
-  copboat:{w:2.6,l:6.8,h:1.0,cab:null,top:31,acc:16,turn:2.3,grip:2.4,mass:1.5,hp:160,boat:1,police:4,cols:['#1d2b45']},
+  copboat:{w:2.6,l:6.8,h:1.0,cab:null,top:26,acc:13,turn:2.3,grip:2.4,mass:1.5,hp:160,boat:1,police:4,cols:['#1d2b45']},
 };
 // every car is 35% faster than the first build
 for(const k in CT){CT[k].top*=1.35;CT[k].acc*=1.4;CT[k].grip*=1.1;}
@@ -234,7 +234,7 @@ function makeCarObj(type,x,z,a,color){
 }
 function removeCar(c){c.dead=true;const i=cars.indexOf(c);if(i>=0)cars.splice(i,1);if(c.mesh&&G3)G3.scene.remove(c.mesh);if(c.blob&&G3)G3.scene.remove(c.blob);}
 function makePerson(role,x,z){
-  const p={role,x,z,vx:0,vz:0,a:0,anim:rnd()*6,down:0,flee:0,lot:null,s:0,dir:1,spd:role==='cop'?7.4:1.6+rnd()*0.8,car:null,grab:0,id:Math.random()};
+  const p={role,x,z,vx:0,vz:0,a:0,anim:rnd()*6,down:0,flee:0,lot:null,s:0,dir:1,spd:role==='cop'?5.2:1.6+rnd()*0.8,car:null,grab:0,id:Math.random()};
   p.mesh=G3?G3.personMesh(role):null;people.push(p);return p;
 }
 function removePerson(p){const i=people.indexOf(p);if(i>=0)people.splice(i,1);if(p.mesh&&G3)G3.scene.remove(p.mesh);}
