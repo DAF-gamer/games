@@ -115,12 +115,45 @@ const lotAt=(i,j)=>lotMap.get(ckey(i,j));
 function rectCells(r,f){for(let i=fl((r.x0-3)/B);i<=fl((r.x1+3)/B);i++)for(let j=fl((r.z0-3)/B);j<=fl((r.z1+3)/B);j++)f(ckey(i,j));}
 function addRect(ch,x0,z0,x1,z1,h,kind){const r={x0,z0,x1,z1,h,kind};ch.rects.push(r);rectCells(r,k=>{let a=GRID.get(k);if(!a)GRID.set(k,a=[]);a.push(r);});return r;}
 const nodePos=(i,j)=>({x:i*B+R/2,z:j*B+R/2});
-const nodeOK=(i,j)=>!isSeaCol(i)||mod(j,BR)===0; // road crossings: on land, or on a causeway
+// ---------- roads: main roads, side streets, merged blocks and diagonal avenues ----------
+// Lots come in aligned 2x2 groups. Main roads run between groups and are always there (every 6th one is an arterial
+// with double yellow lines). The side streets inside a group may be left out, which merges lots into long or big blocks
+// and turns crossroads into T-junctions. Groups never cross a chunk edge, so every chunk can be built on its own.
+const NBIT=1,SBIT=2,WBIT=4,EBIT=8; // the four side-street pieces inside a group: N joins the top two lots, S the bottom two, W the left two, E the right two
+const isShopLot=(i,j)=>mod(i,9)===4&&mod(j,8)===3;
+const diagLot=(i,j)=>mod(i-j,22)===0&&lotZone(i,j)==='city'&&!isShopLot(i,j);      // an avenue running corner to corner, NW to SE
+const antiLot=(i,j)=>mod(i+j,26)===13&&lotZone(i,j)==='city'&&!isShopLot(i,j);     // and one running NE to SW
+const maskCache=new Map();
+function groupMask(gi,gj){
+  const k=ckey(gi,gj);let m=maskCache.get(k);if(m!==undefined)return m;m=0;
+  const i=gi*2,j=gj*2,z=lotZone(i,j);
+  if(z!=='sea'&&[[0,0],[1,0],[0,1],[1,1]].every(([a,b])=>lotZone(i+a,j+b)===z&&!isShopLot(i+a,j+b)&&!diagLot(i+a,j+b)&&!antiLot(i+a,j+b))){
+    const r=lrng(gi,gj,31)();
+    if(z==='desert')m=r<0.75?15:r<0.85?NBIT|SBIT:r<0.95?WBIT|EBIT:0;
+    else m=r<0.36?0:r<0.42?NBIT:r<0.48?SBIT:r<0.54?WBIT:r<0.6?EBIT:r<0.7?NBIT|SBIT:r<0.8?WBIT|EBIT:15;
+  }
+  if(maskCache.size>20000)maskCache.clear();maskCache.set(k,m);return m;
+}
+// is there a road from node (i,j) to (i+1,j)? (its strip runs along the top of lot column i)
+function hEdgeOK(i,j){if(isSeaCol(i)||isSeaCol(i+1))return mod(j,BR)===0;if(!(j&1))return true;return !(groupMask(fl(i/2),(j-1)/2)&(i&1?EBIT:WBIT));}
+// from node (i,j) to (i,j+1)? (its strip runs down the left of lot column i)
+function vEdgeOK(i,j){if(isSeaCol(i))return false;if(!(i&1))return true;return !(groupMask((i-1)/2,fl(j/2))&(j&1?SBIT:NBIT));}
+function nbrs(i,j){const o=[];
+  if(hEdgeOK(i-1,j))o.push([i-1,j]);if(hEdgeOK(i,j))o.push([i+1,j]);if(vEdgeOK(i,j-1))o.push([i,j-1]);if(vEdgeOK(i,j))o.push([i,j+1]);
+  if(diagLot(i,j))o.push([i+1,j+1]);if(diagLot(i-1,j-1))o.push([i-1,j-1]);if(antiLot(i-1,j))o.push([i-1,j+1]);if(antiLot(i,j-1))o.push([i+1,j-1]);
+  return o;}
+const nodeOK=(i,j)=>isSeaCol(i)?mod(j,BR)===0:!((i&1)&&(j&1))||nbrs(i,j).length>0; // a real crossing or bend in a road
+const arterial=(v)=>mod(v,6)===0;
 function genChunk(ci,cj){
-  const ch={ci,cj,rects:[],lots:[],trees:[],cacti:[],rocks:[],shops:[],piers:[],boats:[],mesh:null};
-  for(let i=ci*CH;i<ci*CH+CH;i++)for(let j=cj*CH;j<cj*CH+CH;j++){
-    const zn=lotZone(i,j);
-    if(zn==='sea')seaLot(ch,i,j);else genLot(ch,i,j,zn,lrng(i,j,7));
+  const ch={ci,cj,rects:[],lots:[],trees:[],cacti:[],rocks:[],shops:[],piers:[],boats:[],ponds:[],mesh:null};
+  for(let gi=ci*CH/2;gi<(ci+1)*CH/2;gi++)for(let gj=cj*CH/2;gj<(cj+1)*CH/2;gj++){
+    const i=gi*2,j=gj*2;
+    if(isSeaCol(i)){for(let a=0;a<2;a++)for(let b=0;b<2;b++)seaLot(ch,i+a,j+b);continue;}
+    const m=groupMask(gi,gj),id=[0,1,2,3];const join=(a,b)=>{const x=id[a],y=id[b];for(let k=0;k<4;k++)if(id[k]===y)id[k]=x;};
+    if(m&NBIT)join(0,1);if(m&SBIT)join(2,3);if(m&WBIT)join(0,2);if(m&EBIT)join(1,3);
+    for(let k=0;k<4;k++){if(id[k]!==k)continue;const parts=[0,1,2,3].filter(q=>id[q]===k),is=parts.map(q=>i+(q&1)),js=parts.map(q=>j+(q>>1));
+      const a=Math.min(...is),b=Math.min(...js),c=Math.max(...is),d=Math.max(...js);
+      genBlock(ch,a,b,c-a+1,d-b+1,lotZone(a,b),lrng(a,b,7));}
   }
   return ch;
 }
@@ -131,28 +164,54 @@ function seaLot(ch,i,j){
     if(m===SEA-1){const E=(i+1)*B;ch.piers.push(addRect(ch,E-30,zc-2,E+0.5,zc+2,0,'pier'));}
     if(m===0){const W=i*B;ch.piers.push(addRect(ch,W-0.5,zc-2,W+30,zc+2,0,'pier'));}}
 }
-function genLot(ch,i,j,zn,rr){
-  const x0=i*B+R,z0=j*B+R,x1=(i+1)*B,z1=(j+1)*B,L={i,j,x0,z0,x1,z1,kind:'bld'};ch.lots.push(L);
-  if(mod(i,9)===4&&mod(j,8)===3){L.kind='shop';const s={x0:x0+2,z0:z1-13,x1:x1-2,z1:z1-1,lot:L};ch.shops.push(s);addRect(ch,x0+2,z0+2,x1-2,z1-15,9,'shop');return;}
+// fill a rectangle with buildings, cut up unevenly like real city blocks
+function fillB(ch,a,b,c,e,hh,rr,d){
+  const w=c-a,h=e-b;
+  if(w>38||h>38||(d<2&&Math.max(w,h)>15&&rr()<0.62)){
+    if(w>=h){const q=lerp(a,c,0.3+rr()*0.4);fillB(ch,a,b,q-1,e,hh,rr,d+1);fillB(ch,q+1,b,c,e,hh,rr,d+1);}
+    else{const q=lerp(b,e,0.3+rr()*0.4);fillB(ch,a,b,c,q-1,hh,rr,d+1);fillB(ch,a,q+1,c,e,hh,rr,d+1);}
+    return;}
+  if(d>0&&rr()<0.08)return; // a little yard
+  const inset=rr()<0.25?1+rr()*2:0; // some buildings sit back from the street
+  addRect(ch,a+inset,b+inset,c-inset,e-inset,hh(),'bld');
+}
+function genBlock(ch,i,j,w,h,zn,rr){
+  const x0=i*B+R,z0=j*B+R,x1=(i+w)*B,z1=(j+h)*B,L={i,j,w,h,x0,z0,x1,z1,kind:'bld'};ch.lots.push(L);
+  if(w===1&&h===1&&isShopLot(i,j)){L.kind='shop';const s={x0:x0+2,z0:z1-13,x1:x1-2,z1:z1-1,lot:L};ch.shops.push(s);addRect(ch,x0+2,z0+2,x1-2,z1-15,9,'shop');return;}
   if(zn==='desert'){L.kind='desert';desertLot(ch,L,rr);return;}
   // downtown towers in the middle of each stretch of city, lower near the sea and the desert
-  const m=mod(i,P),a=m<22?SEA:30,b=m<22?22:P,u=1-Math.abs(2*(m+0.5-a)/(b-a)-1),v=0.55+0.45*Math.sin(j*0.26+fl(i/P)*1.7),d=1-u*v;
-  const r=rr();
-  if(r<0.1&&d>0.25){L.kind='park';for(let k=0;k<7;k++){const t={x:x0+4+rr()*(x1-x0-8),z:z0+4+rr()*(z1-z0-8),r:1};ch.trees.push(t);addRect(ch,t.x-0.6,t.z-0.6,t.x+0.6,t.z+0.6,0,'tree');}return;}
-  if(r<0.16&&d>0.2){L.kind='lot';return;} // empty parking lot
+  const ic=i+(w-1)/2,m=mod(ic,P),A=m<22?SEA:30,Bm=m<22?22:P,u=Math.max(0,1-Math.abs(2*(m+0.5-A)/(Bm-A)-1)),v=0.55+0.45*Math.sin((j+(h-1)/2)*0.26+fl(i/P)*1.7),d=1-u*v;
   const tall=Math.max(0.15,1-d)*(0.6+rr()*0.8),hh=()=>5+tall*24*(0.5+rr());
-  const A=x0+2,Bz=z0+2,c=x1-2,e=z1-2,s=rr();
-  if(s<0.3)addRect(ch,A,Bz,c,e,hh(),'bld');
-  else if(s<0.55){const q=lerp(A,c,0.4+rr()*0.2);addRect(ch,A,Bz,q-1,e,hh(),'bld');addRect(ch,q+1,Bz,c,e,hh(),'bld');}
-  else if(s<0.8){const q=lerp(Bz,e,0.4+rr()*0.2);addRect(ch,A,Bz,c,q-1,hh(),'bld');addRect(ch,A,q+1,c,e,hh(),'bld');}
-  else{const q=(A+c)/2,n=(Bz+e)/2;addRect(ch,A,Bz,q-1,n-1,hh(),'bld');addRect(ch,q+1,Bz,c,n-1,hh(),'bld');addRect(ch,A,n+1,q-1,e,hh(),'bld');addRect(ch,q+1,n+1,c,e,hh(),'bld');}
+  const dg=diagLot(i,j),an=antiLot(i,j);
+  if(w===1&&h===1&&(dg||an)){L.kind=dg&&an?'plaza':'diag';L.dg=dg;L.an=an; // an avenue cuts this block corner to corner
+    if(dg&&an)return;
+    const boxes=dg?[[19,2,28,8],[2,19,8,28]]:[[2,2,9,9],[21,21,28,28]];
+    for(const [a,b,c,e] of boxes){if(rr()<0.75)addRect(ch,x0+a,z0+b,x0+c,z0+e,4+rr()*6,'bld');else{const t={x:x0+(a+c)/2,z:z0+(b+e)/2,r:1};ch.trees.push(t);addRect(ch,t.x-0.6,t.z-0.6,t.x+0.6,t.z+0.6,0,'tree');}}
+    return;}
+  const r=rr(),park=()=>{L.kind='park';const n=Math.round((x1-x0)*(z1-z0)/130);for(let k=0;k<n;k++){const t={x:x0+4+rr()*(x1-x0-8),z:z0+4+rr()*(z1-z0-8),r:1};if(solidAt(t.x,t.z)||ch.ponds.some(p=>t.x>p.x0-2&&t.x<p.x1+2&&t.z>p.z0-2&&t.z<p.z1+2))continue;ch.trees.push(t);addRect(ch,t.x-0.6,t.z-0.6,t.x+0.6,t.z+0.6,0,'tree');}};
+  if(w===2&&h===2){
+    const cx=(x0+x1)/2,cz=(z0+z1)/2;
+    if(r<0.24){const pw=14+rr()*16,pd=10+rr()*14;ch.ponds.push(addRect(ch,cx-pw/2,cz-pd/2,cx+pw/2,cz+pd/2,0.4,'pond'));park();return;}           // big park with a pond
+    if(r<0.38){L.kind='plaza';addRect(ch,cx-4,cz-4,cx+4,cz+4,1.1,'fount');                                                                     // plaza with a fountain
+      for(const [a,b] of [[-14,-14],[14,-14],[-14,14],[14,14]]){const t={x:cx+a,z:cz+b,r:1};ch.trees.push(t);addRect(ch,t.x-0.6,t.z-0.6,t.x+0.6,t.z+0.6,0,'tree');}
+      if(rr()<0.6){fillB(ch,x0+2,z0+2,x1-2,z0+16,hh,rr,1);}return;}
+    if(r<0.52){L.kind='court';const t=13;fillB(ch,x0+2,z0+2,x1-2,z0+t,hh,rr,1);fillB(ch,x0+2,z1-t,x1-2,z1-2,hh,rr,1);fillB(ch,x0+2,z0+t+2,x0+t,z1-t-2,hh,rr,1);fillB(ch,x1-t,z0+t+2,x1-2,z1-t-2,hh,rr,1);return;} // buildings round a courtyard
+    if(r<0.6){L.kind='lot';fillB(ch,x0+2,z0+2,x1-2,z0+20,hh,rr,1);return;}  // a big car park behind a row of shops
+  }else if(w*h===2){
+    if(r<0.1){park();return;}
+    if(r<0.17){L.kind='lot';return;}
+  }else{
+    if(r<0.1&&d>0.25){park();return;}
+    if(r<0.16&&d>0.2){L.kind='lot';return;} // empty parking lot
+  }
+  fillB(ch,x0+2,z0+2,x1-2,z1-2,hh,rr,0);
 }
 function desertLot(ch,L,rr){ // sand, cactus, rocks, now and then a low adobe house
-  const {x0,z0,x1,z1}=L;
-  if(rr()<0.22){const w=8+rr()*12,h=8+rr()*12,cx=lerp(x0+w/2+3,x1-w/2-3,rr()),cz=lerp(z0+h/2+3,z1-h/2-3,rr());addRect(ch,cx-w/2,cz-h/2,cx+w/2,cz+h/2,4+rr()*3,'adobe');}
-  const nc=2+fl(rr()*4);
+  const {x0,z0,x1,z1}=L,ar=(x1-x0)*(z1-z0)/900;
+  for(let n=0;n<Math.ceil(ar);n++)if(rr()<0.22){const w=8+rr()*12,h=8+rr()*12,cx=lerp(x0+w/2+3,x1-w/2-3,rr()),cz=lerp(z0+h/2+3,z1-h/2-3,rr());if(!solidAt(cx,cz))addRect(ch,cx-w/2,cz-h/2,cx+w/2,cz+h/2,4+rr()*3,'adobe');}
+  const nc=Math.round((2+fl(rr()*4))*ar);
   for(let k=0;k<nc;k++){const x=x0+3+rr()*(x1-x0-6),z=z0+3+rr()*(z1-z0-6),h=2.5+rr()*2.5;if(solidAt(x,z))continue;ch.cacti.push({x,z,h});addRect(ch,x-0.45,z-0.45,x+0.45,z+0.45,0,'cactus');}
-  if(rr()<0.6){const x=x0+4+rr()*(x1-x0-8),z=z0+4+rr()*(z1-z0-8),r=1+rr()*1.6;if(!solidAt(x,z)){ch.rocks.push({x,z,s:r});addRect(ch,x-r,z-r,x+r,z+r,r,'rock');}}
+  for(let n=0;n<Math.ceil(ar);n++)if(rr()<0.6){const x=x0+4+rr()*(x1-x0-8),z=z0+4+rr()*(z1-z0-8),r=1+rr()*1.6;if(!solidAt(x,z)){ch.rocks.push({x,z,s:r});addRect(ch,x-r,z-r,x+r,z+r,r,'rock');}}
 }
 // load the chunks around a point (and drop far ones); 'now' also builds their 3D right away
 let curC=null;
@@ -160,7 +219,7 @@ function ensureChunks(x,z,now){
   const ci=fl(x/CW),cj=fl(z/CW),k=ckey(ci,cj);if(curC===k&&!now)return;curC=k;let changed=false;
   for(let d=0;d<=CRAD;d++)for(let a=ci-d;a<=ci+d;a++)for(let b=cj-d;b<=cj+d;b++){ // nearest first
     if(Math.max(Math.abs(a-ci),Math.abs(b-cj))!==d)continue;const kk=ckey(a,b);if(chunks.has(kk))continue;
-    const ch=genChunk(a,b);chunks.set(kk,ch);changed=true;for(const L of ch.lots)lotMap.set(ckey(L.i,L.j),L);
+    const ch=genChunk(a,b);chunks.set(kk,ch);changed=true;for(const L of ch.lots)for(let a=0;a<L.w;a++)for(let b=0;b<L.h;b++)lotMap.set(ckey(L.i+a,L.j+b),L);
     if(S&&player)dockBoats(ch);
     if(G3&&G3.renderer){if(now)G3.chunkMesh(ch);else meshQ.push(ch);}
   }
@@ -169,14 +228,14 @@ function ensureChunks(x,z,now){
 }
 function dropChunk(ch){
   for(const r of ch.rects)rectCells(r,k=>{const a=GRID.get(k);if(!a)return;const n=a.indexOf(r);if(n>=0)a.splice(n,1);if(!a.length)GRID.delete(k);});
-  for(const L of ch.lots)lotMap.delete(ckey(L.i,L.j));
+  for(const L of ch.lots)for(let a=0;a<L.w;a++)for(let b=0;b<L.h;b++)lotMap.delete(ckey(L.i+a,L.j+b));
   for(const b of ch.boats)if(!(player&&player.car===b)&&cars.includes(b))removeCar(b);
   const q=meshQ.indexOf(ch);if(q>=0)meshQ.splice(q,1);
   if(ch.mesh&&G3)G3.dropMesh(ch.mesh);ch.mesh=null;
 }
 function dockBoats(ch){for(const p of ch.piers){const east=p.x0<seaSpan(p.x1-1).x0+B; // a dock on the sea's west shore points east
   for(const sd of [-1,1])if(rnd()<0.75){const b=makeCarObj('boat',p.x0+5+rnd()*18,sd<0?p.z0-1.5:p.z1+1.5,east?Math.PI/2:-Math.PI/2);b.dock=true;ch.boats.push(b);}}}
-const SOFT={tree:1,cactus:1,rock:1,pier:1,rail:1}; // small things that don't block line of sight
+const SOFT={tree:1,cactus:1,rock:1,pier:1,rail:1,pond:1,fount:1}; // small things that don't block line of sight
 function solidAt(x,z){for(const r of cellRects(x,z))if(x>r.x0&&x<r.x1&&z>r.z0&&z<r.z1&&!SOFT[r.kind])return true;return false;}
 const onPier=(x,z)=>{for(const p of cellRects(x,z))if(p.kind==='pier'&&x>p.x0&&x<p.x1&&z>p.z0&&z<p.z1)return true;return false;};
 const onCauseway=(x,z)=>mod(fl(z/B),BR)===0&&mod(z,B)<R;
@@ -368,7 +427,6 @@ function farNode(minD,maxD){
   for(let t=0;t<60;t++){const a=rnd()*Math.PI*2,r=minD+rnd()*(maxD-minD),n=nearNode(px()+Math.cos(a)*r,pz()+Math.sin(a)*r),p=nodePos(n.i,n.j),d=hyp(p.x-px(),p.z-pz());if(d>=minD&&d<=maxD)return{i:n.i,j:n.j,p};}
   const n=nearNode(px()+minD,pz());return{i:n.i,j:n.j,p:nodePos(n.i,n.j)};
 }
-function nbrs(i,j){const o=[];if(nodeOK(i-1,j))o.push([i-1,j]);if(nodeOK(i+1,j))o.push([i+1,j]);if(!isSeaCol(i)){if(nodeOK(i,j-1))o.push([i,j-1]);if(nodeOK(i,j+1))o.push([i,j+1]);}return o;}
 function laneStart(n,toI,toJ){const p=nodePos(n.i,n.j),q=nodePos(toI,toJ),dx=Math.sign(q.x-p.x),dz=Math.sign(q.z-p.z);return{x:p.x+dx*9-dz*LANE,z:p.z+dz*9+dx*LANE,a:Math.atan2(dx,dz)};}
 function spawnTraffic(any){
   const n=any?farNode(30,170):farNode(90,150);const nb=pick(nbrs(n.i,n.j));const s=laneStart(n,nb[0],nb[1]);
@@ -748,24 +806,40 @@ function makeG3(){
     const gc=document.createElement('canvas');gc.width=gc.height=GW;const g=gc.getContext('2d');
     const gx=v=>Math.round((v-ox)*PX),gz=v=>Math.round((v-oz)*PX),S_=v=>Math.max(1,Math.round(v*PX));
     g.fillStyle='#3b3f46';g.fillRect(0,0,GW,GW);
-    for(const L of ch.lots){g.fillStyle=L.kind==='desert'?'#d9b26a':'#a9a69c';g.fillRect(gx(L.x0),gz(L.z0),S_(L.x1-L.x0),S_(L.z1-L.z0));
-      if(L.kind==='park'){g.fillStyle='#6fae48';g.fillRect(gx(L.x0+2),gz(L.z0+2),S_(L.x1-L.x0-4),S_(L.z1-L.z0-4));}
-      if(L.kind==='lot'){g.fillStyle='#55595f';g.fillRect(gx(L.x0+2),gz(L.z0+2),S_(L.x1-L.x0-4),S_(L.z1-L.z0-4));g.fillStyle='#e8e8e8';for(let x=L.x0+4;x<L.x1-3;x+=3.2)g.fillRect(gx(x),gz(L.z0+3),1,S_(5));}
-      if(L.kind==='desert'){g.fillStyle='#c9a25a';for(let k=0;k<25;k++)g.fillRect(gx(L.x0+rr()*(L.x1-L.x0)),gz(L.z0+rr()*(L.z1-L.z0)),S_(1),S_(1));}
+    for(const L of ch.lots){const W_=S_(L.x1-L.x0),H_=S_(L.z1-L.z0);g.fillStyle=L.kind==='desert'?'#d9b26a':'#a9a69c';g.fillRect(gx(L.x0),gz(L.z0),W_,H_);
+      const inner=c=>{g.fillStyle=c;g.fillRect(gx(L.x0+2),gz(L.z0+2),S_(L.x1-L.x0-4),S_(L.z1-L.z0-4));};
+      if(L.kind==='park')inner('#6fae48');
+      if(L.kind==='plaza'){inner('#c9c1ae');g.fillStyle='#b8af99';for(let x=L.x0+4;x<L.x1-3;x+=4)for(let z=L.z0+4;z<L.z1-3;z+=4)if(((x+z)/4&1)===0)g.fillRect(gx(x),gz(z),S_(2),S_(2));}
+      if(L.kind==='court'){inner('#a9a69c');g.fillStyle='#6fae48';g.fillRect(gx(L.x0+15),gz(L.z0+15),S_(L.x1-L.x0-30),S_(L.z1-L.z0-30));}
+      if(L.kind==='lot'){inner('#55595f');g.fillStyle='#e8e8e8';const zs=L.h>1||L.w>1?[L.z0+3,L.z0+(L.z1-L.z0)*0.55,L.z1-8]:[L.z0+3];for(const zz of zs)for(let x=L.x0+4;x<L.x1-3;x+=3.2)g.fillRect(gx(x),gz(zz),1,S_(5));}
+      if(L.kind==='desert'){g.fillStyle='#c9a25a';const n=25*(L.w*L.h);for(let k=0;k<n;k++)g.fillRect(gx(L.x0+rr()*(L.x1-L.x0)),gz(L.z0+rr()*(L.z1-L.z0)),S_(1),S_(1));}
     }
+    for(const p of ch.ponds){g.fillStyle='#8c8a80';g.fillRect(gx(p.x0-1),gz(p.z0-1),S_(p.x1-p.x0+2),S_(p.z1-p.z0+2));}
+    // diagonal avenues: asphalt laid corner to corner across their block, with a dashed centre line
+    for(const L of ch.lots){if(L.kind!=='diag'&&L.kind!=='plaza'||!(L.dg||L.an))continue;
+      for(const [ax,az,bx,bz] of [L.dg&&[L.i,L.j,L.i+1,L.j+1],L.an&&[L.i+1,L.j,L.i,L.j+1]].filter(Boolean)){
+        const A=nodePos(ax,az),Bp=nodePos(bx,bz),dx=Bp.x-A.x,dz=Bp.z-A.z,l=hyp(dx,dz),nx=-dz/l*R/2,nz=dx/l*R/2;
+        g.fillStyle='#a9a69c';g.beginPath();g.moveTo(gx(A.x+nx*1.3),gz(A.z+nz*1.3));g.lineTo(gx(Bp.x+nx*1.3),gz(Bp.z+nz*1.3));g.lineTo(gx(Bp.x-nx*1.3),gz(Bp.z-nz*1.3));g.lineTo(gx(A.x-nx*1.3),gz(A.z-nz*1.3));g.fill();
+        g.fillStyle='#3b3f46';g.beginPath();g.moveTo(gx(A.x+nx),gz(A.z+nz));g.lineTo(gx(Bp.x+nx),gz(Bp.z+nz));g.lineTo(gx(Bp.x-nx),gz(Bp.z-nz));g.lineTo(gx(A.x-nx),gz(A.z-nz));g.fill();
+        g.fillStyle='#e8c43a';for(let t=0.18;t<0.84;t+=0.07)g.fillRect(gx(A.x+dx*t)-2,gz(A.z+dz*t)-2,4,4);}}
     for(const s of ch.shops){g.fillStyle='#7a2fd1';g.fillRect(gx(s.x0),gz(s.z0),S_(s.x1-s.x0),S_(s.z1-s.z0));g.fillStyle='#ffd21f';for(let x=s.x0;x<s.x1;x+=2)g.fillRect(gx(x),gz(s.z1)-3,S_(1),3);}
     // the sea: deep blue with little pixel waves, a pale shoreline, and causeway roads across
     for(let i=i0;i<i0+CH;i++)if(isSeaCol(i)){const X=gx(i*B);g.fillStyle='#1d4f8a';g.fillRect(X,0,S_(B),GW);
       g.fillStyle='#3d78b8';for(let k=0;k<70;k++)g.fillRect(X+fl(rr()*S_(B)),fl(rr()*GW),S_(3),S_(0.5));
       g.fillStyle='#c9c2a8';if(!isSeaCol(i-1))g.fillRect(X,0,S_(1),GW);if(!isSeaCol(i+1))g.fillRect(gx((i+1)*B)-S_(1),0,S_(1),GW);
       g.fillStyle='#3b3f46';for(let j=j0;j<j0+CH;j++)if(mod(j,BR)===0)g.fillRect(X,gz(j*B),S_(B),S_(R));}
-    // lane markings and crosswalks
-    g.fillStyle='#e8c43a';
-    for(let i=i0;i<i0+CH;i++){if(isSeaCol(i))continue;const c=i*B+R/2;for(let v=oz;v<oz+CW;v+=4){if(mod(v,B)<R+1)continue;g.fillRect(gx(c)-1,gz(v),2,S_(2));}}
-    for(let j=j0;j<j0+CH;j++){const c=j*B+R/2,cw=mod(j,BR)===0;for(let v=ox;v<ox+CW;v+=4){const sea=isSeaCol(fl(v/B));if(sea?!cw:mod(v,B)<R+1)continue;g.fillRect(gx(v),gz(c)-1,S_(2),2);}}
+    // lane markings: arterials and causeways get double yellow lines, side streets a white dashed line
+    const line=(x,z,len,horiz,big)=>{
+      if(big){g.fillStyle='#e8c43a';for(const o of [-0.45,0.45])horiz?g.fillRect(gx(x),gz(z+o)-1,S_(len),2):g.fillRect(gx(x+o)-1,gz(z),2,S_(len));}
+      else{g.fillStyle='#e9e9e9';for(let v=0;v<len-1;v+=4)horiz?g.fillRect(gx(x+v),gz(z)-1,S_(2),2):g.fillRect(gx(x)-1,gz(z+v),2,S_(2));}};
+    for(let i=i0;i<i0+CH;i++)for(let j=j0;j<j0+CH;j++){
+      if(hEdgeOK(i,j)){const sea=isSeaCol(i)||isSeaCol(i+1);line(i*B+R+(sea?-R:1),j*B+R/2,B-R-2+(sea?R+2:0),true,sea||arterial(j));}
+      if(vEdgeOK(i,j))line(i*B+R/2,j*B+R+1,B-R-2,false,arterial(i));}
+    // crosswalks where three or more roads meet
     g.fillStyle='#e9e9e9';
-    for(let i=i0;i<=i0+CH;i++)for(let j=j0;j<=j0+CH;j++){if(isSeaCol(i)||isSeaCol(i-1))continue;const x=i*B+R/2,z=j*B+R/2;
-      for(let k=-5;k<=5;k+=2){g.fillRect(gx(x+k)-1,gz(z-R/2-2),3,S_(1.4));g.fillRect(gx(x+k)-1,gz(z+R/2+0.6),3,S_(1.4));g.fillRect(gx(x-R/2-2),gz(z+k)-1,S_(1.4),3);g.fillRect(gx(x+R/2+0.6),gz(z+k)-1,S_(1.4),3);}}
+    for(let i=i0;i<=i0+CH;i++)for(let j=j0;j<=j0+CH;j++){if(isSeaCol(i)||isSeaCol(i-1))continue;
+      const x=i*B+R/2,z=j*B+R/2,N_=vEdgeOK(i,j-1),S2=vEdgeOK(i,j),W_=hEdgeOK(i-1,j),E_=hEdgeOK(i,j);if(N_+S2+W_+E_<3)continue;
+      for(let k=-5;k<=5;k+=2){if(N_)g.fillRect(gx(x+k)-1,gz(z-R/2-2),3,S_(1.4));if(S2)g.fillRect(gx(x+k)-1,gz(z+R/2+0.6),3,S_(1.4));if(W_)g.fillRect(gx(x-R/2-2),gz(z+k)-1,S_(1.4),3);if(E_)g.fillRect(gx(x+R/2+0.6),gz(z+k)-1,S_(1.4),3);}}
     const gtex=new T.CanvasTexture(gc);gtex.magFilter=near;gtex.minFilter=T.LinearMipmapLinearFilter;gtex.anisotropy=4;
     const ground=new T.Mesh(new T.PlaneGeometry(CW,CW),new T.MeshLambertMaterial({map:gtex}));ground.rotation.x=-Math.PI/2;ground.position.set(ox+CW/2,0,oz+CW/2);grp.add(ground);
     // see-through water over the sea, cut around the causeways
@@ -790,6 +864,8 @@ function makeG3(){
         box(q.x0-0.2,q.h,q.z0-0.2,q.x1+0.2,q.h+0.6,q.z1+0.2,'#6d6d6d',false);}
       else if(q.kind==='shop'){box(q.x0,0,q.z0,q.x1,q.h,q.z1,'#5a2aa0',true);box(q.x0,q.h,q.z1-2,q.x1,q.h+3.2,q.z1-1,'#ffd21f',false);}
       else if(q.kind==='adobe'){box(q.x0,0,q.z0,q.x1,q.h,q.z1,['#c98d5a','#d9a86c','#b8774a'][fl(rr()*3)],true);box(q.x0-0.3,q.h,q.z0-0.3,q.x1+0.3,q.h+0.4,q.z1+0.3,'#a8683e',false);}
+      else if(q.kind==='pond'){box(q.x0-1,0,q.z0-1,q.x1+1,0.4,q.z0,'#8c8a80',false);box(q.x0-1,0,q.z1,q.x1+1,0.4,q.z1+1,'#8c8a80',false);box(q.x0-1,0,q.z0,q.x0,0.4,q.z1,'#8c8a80',false);box(q.x1,0,q.z0,q.x1+1,0.4,q.z1,'#8c8a80',false);box(q.x0,0,q.z0,q.x1,0.2,q.z1,'#3f86c8',false);}
+      else if(q.kind==='fount'){box(q.x0,0,q.z0,q.x1,0.7,q.z1,'#bdb6a4',false);box(q.x0+0.6,0.7,q.z0+0.6,q.x1-0.6,0.75,q.z1-0.6,'#5fb0e8',false);box(q.x0+3,0.7,q.z0+3,q.x1-3,2.6,q.z1-3,'#d8d2c2',false);box(q.x0+3.5,2.6,q.z0+3.5,q.x1-3.5,3.6,q.z1-3.5,'#8fd0ff',false);}
       else if(q.kind==='rail'){box(q.x0,-1.5,q.z0,q.x1,0.35,q.z1,'#8d9196',false);for(let x=q.x0+1;x<q.x1;x+=4)box(x,0.35,q.z0+0.1,x+0.3,1.1,q.z1-0.1,'#c9ccd1',false);box(q.x0,1.0,q.z0+0.1,q.x1,1.2,q.z1-0.1,'#e0e2e5',false);}
     }
     for(const t of ch.cacti){const k='#3f8a3a',h=t.h;box(t.x-0.4,0,t.z-0.4,t.x+0.4,h,t.z+0.4,k,false);
@@ -799,7 +875,7 @@ function makeG3(){
     for(const p of ch.piers){box(p.x0,0,p.z0,p.x1,0.45,p.z1,'#8a6038',false);for(let x=p.x0+1;x<p.x1;x+=5)for(const z of [p.z0+0.2,p.z1-0.4])box(x,-0.5,z,x+0.4,0.6,z+0.2,'#5a3a20',false);}
     for(const t of ch.trees){box(t.x-0.35,0,t.z-0.35,t.x+0.35,2.2,t.z+0.35,'#6b4a2b',false);box(t.x-1.6,2.2,t.z-1.6,t.x+1.6,5,t.z+1.6,rr()<0.5?'#3f8f3a':'#4fa043',false);}
     // street lamps on the city corners
-    for(const L of ch.lots){if(lotZone(L.i,L.j)!=='city')continue;const x=L.x0+0.8,z=L.z0+0.8;box(x-0.15,0,z-0.15,x+0.15,6,z+0.15,'#4a4d52',false);box(x-1.4,6,z-0.2,x+0.15,6.3,z+0.2,'#4a4d52',false);}
+    for(const L of ch.lots){if(lotZone(L.i,L.j)!=='city'||(L.dg&&L.an))continue;const x=L.dg?L.x1-0.8:L.x0+0.8,z=L.z0+0.8;box(x-0.15,0,z-0.15,x+0.15,6,z+0.15,'#4a4d52',false);box(x-1.4,6,z-0.2,x+0.15,6.3,z+0.2,'#4a4d52',false);}
     const bg=new T.BufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute(pos,3));bg.setAttribute('normal',new T.Float32BufferAttribute(nor,3));bg.setAttribute('uv',new T.Float32BufferAttribute(uv,2));bg.setAttribute('color',new T.Float32BufferAttribute(col,3));bg.setIndex(idx);
     grp.add(new T.Mesh(bg,bmat));
     scene.add(grp);ch.mesh=grp;
@@ -953,7 +1029,9 @@ function drawMap(){
   const M=(x,z)=>[(x-cx)*sc+W/2,(z-cz)*sc+W/2],Bs=B*sc+0.6;
   for(let i=fl((cx-Rr)/B);i<=fl((cx+Rr)/B);i++)for(let j=fl((cz-Rr)/B);j<=fl((cz+Rr)/B);j++){
     if(isSeaCol(i)){const [x,y]=M(i*B,j*B);g.fillStyle='#2a63a8';g.fillRect(x,y,Bs,Bs);if(mod(j,BR)===0){g.fillStyle='#4a5160';g.fillRect(x,y,Bs,R*sc);}continue;}
-    const L=lotAt(i,j);if(!L)continue;const [x,y]=M(L.x0,L.z0);g.fillStyle=L.kind==='park'?'#3f7a3a':L.kind==='lot'?'#3d4350':L.kind==='desert'?'#9c7a45':'#1c212b';g.fillRect(x,y,(L.x1-L.x0)*sc,(L.z1-L.z0)*sc);}
+    const L=lotAt(i,j);if(!L)continue;const [x,y]=M(L.x0,L.z0);g.fillStyle=L.kind==='park'||L.kind==='court'?'#3f7a3a':L.kind==='plaza'?'#5a5f6b':L.kind==='lot'?'#3d4350':L.kind==='desert'?'#9c7a45':'#1c212b';g.fillRect(x,y,(L.x1-L.x0)*sc,(L.z1-L.z0)*sc);}
+  g.strokeStyle='#4a5160';g.lineWidth=R*sc;const seen=new Set();for(let i=fl((cx-Rr)/B);i<=fl((cx+Rr)/B);i++)for(let j=fl((cz-Rr)/B);j<=fl((cz+Rr)/B);j++){const L=lotAt(i,j);if(!L||!(L.dg||L.an)||seen.has(L))continue;seen.add(L);
+    if(L.dg){const a=nodePos(i,j),b=nodePos(i+1,j+1);g.beginPath();g.moveTo(...M(a.x,a.z));g.lineTo(...M(b.x,b.z));g.stroke();}if(L.an){const a=nodePos(i+1,j),b=nodePos(i,j+1);g.beginPath();g.moveTo(...M(a.x,a.z));g.lineTo(...M(b.x,b.z));g.stroke();}}
   for(const p of piers){if(Math.abs(p.x0-cx)>Rr+40||Math.abs(p.z0-cz)>Rr+10)continue;const [x,y]=M(p.x0,p.z0);g.fillStyle='#8a6038';g.fillRect(x,y,(p.x1-p.x0)*sc,(p.z1-p.z0)*sc);}
   for(const s of shops){if(Math.abs(s.x0-cx)>Rr+40||Math.abs(s.z0-cz)>Rr+20)continue;const [x,y]=M(s.x0,s.z0);g.fillStyle='#a24dff';g.fillRect(x,y,(s.x1-s.x0)*sc,(s.z1-s.z0)*sc);}
   const P=(x,z)=>[clamp((x-cx)*sc+W/2,3,W-3),clamp((z-cz)*sc+W/2,3,W-3)];
@@ -1180,7 +1258,7 @@ function driveTest(){ // ?drivetest=1: the robot drives east for 4 minutes along
 function shotSetup(k){
   if(k==='boat'){const bt=cars.filter(c=>c.dock).sort((a,b)=>hyp(a.x-px(),a.z-pz())-hyp(b.x-px(),b.z-pz()))[0];player.x=bt.x;player.z=bt.z+(bt.z<pz()?1:-1)*2.2;camP.x=player.x;toggleCar();const c=pcar();if(c){c.x-=12;c.a=-2.2;const f=fwd(c);c.vx=f.x*16;c.vz=f.z*16;}S.heat=2.5;
     for(let i=0;i<2;i++){const b=spawnCopBoat();if(b){b.x=px()-22-i*10;b.z=pz()+14*(i?1:-1);}}}
-  if(k==='desert'){toggleCar();const c=pcar(),L=lots.filter(L=>L.kind==='desert'&&mod(L.i,P)===23).sort((a,b)=>hyp(a.x0-px(),a.z0-pz())-hyp(b.x0-px(),b.z0-pz()))[0];c.x=L.x0-7;c.z=L.z0+10;c.a=Math.PI/2;const f=fwd(c);c.vx=f.x*20;c.vz=f.z*20;}
+  if(k==='desert'){toggleCar();const c=pcar(),L=lots.filter(L=>L.kind==='desert'&&mod(L.i,P)>=22&&mod(L.i,P)<24).sort((a,b)=>hyp(a.x0-px(),a.z0-pz())-hyp(b.x0-px(),b.z0-pz()))[0];c.x=L.x0-7;c.z=L.z0+10;c.a=Math.PI/2;const f=fwd(c);c.vx=f.x*20;c.vz=f.z*20;}
   if(k==='bridge'){toggleCar();const c=pcar(),s=seaSpan(waterPoint(px(),pz()).x);c.x=s.x1+30;c.z=R/2+LANE*0.5;c.a=-Math.PI/2;const f=fwd(c);c.vx=f.x*22;c.vz=f.z*22;camP.x=c.x;camP.z=c.z;}
   if(k==='far'){toggleCar();const c=pcar(),n=nodePos(START.i+P*37,START.j+211);c.x=n.x+LANE;c.z=n.z+20;c.a=Math.PI;ensureChunks(c.x,c.z,true);const f=fwd(c);c.vx=f.x*15;c.vz=f.z*15;camP.x=c.x;camP.z=c.z;}
   if(k==='drive'||k==='cops'){toggleCar();const c=pcar();const f=fwd(c);c.vx=f.x*15;c.vz=f.z*15;}
