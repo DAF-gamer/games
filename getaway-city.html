@@ -367,7 +367,8 @@ function carCollideCars(){
   }
 }
 function carHurt(c,d,other,imp){
-  if(c.dead||c.anchoredGod)return;c.hp-=d;if(other&&other===pcar())c.hitByMe=S.t;
+  if(c.dead||c.anchoredGod)return;if(c===pcar())d*=0.4; // the car you drive is a lot tougher
+  c.hp-=d;if(other&&other===pcar())c.hitByMe=S.t;
   if(imp>8&&G3&&isNear(c,60)){sfx('crash',Math.min(1,imp/25));if(c===pcar()||other===pcar())shake(Math.min(0.6,imp/40));G3.burst(c.x,1,c.z,6,['#555','#999','#ffd21f'],4);}
   if(c.hp<=0&&c.fire<=0){c.hp=0;c.fire=3.2;if(c===pcar())msg('YOUR CAR IS ON FIRE!','Get out! (E)','#ff4a3d',2.5);}
 }
