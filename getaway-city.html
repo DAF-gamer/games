@@ -930,7 +930,7 @@ function makeG3(){
   const PX=2,GW=CW*PX;
   // land beyond the edge of the map
   const outer=new T.Mesh(new T.PlaneGeometry(MW+3000,MH+3000),new T.MeshLambertMaterial({color:'#7d8a6a'}));outer.rotation.x=-Math.PI/2;outer.position.set(MW/2,-0.08,MH/2);scene.add(outer);
-  const deckMats=new Map();
+  const deckMats=new Map(),SHADM=new T.MeshBasicMaterial({color:'#141820',transparent:true,opacity:0.3,depthWrite:false,side:T.DoubleSide});SHADM.userData.keep=true;
   function deckMat(e){const fw=e.c===0||e.c===7,hw=deckHW(e),key=[fw?1:0,e.ln,e.o?1:0,e.c<=3?1:e.c<=5?2:3,Math.round(e.w*2)].join('|');let m=deckMats.get(key);if(m)return m;
     const cv=document.createElement('canvas');cv.width=cv.height=64;const g=cv.getContext('2d'),ppm=64/(hw*2),X=o=>(hw+o)*ppm,ppv=64/12,lw=Math.max(1,0.45*ppm);
     g.fillStyle=fw?'#8d9096':'#cfcabc';g.fillRect(0,0,64,64);g.fillStyle='#3b3f46';g.fillRect(X(-e.w/2),0,e.w*ppm,64);
@@ -980,9 +980,7 @@ function makeG3(){
       for(const a of n.adj){const pts=a.d>0?a.e.p:a.e.rp,q=pts[1],l=hyp(q.x-n.x,q.z-n.z);if(l<mw/2+4)continue;const ux=(q.x-n.x)/l,uz=(q.z-n.z)/l,cx=n.x+ux*(mw/2+1.8),cz=n.z+uz*(mw/2+1.8);
         for(let s=-a.e.w/2+0.6;s<a.e.w/2-0.4;s+=1.2){const x=cx-uz*s,z=cz+ux*s;g.save();g.translate(x,z);g.rotate(Math.atan2(uz,ux));g.fillRect(-1.1,-0.3,2.2,0.6);g.restore();}}}
     // shadows of the overpasses on the ground (the sun is in the south-west)
-    g.strokeStyle='rgba(20,24,32,0.3)';g.lineCap='butt';
-    for(const e of deck)for(let k=0;k<e.p.length-1;k++){const h=(e.ph[k]+e.ph[k+1])/2;if(h<1.2)continue;g.lineWidth=e.w+2;g.beginPath();g.moveTo(e.p[k].x+h*0.3,e.p[k].z-h*0.25);g.lineTo(e.p[k+1].x+h*0.3,e.p[k+1].z-h*0.25);g.stroke();}
-    g.lineCap='round';
+    // (drawn later as a see-through mesh, so they also fall across the highway surfaces)
     // paint shop pads
     for(const s of SHOPS){if(Math.abs(s.x-ox-CW/2)>CW||Math.abs(s.z-oz-CW/2)>CW)continue;g.save();g.translate(s.x,s.z);g.rotate(-s.a);g.fillStyle='#7a2fd1';g.fillRect(-8,-6,16,12);g.fillStyle='#ffd21f';for(let x=-8;x<8;x+=2)g.fillRect(x,4.8,1,1.2);g.restore();}
     const gtex=new T.CanvasTexture(gc);gtex.magFilter=near;gtex.minFilter=T.LinearMipmapLinearFilter;gtex.anisotropy=4;
@@ -1032,6 +1030,19 @@ function makeG3(){
         const hm=(e.ph[k]+e.ph[k+1])/2,mid=S_=>inOther((S_[i0]+S_[i1])/2,(S_[i0+1]+S_[i1+1])/2,hm,e); // where two decks merge, no wall across the road
         for(const S_ of [L,Rr])if(!mid(S_))wall(S_[i0],S_[i0+1],h0<CLEAR?0:h0-1.1,h0,S_[i1],S_[i1+1],h1<CLEAR?0:h1-1.1,h1,'#a3a7ad');
         if(e.ph[k]>1.2||e.ph[k+1]>1.2)for(const S_ of [e.Li,e.Ri])if(!mid(S_))wall(S_[i0],S_[i0+1],h0,h0+0.95,S_[i1],S_[i1+1],h1,h1+0.95,'#d5d8dc');}}
+    // highways, ramps and big trunk roads on the ground: the same sharp road surface as the overpasses (not the blurry ground picture)
+    let gi=0;
+    for(const e of ground){if(!(e.c===0||e.c===1||e.c===7))continue;const hw=deckHW(e);if(!e.Lo){e.Lo=offLine(e,-hw);e.Ro=offLine(e,hw);}
+      const m=deckMat(e);let D_=dmap.get(m);if(!D_)dmap.set(m,D_={p:[],u:[],i:[]});const L=e.Lo,Rr=e.Ro,y=0.02+(e.c===0?0.02:e.c===1?0.01:0)+(gi++%3)*0.004;let v=0;
+      for(let k=0;k<e.p.length-1;k++){const a=e.p[k],b=e.p[k+1],sl=hyp(b.x-a.x,b.z-a.z),mx=(a.x+b.x)/2,mz=(a.z+b.z)/2,v0=v/12,v1=(v+sl)/12;v+=sl;if(mx<ox||mx>=ox+CW||mz<oz||mz>=oz+CW)continue;
+        const base=D_.p.length/3,i0=k*2,i1=k*2+2;
+        D_.p.push(L[i0],y,L[i0+1],Rr[i0],y,Rr[i0+1],Rr[i1],y,Rr[i1+1],L[i1],y,L[i1+1]);D_.u.push(0,v0,1,v0,1,v1,0,v1);D_.i.push(base,base+1,base+2,base,base+2,base+3);}}
+    // shadows of the overpasses (the sun is in the south-west)
+    {const sp=[],si=[];
+      for(const e of deck)for(let k=0;k<e.p.length-1;k++){const a=e.p[k],b=e.p[k+1],mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;if(mx<ox||mx>=ox+CW||mz<oz||mz>=oz+CW)continue;const h0=e.ph[k],h1=e.ph[k+1];if((h0+h1)/2<1.2)continue;
+        const l=hyp(b.x-a.x,b.z-a.z)||1,nx=-(b.z-a.z)/l*(e.w/2+1),nz=(b.x-a.x)/l*(e.w/2+1),ax=a.x+h0*0.3,az=a.z-h0*0.25,bx=b.x+h1*0.3,bz=b.z-h1*0.25,base=sp.length/3;
+        sp.push(ax-nx,0.08,az-nz,ax+nx,0.08,az+nz,bx+nx,0.08,bz+nz,bx-nx,0.08,bz-nz);si.push(base,base+1,base+2,base,base+2,base+3);}
+      if(si.length){const sg=new T.BufferGeometry();sg.setAttribute('position',new T.Float32BufferAttribute(sp,3));sg.setIndex(si);grp.add(new T.Mesh(sg,SHADM));}}
     for(const [m,D_] of dmap){if(!D_.i.length)continue;const gg=new T.BufferGeometry(),n=[];for(let i=0;i<D_.p.length;i+=3)n.push(0,1,0);
       gg.setAttribute('position',new T.Float32BufferAttribute(D_.p,3));gg.setAttribute('uv',new T.Float32BufferAttribute(D_.u,2));gg.setAttribute('normal',new T.Float32BufferAttribute(n,3));gg.setIndex(D_.i);grp.add(new T.Mesh(gg,m));}
     for(const q of PILLARS)if(q.x>=ox&&q.x<ox+CW&&q.z>=oz&&q.z<oz+CW)box(q.x-0.8,0,q.z-0.8,q.x+0.8,q.top,q.z+0.8,'#9a9ea5');
@@ -1137,7 +1148,7 @@ function makeG3(){
   const SN=500,sim=new T.InstancedMesh(new T.PlaneGeometry(0.35,0.9).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:'#1a1a1a',transparent:true,opacity:0.55,depthWrite:false}),SN);sim.frustumCulled=false;let sk=0;
   for(let i=0;i<SN;i++){dm.makeScale(0,0,0);sim.setMatrixAt(i,dm);}scene.add(sim);
   const q=new T.Quaternion(),yv=new T.Vector3(0,1,0),one=new T.Vector3(1,1,1),pv=new T.Vector3();
-  function skid(x,z,a,y){q.setFromAxisAngle(yv,a);dm.compose(pv.set(x,(y||0)+0.04,z),q,one);sim.setMatrixAt(sk,dm);sk=(sk+1)%SN;sim.instanceMatrix.needsUpdate=true;}
+  function skid(x,z,a,y){q.setFromAxisAngle(yv,a);dm.compose(pv.set(x,(y||0)+0.1,z),q,one);sim.setMatrixAt(sk,dm);sk=(sk+1)%SN;sim.instanceMatrix.needsUpdate=true;}
   return{chunkMesh,dropMesh,scene,camera,renderer,carMesh,personMesh,cashMesh,heliMesh,recolor,burst,smoke,stepParts,skid,red,blue};
 }
 let shakeT=0;function shake(s){shakeT=Math.max(shakeT,s);}
@@ -1453,6 +1464,7 @@ function shotSetup(k){
   if(k==='drive'||k==='cops'){toggleCar();const c=pcar();const f=fwd(c);c.vx=f.x*15;c.vz=f.z*15;}
   if(k==='cops'){S.heat=3.2;for(let i=0;i<4;i++){const c=spawnCop('chase');if(!c)continue;const a=rnd()*6.28;c.x=px()+Math.cos(a)*18;c.z=pz()+Math.sin(a)*18;}}
   if(k==='heli'){toggleCar();S.heat=4.5;spawnHeli();heli.x=px()+10;heli.z=pz()+5;}
+  if(k==='hwy'){let u=null,bd=1e9;for(const e of EDGES){if(e.raised||e.c!==0||e.len<40)continue;const k2=fl(e.p.length/2),q=e.p[k2],d=hyp(q.x-MW/2,q.z-MH/2);if(d<bd){bd=d;u={e,k:Math.min(k2,e.p.length-2)};}}if(u){toggleCar();const c=pcar(),e=u.e,a=e.p[u.k],b=e.p[u.k+1];c.x=a.x;c.z=a.z;c.y=0;c.a=Math.atan2(b.x-a.x,b.z-a.z);const f=fwd(c);c.vx=f.x*6;c.vz=f.z*6;ensureChunks(c.x,c.z,true);}}
   if(k==='overpass'||k==='under'){ // up on a freeway overpass, or on the street underneath one
     let best=null;for(const e of EDGES){if(!e.raised||e.wet||!e.main)continue;for(let i=1;i<e.p.length-1;i++){const h=e.ph[i];if(h<6||h>7)continue;const q=e.p[i],sc=(e.c===0||e.c===7?2:1)+(gget(HGRID,q.x,q.z,16).length>0?0:0);if(!best||sc>best.sc||(sc===best.sc&&hyp(q.x-START.x,q.z-START.z)<best.d))best={e,i,sc,d:hyp(q.x-START.x,q.z-START.z)};}}
     if(k==='under'){let u=null;for(const s of SPTS){if(s.e.raised||!s.e.main||s.e.c===0||s.e.c===7)continue;if(surfAt(s.x,s.z,99)>5.5){u=s;break;}}if(u){toggleCar();const c=pcar(),e=u.e,a=e.p[u.k],b=e.p[u.k+1];c.x=u.x;c.z=u.z;c.y=0;c.a=Math.atan2(b.x-a.x,b.z-a.z);const f=fwd(c);c.vx=f.x*6;c.vz=f.z*6;ensureChunks(c.x,c.z,true);}}
