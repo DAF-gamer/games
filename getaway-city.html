@@ -467,7 +467,7 @@ function carStep(c,dt){
   vF=clamp(vF,-top*0.35,top);
   vS*=Math.exp(-(c.hand?1.2:T.grip*(c.sand?0.6:1))*dt);
   if(c.hand)vF*=1-Math.min(1,0.8*dt);
-  const sp=clamp(vF/(T.boat?3:7),-1,1),tr=T.turn*(c.hand?1.45:1)*(1-0.35*clamp(Math.abs(vF)/T.top,0,1));
+  const sp=clamp(vF/(T.boat?3:7),-1,1),pl=player&&player.car===c,tr=T.turn*(pl?1.4:1)*(c.hand?1.45:1)*(1-(pl?0.15:0.35)*clamp(Math.abs(vF)/T.top,0,1)); // your own car steers sharper, and keeps most of its steering at speed
   c.a+=c.steer*tr*sp*dt;
   const g=fwd(c),gx=g.z,gz=-g.x;
   c.vx=g.x*vF+gx*vS;c.vz=g.z*vF+gz*vS;
