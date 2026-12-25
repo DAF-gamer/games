@@ -219,7 +219,7 @@ function vstep(o){const y=o.y||0,t=surfAt(o.x,o.z,y);
 function addOb(x,z,r,top){const q={x,z,r,top};for(let i=fl((x-r-2)/16);i<=fl((x+r+2)/16);i++)for(let j=fl((z-r-2)/16);j<=fl((z+r+2)/16);j++){const k=ckey(i,j);let a=OGRID.get(k);if(!a)OGRID.set(k,a=[]);a.push(q);}}
 
 // ---------- empty land becomes a park, a homeless camp, or an alley with dumpsters ----------
-const PROPS=[],PTILE=new Map(),FIRES=[],FILLS={park:0,camp:0,alley:0,camps:0,parks:0};let FILLC=null;
+const PROPS=[],PTILE=new Map(),FIRES=[],FILLS={park:0,camp:0,alley:0,camps:0,parks:0};let FILLC=null,FILLD=null;
 function addProp(k,x,z,a,c){const p={k,x,z,a:a||0,c};PROPS.push(p);gadd(PTILE,x,z,CW,p);
   const ob={tree:[0.6,6],tent:[1.3,1.8],barrel:[0.45,1.1],cart:[0.5,1],bench:[0.5,0.9]}[k];if(ob)addOb(x,z,ob[0],ob[1]);
   if(k==='dump'){const ux=Math.sin(p.a),uz=Math.cos(p.a);for(const o of [-0.55,0.55])addOb(x+ux*o,z+uz*o,0.75,1.5);}
@@ -283,7 +283,7 @@ function buildFill(mk,RM){
     addProp('dump',X,Z,a,['#2e6b3f','#2f4f8f','#6b6f2e'][fl(rr()*3)]);
     const ux=Math.sin(a),uz=Math.cos(a);for(let b=0,n=fl(rr()*3);b<n;b++){const o=(rr()<0.5?-1:1)*(1.7+rr()*0.8);addProp('bag',X+ux*o-nx*rr()*0.6,Z+uz*o-nz*rr()*0.6,rr()*6,'#1f1f22');}
     const o=(cell(X,Z))*4;dd[o]=dd[o+1]=dd[o+2]=70;}
-  g.putImageData(im,0,0);FILLC=cv;
+  g.putImageData(im,0,0);FILLC=cv;FILLD={u:new Uint32Array(im.data.buffer),w:cv.width,h:cv.height};
 }
 function addBuilding(pf,h,nm,kind){
   let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9,ar=0;for(let i=0;i<pf.length;i+=2){x0=Math.min(x0,pf[i]);z0=Math.min(z0,pf[i+1]);x1=Math.max(x1,pf[i]);z1=Math.max(z1,pf[i+1]);}
@@ -951,7 +951,18 @@ function makeG3(){
     const gc=document.createElement('canvas');gc.width=gc.height=GW;const g=gc.getContext('2d');
     g.setTransform(PX,0,0,PX,-ox*PX,-oz*PX);g.lineJoin='round';g.lineCap='round';
     g.fillStyle='#aaa699';g.fillRect(ox,oz,CW,CW);
-    if(FILLC){g.imageSmoothingEnabled=false;g.drawImage(FILLC,ox/MR,oz/MR,CW/MR,CW/MR,ox,oz,CW,CW);g.imageSmoothingEnabled=true;} // parks, camps and alleys
+    if(FILLD&&(()=>{const {u,w,h}=FILLD;for(let j=Math.max(0,fl(oz/MR)-1);j<Math.min(h,fl((oz+CW)/MR)+2);j++)for(let i=Math.max(0,fl(ox/MR)-1);i<Math.min(w,fl((ox+CW)/MR)+2);i++)if((u[j*w+i]>>>24)>=128)return true;return false;})()){ // the 2 m cells drawn with rounded edges: each pixel takes whichever neighbouring cell's colour covers most of it (no blur, no blocks)
+      const FP=1,FW=CW*FP,tc=document.createElement('canvas');tc.width=tc.height=FW;const tg=tc.getContext('2d'),im=tg.createImageData(FW,FW),out=new Uint32Array(im.data.buffer),{u,w,h}=FILLD,cs=[0,0,0,0],ws=[0,0,0,0],ks=[0,0,0,0],kind=v=>{if((v>>>24)<128)return 0;const r=v&255,g=v>>8&255,bl=v>>16&255;return g>r+12&&g>=bl?1:r>bl+15?2:3;};
+      for(let py=0;py<FW;py++){const fy=(oz+(py+0.5)/FP)/MR-0.5,j0=Math.max(0,Math.min(h-2,Math.floor(fy))),ty=Math.max(0,Math.min(1,fy-j0));
+        for(let px=0;px<FW;px++){const fx=(ox+(px+0.5)/FP)/MR-0.5,i0=Math.max(0,Math.min(w-2,Math.floor(fx))),tx=Math.max(0,Math.min(1,fx-i0)),b=j0*w+i0;
+          const c0=u[b];if(c0===u[b+1]&&c0===u[b+w]&&c0===u[b+w+1]){out[py*FW+px]=(c0>>>24)<128?0:c0;continue;}
+          cs[0]=c0;ws[0]=(1-tx)*(1-ty);cs[1]=u[b+1];ws[1]=tx*(1-ty);cs[2]=u[b+w];ws[2]=(1-tx)*ty;cs[3]=u[b+w+1];ws[3]=tx*ty;
+          for(let q=0;q<4;q++)ks[q]=kind(cs[q]);
+          let bk=0,bw=-1;for(let q=0;q<4;q++){let sw=0;for(let r=0;r<4;r++)if(ks[r]===ks[q])sw+=ws[r];if(sw>bw){bw=sw;bk=ks[q];}}
+          if(!bk){out[py*FW+px]=0;continue;}
+          let R=0,G=0,B=0;for(let q=0;q<4;q++)if(ks[q]===bk){const v=cs[q],wq=ws[q]/bw;R+=(v&255)*wq;G+=(v>>8&255)*wq;B+=(v>>16&255)*wq;}
+          out[py*FW+px]=(255<<24|(B&255)<<16|(G&255)<<8|(R&255))>>>0;}}
+      tg.putImageData(im,0,0);g.save();g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=true;g.drawImage(tc,0,0,GW,GW);g.restore();} // parks, camps and alleys
     for(const [k,f] of MAPD.green)if(polyHit(f)){g.fillStyle=k==='pitch'?'#5fa64a':k==='stad'?'#8a8d91':'#6fae48';pathOf(g,f,true);g.fill();}
     // the river
     g.fillStyle='#1d4f8a';g.beginPath();for(const r of MAPD.water)if(polyHit(r)){g.moveTo(r[0],r[1]);for(let i=2;i<r.length;i+=2)g.lineTo(r[i],r[i+1]);g.closePath();}g.fill('evenodd');
@@ -983,7 +994,7 @@ function makeG3(){
     // (drawn later as a see-through mesh, so they also fall across the highway surfaces)
     // paint shop pads
     for(const s of SHOPS){if(Math.abs(s.x-ox-CW/2)>CW||Math.abs(s.z-oz-CW/2)>CW)continue;g.save();g.translate(s.x,s.z);g.rotate(-s.a);g.fillStyle='#7a2fd1';g.fillRect(-8,-6,16,12);g.fillStyle='#ffd21f';for(let x=-8;x<8;x+=2)g.fillRect(x,4.8,1,1.2);g.restore();}
-    const gtex=new T.CanvasTexture(gc);gtex.magFilter=near;gtex.minFilter=T.LinearMipmapLinearFilter;gtex.anisotropy=4;
+    const gtex=new T.CanvasTexture(gc);gtex.magFilter=T.LinearFilter;gtex.minFilter=T.LinearMipmapLinearFilter;gtex.anisotropy=4;
     const gm=new T.Mesh(new T.PlaneGeometry(CW,CW),new T.MeshLambertMaterial({map:gtex}));gm.rotation.x=-Math.PI/2;gm.position.set(ox+CW/2,0,oz+CW/2);grp.add(gm);
     // see-through water on top of the river
     const wf=[];for(const r of MAPD.water)if(polyHit(r))wf.push(r);
@@ -1030,13 +1041,37 @@ function makeG3(){
         const hm=(e.ph[k]+e.ph[k+1])/2,mid=S_=>inOther((S_[i0]+S_[i1])/2,(S_[i0+1]+S_[i1+1])/2,hm,e); // where two decks merge, no wall across the road
         for(const S_ of [L,Rr])if(!mid(S_))wall(S_[i0],S_[i0+1],h0<CLEAR?0:h0-1.1,h0,S_[i1],S_[i1+1],h1<CLEAR?0:h1-1.1,h1,'#a3a7ad');
         if(e.ph[k]>1.2||e.ph[k+1]>1.2)for(const S_ of [e.Li,e.Ri])if(!mid(S_))wall(S_[i0],S_[i0+1],h0,h0+0.95,S_[i1],S_[i1+1],h1,h1+0.95,'#d5d8dc');}}
-    // highways, ramps and big trunk roads on the ground: the same sharp road surface as the overpasses (not the blurry ground picture)
+    // every street on the ground: the same sharp road surface as the overpasses (the blurry ground picture is only a backstop underneath)
+    // a street stops at the kerb of the street it crosses, and the crossing itself gets its own patch, so no lines or sidewalks run across it
+    const isX=n=>(n.h||0)<=0.05&&n.adj.filter(a=>!a.e.raised).length>=3;
+    const trimAt=(e,v)=>{const n=NODES[v];if(!isX(n))return 0;let m=0;for(const a of n.adj)if(a.e!==e&&!a.e.raised)m=Math.max(m,a.e.w/2+0.2);return Math.min(m,e.len*0.45);};
+    const trimmed=e=>{if(e.GP)return e.GP;const t0=trimAt(e,e.a),t1=trimAt(e,e.b),P=e.p,arc=[0];for(let i=1;i<P.length;i++)arc.push(arc[i-1]+hyp(P[i].x-P[i-1].x,P[i].z-P[i-1].z));const T_=arc[arc.length-1],s1=T_-t1,at=d=>{let k=0;while(k<P.length-2&&arc[k+1]<d)k++;const f=Math.max(0,Math.min(1,(d-arc[k])/((arc[k+1]-arc[k])||1)));return{x:lerp(P[k].x,P[k+1].x,f),z:lerp(P[k].z,P[k+1].z,f)};};
+      const out=[at(t0)];for(let i=1;i<P.length-1;i++)if(arc[i]>t0+0.3&&arc[i]<s1-0.3)out.push(P[i]);out.push(at(s1));e.GP={p:out,t0,t1,v0:t0};return e.GP;};
     let gi=0;
-    for(const e of ground){if(!(e.c===0||e.c===1||e.c===7))continue;const hw=deckHW(e);if(!e.Lo){e.Lo=offLine(e,-hw);e.Ro=offLine(e,hw);}
-      const m=deckMat(e);let D_=dmap.get(m);if(!D_)dmap.set(m,D_={p:[],u:[],i:[]});const L=e.Lo,Rr=e.Ro,y=0.02+(e.c===0?0.02:e.c===1?0.01:0)+(gi++%3)*0.004;let v=0;
-      for(let k=0;k<e.p.length-1;k++){const a=e.p[k],b=e.p[k+1],sl=hyp(b.x-a.x,b.z-a.z),mx=(a.x+b.x)/2,mz=(a.z+b.z)/2,v0=v/12,v1=(v+sl)/12;v+=sl;if(mx<ox||mx>=ox+CW||mz<oz||mz>=oz+CW)continue;
+    for(const e of ground){const hw=deckHW(e),G=trimmed(e);if(!G.L){const f={p:G.p};G.L=offLine(f,-hw);G.R=offLine(f,hw);}
+      const m=deckMat(e);let D_=dmap.get(m);if(!D_)dmap.set(m,D_={p:[],u:[],i:[]});const P=G.p,L=G.L,Rr=G.R,y=0.025+(gi++%3)*0.005+(e.c===0||e.c===7?0.015:0);let v=G.v0;
+      for(let k=0;k<P.length-1;k++){const a=P[k],b=P[k+1],sl=hyp(b.x-a.x,b.z-a.z),mx=(a.x+b.x)/2,mz=(a.z+b.z)/2,v0=v/12,v1=(v+sl)/12;v+=sl;if(mx<ox||mx>=ox+CW||mz<oz||mz>=oz+CW)continue;
         const base=D_.p.length/3,i0=k*2,i1=k*2+2;
         D_.p.push(L[i0],y,L[i0+1],Rr[i0],y,Rr[i0+1],Rr[i1],y,Rr[i1+1],L[i1],y,L[i1+1]);D_.u.push(0,v0,1,v0,1,v1,0,v1);D_.i.push(base,base+1,base+2,base,base+2,base+3);}}
+    const flatPoly=(P,y,c)=>{const [r,gg,bb]=hexRGB(c).map(v=>v/255),base=pos.length/3,n=P.length/2;for(let t=0;t<n;t++){pos.push(P[t*2],y,P[t*2+1]);nor.push(0,1,0);col.push(r,gg,bb);uv.push(0.02,0.02);}
+      for(let t=1;t<n-1;t++){const ax=P[0],az=P[1],bx=P[t*2],bz=P[t*2+1],cx=P[t*2+2],cz=P[t*2+3];if((bx-ax)*(cz-az)-(bz-az)*(cx-ax)<0)idx.push(base,base+t,base+t+1);else idx.push(base,base+t+1,base+t);}};
+    const disc=(x,z,r,y,c)=>{const P=[];for(let t=0;t<14;t++){const a=t/14*Math.PI*2;P.push(x+Math.cos(a)*r,z+Math.sin(a)*r);}flatPoly(P,y,c);};
+    const hull=pts=>{pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),lo=[],up=[];
+      for(const q of pts){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],q)<=0)lo.pop();lo.push(q);}
+      for(let t=pts.length-1;t>=0;t--){const q=pts[t];while(up.length>=2&&cr(up[up.length-2],up[up.length-1],q)<=0)up.pop();up.push(q);}
+      lo.pop();up.pop();return lo.concat(up);};
+    for(let ni=0;ni<NODES.length;ni++){const n=NODES[ni];if(n.x<ox||n.x>=ox+CW||n.z<oz||n.z>=oz+CW||(n.h||0)>0.05)continue;const A=n.adj.filter(a=>!a.e.raised);if(!A.length)continue;
+      const fw=A.some(a=>a.e.c===0||a.e.c===7),mh=Math.max(...A.map(a=>deckHW(a.e))),mw=Math.max(...A.map(a=>a.e.w));
+      disc(n.x,n.z,mh,0.012,fw?'#8d9096':'#cfcabc'); // fills the outside of bends and corners
+      if(A.length<3){disc(n.x,n.z,mw/2,0.018,'#52565f');continue;}
+      const H=[],cw=[];
+      for(const a of A){const e=a.e,G=trimmed(e),atA=e.a===ni,end=atA?G.p[0]:G.p[G.p.length-1],nxt=atA?G.p[1]:G.p[G.p.length-2],l=hyp(nxt.x-end.x,nxt.z-end.z)||1,ux=(nxt.x-end.x)/l,uz=(nxt.z-end.z)/l,w=e.w/2+0.05;
+        H.push([end.x-uz*w,end.z+ux*w],[end.x+uz*w,end.z-ux*w]);cw.push({e,x:end.x,z:end.z,ux,uz});}
+      H.push([n.x,n.z]);const hp=hull(H);if(hp.length>=3)flatPoly(hp.flat(),0.05,'#52565f');
+      if(fw||A.some(a=>a.e.len<16))continue;
+      for(const d of cw){const e=d.e,cx=d.x+d.ux*1.6,cz=d.z+d.uz*1.6;
+        for(let sv=-e.w/2+0.6;sv<e.w/2-0.4;sv+=1.2){const x=cx-d.uz*sv,z=cz+d.ux*sv,ax=d.ux*1.1,az=d.uz*1.1,bx=-d.uz*0.3,bz=d.ux*0.3;
+          flatPoly([x-ax-bx,z-az-bz,x+ax-bx,z+az-bz,x+ax+bx,z+az+bz,x-ax+bx,z-az+bz],0.055,'#ececec');}}}
     // shadows of the overpasses (the sun is in the south-west)
     {const sp=[],si=[];
       for(const e of deck)for(let k=0;k<e.p.length-1;k++){const a=e.p[k],b=e.p[k+1],mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;if(mx<ox||mx>=ox+CW||mz<oz||mz>=oz+CW)continue;const h0=e.ph[k],h1=e.ph[k+1];if((h0+h1)/2<1.2)continue;
@@ -1464,6 +1499,7 @@ function shotSetup(k){
   if(k==='drive'||k==='cops'){toggleCar();const c=pcar();const f=fwd(c);c.vx=f.x*15;c.vz=f.z*15;}
   if(k==='cops'){S.heat=3.2;for(let i=0;i<4;i++){const c=spawnCop('chase');if(!c)continue;const a=rnd()*6.28;c.x=px()+Math.cos(a)*18;c.z=pz()+Math.sin(a)*18;}}
   if(k==='heli'){toggleCar();S.heat=4.5;spawnHeli();heli.x=px()+10;heli.z=pz()+5;}
+  if(k==='cross'){let u=null,bd=1e9;for(const n of NODES){if(n.adj.length<4||n.adj.some(a=>a.e.c===0||a.e.c===7||a.e.raised||a.e.len<30))continue;const d=hyp(n.x-MW/2,n.z-MH/2);if(d<bd){bd=d;u=n;}}if(u){toggleCar();const c=pcar(),e=u.adj[0].e,pts=u.adj[0].d>0?e.p:e.p.slice().reverse(),q=pts[1],l=hyp(q.x-u.x,q.z-u.z)||1;c.x=u.x+(q.x-u.x)/l*22;c.z=u.z+(q.z-u.z)/l*22;c.y=0;c.a=Math.atan2(u.x-q.x,u.z-q.z);c.vx=c.vz=0;ensureChunks(c.x,c.z,true);}}
   if(k==='hwy'){let u=null,bd=1e9;for(const e of EDGES){if(e.raised||e.c!==0||e.len<40)continue;const k2=fl(e.p.length/2),q=e.p[k2],d=hyp(q.x-MW/2,q.z-MH/2);if(d<bd){bd=d;u={e,k:Math.min(k2,e.p.length-2)};}}if(u){toggleCar();const c=pcar(),e=u.e,a=e.p[u.k],b=e.p[u.k+1];c.x=a.x;c.z=a.z;c.y=0;c.a=Math.atan2(b.x-a.x,b.z-a.z);const f=fwd(c);c.vx=f.x*6;c.vz=f.z*6;ensureChunks(c.x,c.z,true);}}
   if(k==='overpass'||k==='under'){ // up on a freeway overpass, or on the street underneath one
     let best=null;for(const e of EDGES){if(!e.raised||e.wet||!e.main)continue;for(let i=1;i<e.p.length-1;i++){const h=e.ph[i];if(h<6||h>7)continue;const q=e.p[i],sc=(e.c===0||e.c===7?2:1)+(gget(HGRID,q.x,q.z,16).length>0?0:0);if(!best||sc>best.sc||(sc===best.sc&&hyp(q.x-START.x,q.z-START.z)<best.d))best={e,i,sc,d:hyp(q.x-START.x,q.z-START.z)};}}
