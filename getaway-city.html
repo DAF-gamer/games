@@ -1009,7 +1009,7 @@ function makeG3(){
     // buildings: real outlines pushed up into blocks, one merged mesh per tile, with a pixel window texture
     const pos=[],nor=[],uv=[],col=[],idx=[];
     function box(x0,y0,z0,x1,y1,z1,c){prism([x0,z0,x1,z0,x1,z1,x0,z1],y0,y1,c,false);}
-    function prism(f,y0,y1,c,win){
+    function prism(f,y0,y1,c,win,rc){
       const [r,gg,b]=hexRGB(c).map(v=>v/255),n=f.length/2;let ar=0;for(let i=0,j=n-1;i<n;j=i++)ar+=f[j*2]*f[i*2+1]-f[i*2]*f[j*2+1];const cw=ar>0; // winding
       for(let i=0;i<n;i++){const j=(i+1)%n;let ax=f[i*2],az=f[i*2+1],bx=f[j*2],bz=f[j*2+1];if(!cw){[ax,bx]=[bx,ax];[az,bz]=[bz,az];}
         const L=hyp(bx-ax,bz-az);if(L<0.05)continue;const nx=(bz-az)/L,nz=-(bx-ax)/L,base=pos.length/3,us=win?Math.max(1,Math.round(L/3.2)):0,vs=win?Math.max(1,Math.round((y1-y0)/3.4)):0;
@@ -1018,15 +1018,60 @@ function makeG3(){
         idx.push(base,base+2,base+1,base,base+3,base+2);}
       const v2=[];for(let i=0;i<n;i++)v2.push(new T.Vector2(f[i*2],f[i*2+1]));
       const tris=T.ShapeUtils.triangulateShape(v2,[]),base=pos.length/3;
-      for(let i=0;i<n;i++){pos.push(f[i*2],y1,f[i*2+1]);nor.push(0,1,0);col.push(r*0.85,gg*0.85,b*0.85);uv.push(0.02,0.02);}
+      const [tr,tg,tb]=rc?hexRGB(rc).map(v=>v/255):[r*0.85,gg*0.85,b*0.85];for(let i=0;i<n;i++){pos.push(f[i*2],y1,f[i*2+1]);nor.push(0,1,0);col.push(tr,tg,tb);uv.push(0.02,0.02);}
       for(const t of tris){const [a,b2,c2]=t;const ax=f[a*2],az=f[a*2+1],bx=f[b2*2],bz=f[b2*2+1],cx=f[c2*2],cz=f[c2*2+1];if((bx-ax)*(cz-az)-(bz-az)*(cx-ax)<0)idx.push(base+a,base+b2,base+c2);else idx.push(base+a,base+c2,base+b2);}
     }
     const pal=['#d8c3a5','#b9b2a8','#c98d6b','#8e9aa8','#e3d9b8','#a56f5a','#6f8aa3','#cfcfcf','#b6a07c','#d19c8a','#9fb0bf','#7d8691'];
+    // rooftops: a low rim round the edge, and the clutter real roofs have (air-con units, vents, stair huts, water towers, antennas, helipads, solar panels)
+    const quad=(A,B,C,D,nx,ny,nz,c)=>{const [r_,g_,b_]=hexRGB(c).map(v=>v/255),base=pos.length/3;pos.push(...A,...B,...C,...D);for(let k=0;k<4;k++){nor.push(nx,ny,nz);col.push(r_,g_,b_);uv.push(0.02,0.02);}
+      const ux=B[0]-A[0],uy=B[1]-A[1],uz=B[2]-A[2],vx=C[0]-A[0],vy=C[1]-A[1],vz=C[2]-A[2],fx=uy*vz-uz*vy,fy=uz*vx-ux*vz,fz=ux*vy-uy*vx; // keep the face pointing the way it should, or it renders black
+      if(fx*nx+fy*ny+fz*nz>=0)idx.push(base,base+1,base+2,base,base+2,base+3);else idx.push(base,base+2,base+1,base,base+3,base+2);};
+    const darker=(c,k)=>'#'+hexRGB(c).map(v=>Math.round(Math.min(255,v*k)).toString(16).padStart(2,'0')).join('');
+    function roofTop(b,c,rc,r){const f=b.p,n=f.length/2,h=b.h,W=b.x1-b.x0,D=b.z1-b.z0;if(Math.min(W,D)<5||n<3)return;
+      let ar=0;for(let i=0,j=n-1;i<n;j=i++)ar+=f[j*2]*f[i*2+1]-f[i*2]*f[j*2+1];const sg=ar>0?1:-1;
+      // the rim: pull each corner in along the two walls' inward normals
+      const ins=[],d=Math.min(0.55,Math.min(W,D)*0.06),ph=h>30?1.1:0.75,rimC=darker(c,0.92),inC=darker(rc,0.8);
+      for(let i=0;i<n;i++){const pv=(i+n-1)%n,nx_=(i+1)%n,ax=f[pv*2],az=f[pv*2+1],bx=f[i*2],bz=f[i*2+1],cx=f[nx_*2],cz=f[nx_*2+1];
+        const l1=hyp(bx-ax,bz-az)||1,l2=hyp(cx-bx,cz-bz)||1,n1x=-(bz-az)/l1*sg,n1z=(bx-ax)/l1*sg,n2x=-(cz-bz)/l2*sg,n2z=(cx-bx)/l2*sg;
+        let mx=n1x+n2x,mz=n1z+n2z;const ml=hyp(mx,mz)||1;mx/=ml;mz/=ml;const dot=mx*n1x+mz*n1z,k=d/Math.max(0.35,dot);ins.push(bx+mx*k,bz+mz*k);}
+      for(let i=0;i<n;i++){const j=(i+1)%n,ax=f[i*2],az=f[i*2+1],bx=f[j*2],bz=f[j*2+1],ix=ins[i*2],iz=ins[i*2+1],jx=ins[j*2],jz=ins[j*2+1],L=hyp(bx-ax,bz-az);if(L<0.05)continue;
+        const nx=-(bz-az)/L*sg,nz=(bx-ax)/L*sg; // points into the roof
+        quad([ax,h,az],[bx,h,bz],[bx,h+ph,bz],[ax,h+ph,az],-nx,0,-nz,rimC);      // outside of the rim
+        quad([ix,h+0.01,iz],[jx,h+0.01,jz],[jx,h+ph,jz],[ix,h+ph,iz],nx,0,nz,inC);  // inside of the rim
+        quad([ax,h+ph,az],[bx,h+ph,bz],[jx,h+ph,jz],[ix,h+ph,iz],0,1,0,darker(c,1.08));}
+      // clutter, placed where it fits inside the outline
+      const spot=(w,l,m)=>{for(let t=0;t<14;t++){const x=lerp(b.x0+m,b.x1-m,r()),z=lerp(b.z0+m,b.z1-m,r());if(inPoly(x-w/2-1,z-l/2-1,f)&&inPoly(x+w/2+1,z-l/2-1,f)&&inPoly(x+w/2+1,z+l/2+1,f)&&inPoly(x-w/2-1,z+l/2+1,f))return[x,z];}return null;};
+      const ac=(x,z)=>{box(x-0.8,h,z-0.6,x+0.8,h+1.0,z+0.6,'#b9bcc0');box(x-0.45,h+1.0,z-0.45,x+0.45,h+1.08,z+0.45,'#55585c');};
+      const area=W*D,tall=h>14;
+      if(tall&&area>250&&r()<0.7){const q=spot(3.2,3.6,2);if(q){box(q[0]-1.6,h,q[1]-1.8,q[0]+1.6,h+3,q[1]+1.8,darker(c,0.85));box(q[0]-1.8,h+3,q[1]-2,q[0]+1.8,h+3.25,q[1]+2,'#6a6d71');box(q[0]-0.5,h,q[1]+1.8,q[0]+0.5,h+2.1,q[1]+1.82,'#3b3530');}} // stair hut with a door
+      for(let k=0,np=Math.min(16,2+fl(area/250));k<np;k++){const pw=2+r()*Math.min(14,W*0.3),pl=2+r()*Math.min(10,D*0.3),q=spot(pw,pl,1);if(q)quad([q[0]-pw/2,h+0.02,q[1]-pl/2],[q[0]+pw/2,h+0.02,q[1]-pl/2],[q[0]+pw/2,h+0.02,q[1]+pl/2],[q[0]-pw/2,h+0.02,q[1]+pl/2],0,1,0,darker(rc,r()<0.5?0.95:1.07));} // patched roofing
+      for(let pn=0,npn=(tall&&area>320&&r()<0.8?1:0)+fl(area/2500);pn<Math.min(4,npn);pn++){const big=npn>1,cx=big?lerp(b.x0,b.x1,0.2+r()*0.6):(b.x0+b.x1)/2,cz=big?lerp(b.z0,b.z1,0.2+r()*0.6):(b.z0+b.z1)/2;for(let t=0;t<5;t++){const pw=Math.min(W*(0.25+r()*0.2),big?8+r()*10:99),pl=Math.min(D*(0.25+r()*0.2),big?8+r()*10:99),x=cx+(r()-0.5)*W*0.2,z=cz+(r()-0.5)*D*0.2;
+        if(![[-1,-1],[1,-1],[1,1],[-1,1]].every(([sx,sz])=>inPoly(x+sx*(pw/2+1.5),z+sz*(pl/2+1.5),f)))continue;const ph2=2.5+r()*3,pc=darker(c,0.8);  // mechanical penthouse with louvres and kit on top
+        box(x-pw/2,h,z-pl/2,x+pw/2,h+ph2,z+pl/2,pc);box(x-pw/2-0.2,h+ph2,z-pl/2-0.2,x+pw/2+0.2,h+ph2+0.3,z+pl/2+0.2,darker(rc,0.9));
+        for(let lx=x-pw/2+1;lx<x+pw/2-1;lx+=1.4)box(lx,h+0.6,z+pl/2,lx+0.8,h+ph2-0.6,z+pl/2+0.06,'#4a4d52');
+        for(let k=0,nk=1+fl(pw*pl/40);k<Math.min(nk,5);k++){const ux=x+(r()-0.5)*(pw-2),uz=z+(r()-0.5)*(pl-2);box(ux-0.9,h+ph2+0.3,uz-0.7,ux+0.9,h+ph2+1.3,uz+0.7,'#b9bcc0');box(ux-0.5,h+ph2+1.3,uz-0.5,ux+0.5,h+ph2+1.38,uz+0.5,'#55585c');}
+        break;}}
+      const nAC=Math.min(48,fl(area/(tall?70:160))+(r()<0.5?1:0));for(let k=0;k<nAC;){const run=1+fl(r()*3),vx=r()<0.5,q=spot(vx?1.6+run*1.9:1.6,vx?1.2:1.2+run*1.5,1.5);if(!q){k++;continue;}for(let t=0;t<run&&k<nAC;t++,k++)ac(q[0]+(vx?(t-(run-1)/2)*1.9:0),q[1]+(vx?0:(t-(run-1)/2)*1.5));} // units in rows
+      for(let dk=0,nd=(area>200&&r()<0.6?1:0)+fl(area/1500);dk<Math.min(6,nd);dk++){const len=4+r()*Math.min(18,Math.max(W,D)*0.4),alongX=r()<0.5,q=spot(alongX?len:0.8,alongX?0.8:len,1.5);if(q){const [x,z]=q;if(alongX)box(x-len/2,h+0.3,z-0.35,x+len/2,h+0.9,z+0.35,'#a7abb0');else box(x-0.35,h+0.3,z-len/2,x+0.35,h+0.9,z+len/2,'#a7abb0');}} // duct run
+      for(let k=0,nv=fl(r()*4);k<nv;k++){const q=spot(0.5,0.5,1);if(q){box(q[0]-0.22,h,q[1]-0.22,q[0]+0.22,h+0.9,q[1]+0.22,'#8d9196');box(q[0]-0.35,h+0.9,q[1]-0.35,q[0]+0.35,h+1.05,q[1]+0.35,'#6f7378');}} // vent pipes
+      if(h>10&&h<45&&area>140&&r()<0.28){const q=spot(3.6,3.6,2);if(q){const [x,z]=q,leg=3,R=1.7,tc='#7b5636';  // old wooden water tower
+        for(const [sx,sz] of [[-1,-1],[1,-1],[1,1],[-1,1]])box(x+sx*1.2-0.12,h,z+sz*1.2-0.12,x+sx*1.2+0.12,h+leg,z+sz*1.2+0.12,'#3a3a3a');
+        const P=[];for(let t=0;t<8;t++){const a=t/8*Math.PI*2+Math.PI/8;P.push(x+Math.cos(a)*R,z+Math.sin(a)*R);}prism(P,h+leg,h+leg+3.2,tc,false,darker(tc,0.8));
+        for(let t=0;t<8;t++){const a0=t/8*Math.PI*2+Math.PI/8,a1=(t+1)/8*Math.PI*2+Math.PI/8;tri([x+Math.cos(a0)*R*1.05,h+leg+3.2,z+Math.sin(a0)*R*1.05],[x+Math.cos(a1)*R*1.05,h+leg+3.2,z+Math.sin(a1)*R*1.05],[x,h+leg+4.6,z],t%2?'#5d4129':'#6a4a2f');}}}
+      if(h>60&&r()<0.75){const q=spot(1,1,3);if(q){const mh=6+r()*10;box(q[0]-0.18,h,q[1]-0.18,q[0]+0.18,h+mh,q[1]+0.18,'#c7c9cc');box(q[0]-0.3,h+mh,q[1]-0.3,q[0]+0.3,h+mh+0.5,q[1]+0.3,'#ff3030');}} // antenna with a red light
+      if(h>70&&W>22&&D>22&&r()<0.5){const q=spot(12,12,4);if(q){const [x,z]=q,P=[];for(let t=0;t<16;t++){const a=t/16*Math.PI*2;P.push(x+Math.cos(a)*5.5,z+Math.sin(a)*5.5);}prism(P,h,h+0.12,'#3d4a3d',false,'#3d4a3d');
+        box(x-2,h+0.12,z-2.4,x-1.2,h+0.16,z+2.4,'#f2f2f2');box(x+1.2,h+0.12,z-2.4,x+2,h+0.16,z+2.4,'#f2f2f2');box(x-1.2,h+0.12,z-0.4,x+1.2,h+0.16,z+0.4,'#f2f2f2');}} // helipad
+      if(!tall&&area>120&&r()<0.3){for(let k=0,np=2+fl(r()*5);k<np;k++){const q=spot(2.2,1.2,1.5);if(!q)continue;const [x,z]=q;  // solar panels, tilted to the sun
+        quad([x-1.1,h+0.3,z+0.55],[x+1.1,h+0.3,z+0.55],[x+1.1,h+0.9,z-0.55],[x-1.1,h+0.9,z-0.55],0,0.88,0.47,'#24406e');}}
+      if(!tall&&area>200&&r()<0.35){for(let k=0,ns=1+fl(r()*3);k<ns;k++){const q=spot(1.6,1.6,2);if(q)box(q[0]-0.8,h,q[1]-0.8,q[0]+0.8,h+0.4,q[1]+0.8,'#a9c7da');}} // skylights
+    }
     for(const b of BLD){const cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;if(cx<ox||cx>=ox+CW||cz<oz||cz>=oz+CW)continue;
       const r=lrng(b.id,7,3),c=b.kind==='shop'?'#5a2aa0':b.real>60?['#6f8aa3','#8e9aa8','#9fb0bf','#5d7590'][fl(r()*4)]:pal[fl(r()*pal.length)];
-      prism(b.p,0,b.h,c,true);
+      const ROOFS=['#5b5e63','#77797c','#8f8b82','#6d6a64','#a29d92','#4d5157'],rcol=b.kind==='shop'?null:ROOFS[fl(r()*ROOFS.length)];
+      prism(b.p,0,b.h,c,true,rcol);
+      if(b.kind!=='shop')roofTop(b,c,rcol,r);
       if(b.kind==='shop'){const p=b.p;prism([p[0],p[1],p[2],p[3],p[2]+(p[4]-p[2])*0.12,p[3]+(p[5]-p[3])*0.12,p[0]+(p[6]-p[0])*0.12,p[1]+(p[7]-p[1])*0.12],b.h,b.h+3,'#ffd21f',false);}
-      else if(b.h>12&&(b.x1-b.x0)>10&&(b.z1-b.z0)>10&&r()<0.5){const mx=lerp(b.x0,b.x1,0.3+r()*0.2),mz=lerp(b.z0,b.z1,0.3+r()*0.2);if(inPoly(mx,mz,b.p)&&inPoly(mx+4,mz+3,b.p))box(mx,b.h,mz,mx+4,b.h+2,mz+3,'#9a9a9a');}}
+}
     // the barrier round the edge of the map
     for(const [x0,z0,x1,z1] of [[0,-1,MW,0],[0,MH,MW,MH+1],[-1,0,0,MH],[MW,0,MW+1,MH]])if(hit(x0,z0,x1,z1))box(Math.max(x0,ox),0,Math.max(z0,oz),Math.min(x1,ox+CW),1.3,Math.min(z1,oz+CW),'#c9ccd1');
     // overpasses and bridges: a road deck up in the air, with railings, concrete sides (solid walls on the low part of a ramp) and pillars
@@ -1217,7 +1262,7 @@ function render(dt){
   T3.stepParts(dt);
   // camera: angled view from the south, looking a little ahead of where you're going
   const pc=pcar(),sp=pc?carSpeed(pc):0,tx=px()+(pc?pc.vx*0.55:0),tz=pz()+(pc?pc.vz*0.55:0);
-  const k=1-Math.exp(-dt*4);camP.x+=(tx-camP.x)*k;camP.z+=(tz-camP.z)*k;camP.y+=((S?py():0)-camP.y)*k;camP.zoom+=((1+sp/55)*(innerWidth<innerHeight?1.25:1)-camP.zoom)*(1-Math.exp(-dt*1.5));
+  const k=1-Math.exp(-dt*4);camP.x+=(tx-camP.x)*k;camP.z+=(tz-camP.z)*k;camP.y+=((S?py():0)-camP.y)*k;camP.zoom+=((1+sp/55)*(innerWidth<innerHeight?1.25:1)*(SHOT==='roofs'?4:1)-camP.zoom)*(1-Math.exp(-dt*1.5));
   shakeT=Math.max(0,shakeT-dt);const sh=shakeT*1.5;
   const cam=T3.camera,zm=camP.zoom;cam.position.set(camP.x+(rnd()-0.5)*sh,44*zm+camP.y,camP.z+27*zm+(rnd()-0.5)*sh);cam.lookAt(camP.x,camP.y,camP.z-1);
   T3.renderer.render(T3.scene,cam);
@@ -1501,6 +1546,7 @@ function shotSetup(k){
   if(k==='cops'){S.heat=3.2;for(let i=0;i<4;i++){const c=spawnCop('chase');if(!c)continue;const a=rnd()*6.28;c.x=px()+Math.cos(a)*18;c.z=pz()+Math.sin(a)*18;}}
   if(k==='heli'){toggleCar();S.heat=4.5;spawnHeli();heli.x=px()+10;heli.z=pz()+5;}
   if(k==='cross'){let u=null,bd=1e9;for(const n of NODES){if(n.adj.length<4||n.adj.some(a=>a.e.c===0||a.e.c===7||a.e.raised||a.e.len<30))continue;const d=hyp(n.x-MW/2,n.z-MH/2);if(d<bd){bd=d;u=n;}}if(u){toggleCar();const c=pcar(),e=u.adj[0].e,pts=u.adj[0].d>0?e.p:e.p.slice().reverse(),q=pts[1],l=hyp(q.x-u.x,q.z-u.z)||1;c.x=u.x+(q.x-u.x)/l*22;c.z=u.z+(q.z-u.z)/l*22;c.y=0;c.a=Math.atan2(u.x-q.x,u.z-q.z);c.vx=c.vz=0;ensureChunks(c.x,c.z,true);}}
+  if(k==='roofs'){toggleCar();const c=pcar();if(c){const p=geo(44.9745,-93.2760),s2=snapEdge(p.x,p.z,e=>!e.raised);c.x=s2.x;c.z=s2.z;c.y=0;c.vx=c.vz=0;ensureChunks(c.x,c.z,true);}}
   if(k==='hwy'){let u=null,bd=1e9;for(const e of EDGES){if(e.raised||e.c!==0||e.len<40)continue;const k2=fl(e.p.length/2),q=e.p[k2],d=hyp(q.x-MW/2,q.z-MH/2);if(d<bd){bd=d;u={e,k:Math.min(k2,e.p.length-2)};}}if(u){toggleCar();const c=pcar(),e=u.e,a=e.p[u.k],b=e.p[u.k+1];c.x=a.x;c.z=a.z;c.y=0;c.a=Math.atan2(b.x-a.x,b.z-a.z);const f=fwd(c);c.vx=f.x*6;c.vz=f.z*6;ensureChunks(c.x,c.z,true);}}
   if(k==='overpass'||k==='under'){ // up on a freeway overpass, or on the street underneath one
     let best=null;for(const e of EDGES){if(!e.raised||e.wet||!e.main)continue;for(let i=1;i<e.p.length-1;i++){const h=e.ph[i];if(h<6||h>7)continue;const q=e.p[i],sc=(e.c===0||e.c===7?2:1)+(gget(HGRID,q.x,q.z,16).length>0?0:0);if(!best||sc>best.sc||(sc===best.sc&&hyp(q.x-START.x,q.z-START.z)<best.d))best={e,i,sc,d:hyp(q.x-START.x,q.z-START.z)};}}
