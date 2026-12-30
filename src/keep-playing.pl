@@ -8,7 +8,7 @@ open my $J,'<:raw',"$dir/keep-playing.js" or die "no keep-playing.js: $!"; my $j
 die "keep-playing.js must not contain </script" if $js=~m{</script}i;
 $js=~s/^[ \t]*\/\/[^\n]*\n//mg;   # drop full-line comments
 my %pages=('index.html'=>'home','hellhall.html'=>'hellhall','lookalikes.html'=>'lookalikes','high-command.html'=>'high-command',
-  'fourth-and-goal.html'=>'fourth-and-goal','src/prop_pilot.src.html'=>'prop-pilot');
+  'fourth-and-goal.html'=>'fourth-and-goal','sled-rush.html'=>'sled-rush','src/prop_pilot.src.html'=>'prop-pilot');
 for my $f (sort keys %pages){
   my $p="$dir/../$f"; open my $F,'<:raw',$p or die "$p: $!"; my $s=do{local $/;<$F>}; close $F;
   my $blk=qq{<!--fsa--><script data-game="$pages{$f}">\n$js</script><!--/fsa-->};
