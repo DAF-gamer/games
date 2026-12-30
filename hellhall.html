@@ -134,10 +134,14 @@ var css='.fsa-strip{box-sizing:border-box;width:100%;max-width:600px;margin:16px
 function addCss(){if(document.getElementById('fsa-css'))return;var s=document.createElement('style');s.id='fsa-css';s.textContent=css;(document.head||document.documentElement).appendChild(s)}
 addCss();
 
-var LIVE=/(^|\.)fightscramble\.com$/.test(location.hostname),AB='https://abacus.jasoncameron.dev/',LKEY='fightscramble-arcade/likes-',cnum={},pend={};
+var LIVE=/(^|\.)fightscramble\.com$/.test(location.hostname),AB='https://abacus.jasoncameron.dev/',LKEY='fightscramble-arcade/likes-',cnum={},pend={},busy={},noSave=false;
 function lname(id){var g=game(id);return g?g.name:'this game'}
 function likeState(id){var v=get('fsLiked',{})[id],g=game(id);return!v?0:v===(g?g.u:'')?1:-1}
-function word(id){return['Like the update','Like','Liked'][likeState(id)+1]}
+function newId(){var a=new Uint8Array(12),o='';crypto.getRandomValues(a);for(var i=0;i<12;i++)o+='ABCDEFGHJKMNPQRSTVWXYZ0123456789'.charAt(a[i]&31);return o}
+function myId(){var v='';try{v=localStorage.getItem('fsId')||'';if(!/^[A-Z0-9]{12}$/.test(v)){localStorage.setItem('fsId',newId());v=localStorage.getItem('fsId')||''}}catch(e){v=''}return v}
+function setKey(k,id,v){var o=get(k,{});if(v==null)delete o[id];else o[id]=v;put(k,o)}
+function failed(id){var t=get('fsLikeTry',{})[id],g=game(id);return!!(t&&t.f&&g&&t.u===g.u)}
+function word(id){return failed(id)?'Try again':noSave?'Can\'t save likes':['Like the update','Like','Liked'][likeState(id)+1]}
 function setCount(id,v){cnum[id]=v;var bs=document.querySelectorAll('[data-like="'+id+'"] b');for(var i=0;i<bs.length;i++)bs[i].textContent=v||''}
 function fetchCount(id){if(cnum[id]!=null||pend[id]||!window.fetch)return;pend[id]=1;
  fetch(AB+'get/'+LKEY+id).then(function(r){return r.json()}).then(function(j){pend[id]=0;if(cnum[id]==null)setCount(id,j&&j.value||0)}).catch(function(){pend[id]=0})}
@@ -145,17 +149,27 @@ function paint(b){var id=b.getAttribute('data-like'),on=likeState(id)===1,t=b.qu
  b.classList.toggle('on',on);b.title=on?'You liked '+lname(id)+'. You can like it again after its next update.':'Like '+lname(id);
  if(t)t.textContent=word(id);var n=b.querySelector('b');if(n&&cnum[id]!=null)n.textContent=cnum[id]||'';fetchCount(id)}
 function paintAll(){var bs=document.querySelectorAll('[data-like]');for(var i=0;i<bs.length;i++)paint(bs[i])}
-function like(id){var g=game(id);if(!g||likeState(id)===1)return false;var l=get('fsLiked',{});l[id]=g.u;put('fsLiked',l);
- var before=cnum[id];if(before!=null)setCount(id,before+1);
- if(LIVE&&window.fetch)fetch(AB+'hit/'+LKEY+id,{keepalive:true}).then(function(r){return r.json()}).then(function(j){if(j&&j.value)setCount(id,j.value)}).catch(function(){});
- var bs=document.querySelectorAll('[data-like="'+id+'"]');for(var i=0;i<bs.length;i++){paint(bs[i]);bs[i].classList.add('pop')}
- return true}
+function hit(key){var c=window.AbortController?new AbortController():null,t=setTimeout(function(){if(c)c.abort()},8000);
+ return fetch(AB+'hit/fightscramble-arcade/'+key,{keepalive:true,signal:c?c.signal:undefined}).then(function(r){return r.json()}).then(function(j){clearTimeout(t);if(!j||!(j.value>0))throw 0;return j.value},function(e){clearTimeout(t);throw e})}
+function repaint(id,pop){var bs=document.querySelectorAll('[data-like="'+id+'"]');for(var i=0;i<bs.length;i++){paint(bs[i]);if(pop)bs[i].classList.add('pop')}}
+function send(id){var g=game(id),t=get('fsLikeTry',{})[id],me=myId();if(!g||!t||!me||busy[id])return;busy[id]=1;t.f=0;
+ var step=t.t?Promise.resolve(true):(t.n++,setKey('fsLikeTry',id,t),hit('like-'+me+'-'+id+'-'+g.u).then(function(v){return v<=t.n}));
+ step.then(function(first){if(!first)return null;t.t=1;setKey('fsLikeTry',id,t);return hit('likes-'+id)})
+ .then(function(total){busy[id]=0;setKey('fsLikeTry',id,null);if(total)setCount(id,total);else{cnum[id]=null;fetchCount(id)}repaint(id);
+  try{if(total&&!localStorage.getItem('fsLiker')){localStorage.setItem('fsLiker','1');hit('likers').catch(function(){})}}catch(e){}})
+ .catch(function(){busy[id]=0;t.f=1;setKey('fsLikeTry',id,t);setKey('fsLiked',id,null);cnum[id]=null;repaint(id)})}
+function like(id){var g=game(id);if(!g||busy[id]||likeState(id)===1)return false;
+ if(!myId()){noSave=true;paintAll();return false}
+ setKey('fsLiked',id,g.u);if(cnum[id]!=null)setCount(id,cnum[id]+1);
+ if(LIVE&&window.fetch){var t=get('fsLikeTry',{})[id];if(!t||t.u!==g.u)t={u:g.u,n:0,t:0};t.f=0;setKey('fsLikeTry',id,t);send(id)}
+ repaint(id,true);return true}
+function resume(){if(!LIVE||!window.fetch)return;var o=get('fsLikeTry',{});for(var id in o){var g=game(id),t=o[id];if(!g||t.u!==g.u||(t.t&&!t.f))setKey('fsLikeTry',id,null);else if(!t.f)send(id)}}
 var THUMB='<i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="10" width="4.5" height="11" rx="1"/><path d="M9 11 12.4 3.6C12.8 2.6 15.4 2.9 15.4 5.2 15.4 6.5 15 7.8 14.6 9H19.6C21.2 9 22.2 10.4 21.8 11.9L19.9 19C19.6 20.2 18.6 21 17.4 21H11.5C10.1 21 9 19.9 9 18.5Z"/></svg></i>';
 function likeBtn(id){id=id||HERE;fetchCount(id);var on=likeState(id)===1;
  return '<button type="button" class="fsa-like'+(on?' on':'')+'" data-like="'+esc(id)+'" aria-pressed="'+on+'">'+THUMB+'<span>'+word(id)+'</span><b>'+(cnum[id]||'')+'</b></button>'}
 function onLike(e){var b=e.target&&e.target.closest&&e.target.closest('[data-like]');if(!b)return;e.preventDefault();e.stopPropagation();if(e.type==='click')like(b.getAttribute('data-like'))}
 window.addEventListener('click',onLike,true);window.addEventListener('mousedown',onLike,true);window.addEventListener('pointerdown',function(e){if(e.target&&e.target.closest&&e.target.closest('[data-like]'))e.stopPropagation()},true);
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',paintAll);else paintAll();
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){paintAll();resume()});else{paintAll();resume()}
 
 function picks(){var p=get('fsPlayed',{});return GAMES.filter(function(g){return g.id!==HERE}).map(function(g){return{g:g,t:p[g.id]||0,r:Math.random()}})
  .sort(function(a,b){return a.t-b.t||a.r-b.r}).slice(0,3)}
