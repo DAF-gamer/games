@@ -205,7 +205,7 @@ cv.addEventListener('pointermove',e=>{pp.x=e.clientX;pp.y=e.clientY});
 addEventListener('pointerup',()=>mode=0);
 function hurt(f){if(f){if(t-(hurt.c||-9)<1)return;hurt.c=t}else if(inv>0)return;hull--;inv=1.6;shake=.5;flash=.5;fcol='255,40,30';if(hull<=0){state=2;best=Math.max(best,score());setCard();if(window.FSArcade)FSArcade.countdown(card,'Next flight takes off in',5,start,null,card.querySelector('#go'))}}
 const HT=[60,80,60,90,120,50],WD=[20,14,45,14,8,35];
-function objAt(i,j){if(dead[i+','+j])return null;const h=hh(i,j);if(h%10>3)return null;const x=i*300+(h>>>8)%300,z=j*300+(h>>>16)%300;if(Math.abs(x-river(z))<110||Math.abs(x-road(z))<30||(Math.abs(x)<160&&z>-500&&z<1700)||inBase(x,z,300)||vilIn(x,z,40))return null;return{t:POOL[(h>>>4)%16],x,z,s:.8+((h>>>3)%50)/100,p:h%7}}
+function objAt(i,j){if(dead[i+','+j])return null;const h=hh(i,j);if(h%10>3)return null;const x=i*300+(h>>>8)%300,z=j*300+(h>>>16)%300;if(Math.abs(x-river(z))<110||Math.abs(x-road(z))<30||(Math.abs(x)<160&&z>-500&&z<1700)||inBase(x,z,300)||vilIn(x,z,40))return null;let ty=POOL[(h>>>4)%16];if((ty==2||ty==5)&&(h>>>22)%4)ty=(h>>>25)%2;return{t:ty,x,z,s:.8+((h>>>3)%50)/100,p:h%7}}
 
 const HP=[3,2,3,2,3,5,3],RAD=[26,22,24,24,34,36,34],SC=[100,80,150,100,120,200,250],NM=['Tank','Truck','AA gun','Radar','Fuel tank','Bunker','Helicopter'];
 function spawnHeli(){hSpawn=true;for(let k=0;k<(wave>=3?2:1);k++){const a=yaw+(k?1.1:-.25),x=X+Math.sin(a)*2000,z=Z+Math.cos(a)*2000;tg.push({t:6,x,z,ox:x,oz:z,y:150+k*50,hp:5+Math.min(wave,4),mx:5+Math.min(wave,4),fc:1+Math.ceil(wave/2),h:0,cd:2,ph:k*3,alive:true})}msg='Enemy helicopter inbound!';msgT=4;}
