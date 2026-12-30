@@ -170,7 +170,7 @@ const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
 const rgb=a=>`rgb(${a[0]|0},${a[1]|0},${a[2]|0})`,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 const hh=(i,j)=>{let h=(Math.imul(i|0,73856093)^Math.imul(j|0,19349663))>>>0;h^=h>>>13;h=Math.imul(h,0x5bd1e995)>>>0;h^=h>>>15;return h>>>0};
 const river=z=>Math.sin(z/1500)*700+900,road=z=>-600+Math.sin(z/900)*300;
-const FIELDS=[[108,174,79],[201,178,74],[79,154,69],[156,123,69],[122,184,90],[214,198,106]];
+const FIELDS=Array(6).fill([214,198,106]);
 const SD=[[44,92,140],[122,158,180]],SS=[[40,56,112],[150,132,150]],POOL=[0,0,0,1,1,1,2,3,4,5,6,6,7,7,8,8];
 let state=0,t=0,X,Z,alt,yaw,pitch,roll,speed,thr,stX,stY,spin=0,dist,hull,inv,flash,fcol,shake,best=0,msg='',msgT=0,birds=[],bT=4,keys={},mode=0,pp={x:0,y:0};
 var onGround=true,airT=0,bonus=0,landed=false,bullets=[],rockets=[],booms=[],trail=[],ruins=[],dead={},rk=8,rkT=0,gT=0,gH=0,gOH=0,rT=0,gunBtn=0,rocBtn=0,tg=[],ebul=[],wave=1,mDone=false,hSpawn=false,fl=[],fc=4,fcT=0,fcd=0,dmgP=0;const wr=(v,m)=>((v+m)%(2*m)+2*m)%(2*m)-m;
