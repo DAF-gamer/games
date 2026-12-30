@@ -150,7 +150,7 @@ window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 <script>
 'use strict';
-const VERSION='Warm-up runs · Dec 11, 2026';
+const VERSION='Visit counter · Dec 30, 2026';
 const TEST=/[?&]selftest/.test(location.search);
 const BOOST_V=16,BOOST_T=2.2,BOOST_SPD=22,SLED_W=.38,SLED_L=.85,ROCK_HIT=.72,TRACK=16,VIEW=170,GRAV=25,JUMP_V=11.5;
 const BKEY='sledRush.best';
@@ -736,6 +736,12 @@ if(TEST){
   pbox.querySelector('[data-act="back"]').click();out.push(`${view==='main'&&pbox.querySelector('h2').textContent==='Wipeout!'?'PASS':'FAIL'} exit page: Back returns to the wipeout page`);}
  const res=out.join('\n');document.getElementById('testout').textContent=res;document.getElementById('testout').style.display='block';console.log('SELFTEST\n'+res);
 }else{showMenu();requestAnimationFrame(frame);}
+</script>
+<script>
+// Visitor counter (no login needed): adds 1 to free public counters at abacus.jasoncameron.dev.
+// Only on the real site. Every page load counts as a view of that page; each browser also counts once
+// per day as a visitor (all-time total and per-day) and counts its device type (phone, tablet or computer). Fails silently if the service is down.
+(function(){if(!/(^|\.)fightscramble\.com$/.test(location.hostname))return;var A="https://abacus.jasoncameron.dev/hit/fightscramble-arcade/",p=(location.pathname.replace(/^\/|\.html$/g,"")||"home").replace(/[^a-z0-9-]/gi,"-"),d=new Date().toISOString().slice(0,10),h=function(k){try{fetch(A+k,{keepalive:true}).catch(function(){})}catch(e){}};h("views-"+p);try{if(localStorage.getItem("fsDay")!==d){localStorage.setItem("fsDay",d);h("visitors");h("visitors-"+d);var t=matchMedia("(pointer:coarse)").matches&&!matchMedia("(hover:hover)").matches;h("device-"+(t?(Math.min(screen.width,screen.height)<600?"phone":"tablet"):"computer"))}}catch(e){}})();
 </script>
 </body>
 </html>
