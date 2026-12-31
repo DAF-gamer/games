@@ -1521,8 +1521,8 @@ function engMix(er,rpm,load){const g={};for(const [L,w] of [[er.on,Math.sqrt(loa
     const k=clamp(Math.log(rpm/L[i][0])/Math.log(L[i+1][0]/L[i][0]),0,1);
     for(const [b,q] of [[L[i],Math.cos(k*Math.PI/2)],[L[i+1],Math.sin(k*Math.PI/2)]])for(const n in b[1]){const o=g[n]||(g[n]={g:0,r:rpm/b[0]});o.g=Math.hypot(o.g,b[1][n]*w*q);}}
   return g;}
-const ENGTONE={four:0.3,sport:0.36,v8:0.42,diesel:0.6,boat:0.65}; // lower = duller, less hiss
-const RPMS={four:[950,6400],v8:[720,5500],sport:[1050,7900],diesel:[760,2700],boat:[2100,5200]};
+const ENGTONE={four:0.55,sport:0.5,v8:0.5,diesel:0.6,boat:0.65}; // lower = duller, less hiss
+const RPMS={four:[900,4300],v8:[700,3900],sport:[1050,6200],diesel:[760,2700],boat:[2100,5200]};
 const RECIPE={
   crash(){const o=make(1.5,o=>{addTone(o,0,0.4,1,95,38,t=>env(t,0.002,0.09));for(let k=0;k<8;k++){const t0=k?Math.random()*0.2:0;addNoise(o,t0,0.25,1.1-k*0.08,900+Math.random()*1800,350,0.7,t=>env(t,0.001,0.035+Math.random()*0.0001));}
     addMetal(o,0,0.8,280,3800,16,0.16);addMetal(o,0.09,0.4,500,5000,9,0.1);});for(let i=0;i<o.length;i++)o[i]=sat(o[i]*1.5);return fadeOut(norm(o,0.95),0.2);},
