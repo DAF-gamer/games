@@ -16,6 +16,7 @@ a{text-decoration:none;color:inherit}button{font:inherit;color:inherit;cursor:po
 #stage{position:relative;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;overflow:hidden}
 .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s;animation:drift 16s ease-in-out infinite alternate}.bg.on{opacity:1}
 @keyframes drift{to{transform:scale(1.09)}}
+#b-getaway-city{object-position:75% 50%}
 #stage::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(0deg,#000 4%,#000a 38%,#0000 70%),linear-gradient(90deg,#000b,#0000 65%)}
 #fx{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
 #stage>header,.info,nav{position:relative;z-index:2;padding-inline:5vw}
@@ -25,7 +26,7 @@ h1{font-size:24px;font-weight:800;line-height:1.2}#stage>header a{font-weight:60
 .info h2,.info p{text-shadow:0 2px 14px #000c,0 0 3px #0009}.info p{max-width:34em;margin:12px 0 22px;font-size:19px}
 .btns{display:flex;flex-wrap:wrap;gap:12px}.play{padding:13px 32px;border-radius:6px;font-weight:700;background:#fff;color:#000}.play:hover{background:#dcdcdc}
 .btns .fsa-like{font:inherit;font-weight:700;gap:8px;padding:11px 22px;border-radius:6px;border-color:#0000;background:#fff3;color:#fff}.btns .fsa-like:hover{background:#fff5;border-color:#0000;transform:none}.btns .fsa-like:focus-visible{border-color:#fff}.btns .fsa-like.on{background:#ffd54a33;border-color:#ffd54a}
-nav{display:grid;grid-template-columns:repeat(6,minmax(150px,1fr));gap:14px;padding-block:36px 32px;overflow-x:auto}
+nav{display:grid;grid-template-columns:repeat(7,minmax(150px,1fr));gap:14px;padding-block:36px 32px;overflow-x:auto}
 nav button{position:relative;background:none;border:0;padding:0;text-align:left;font-weight:600;font-size:15px;opacity:.7}nav button.on,nav button:hover{opacity:1}
 nav img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:6px;margin-bottom:8px;outline:3px solid #0000;outline-offset:-3px}nav .on img{outline-color:#fff}
 .newb{position:absolute;top:8px;left:8px;background:var(--c);color:#111;font-weight:800;font-size:12px;padding:1px 8px;border-radius:5px}
@@ -42,7 +43,8 @@ var GAMES=[
  {id:'prop-pilot',name:'Prop Pilot',u:'2026-12-30',genre:'Flight combat',c:'#e8a33d',d:'Defend your runway and unlock the F-16 and F-22.'},
  {id:'high-command',name:'High Command',u:'2026-12-30',genre:'Real-time strategy',c:'#5fa8e8',d:'Lead a nation to war and conquer the map.'},
  {id:'fourth-and-goal',name:'Fourth & Goal',u:'2026-12-30',genre:'Football',c:'#ffcc33',d:'Quarterback a team through a season and the playoffs.'},
- {id:'sled-rush',name:'Sled Rush',u:'2026-12-30',genre:'Sledding',c:'#7ec8f0',d:'Race down a snowy mountain, through tunnels into ever harder valleys.'}];
+ {id:'sled-rush',name:'Sled Rush',u:'2026-12-30',genre:'Sledding',c:'#7ec8f0',d:'Race down a snowy mountain, through tunnels into ever harder valleys.'},
+ {id:'getaway-city',name:'Getaway City',u:'2026-12-30',genre:'Police chase',c:'#ff4a3d',d:'Steal a car and outrun the cops through downtown Minneapolis.'}];
 function get(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v&&typeof v==='object'?v:d}catch(e){return d}}
 function put(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -137,8 +139,9 @@ window.FSArcade={here:HERE,GAMES:GAMES,strip:strip,likeBtn:likeBtn,href:href,gam
   <img class="bg" id="b-high-command" data-id="high-command" alt="">
   <img class="bg" id="b-fourth-and-goal" data-id="fourth-and-goal" alt="">
   <img class="bg" id="b-sled-rush" data-id="sled-rush" alt="">
+  <img class="bg" id="b-getaway-city" data-id="getaway-city" alt="">
   <header><h1>Fight Scramble</h1></header>
-  <div class="info" id="info" aria-live="polite"><noscript><p><a href="/hellhall">Hellhall</a>: Survive ten waves of zombies in a small town sealed behind a quarantine fence.</p><p><a href="/lookalikes">Watchers</a>: Work midnight to 6 AM at a lonely gas station. Some customers only look human.</p><p><a href="/prop-pilot">Prop Pilot</a>: Defend your runway from helicopters, fighters and armor. Unlock the F-16 and F-22.</p><p><a href="/high-command">High Command</a>: Lead a nation to war. Build armies, fleets and air forces, and capture cities.</p><p><a href="/fourth-and-goal">Fourth & Goal</a>: Quarterback a team through a 32-team league, a 17-game season and the playoffs.</p><p><a href="/sled-rush">Sled Rush</a>: Race down a snowy mountain, launch off ramps and ride tunnels into harder valleys.</p></noscript></div>
+  <div class="info" id="info" aria-live="polite"><noscript><p><a href="/hellhall">Hellhall</a>: Survive ten waves of zombies in a small town sealed behind a quarantine fence.</p><p><a href="/lookalikes">Watchers</a>: Work midnight to 6 AM at a lonely gas station. Some customers only look human.</p><p><a href="/prop-pilot">Prop Pilot</a>: Defend your runway from helicopters, fighters and armor. Unlock the F-16 and F-22.</p><p><a href="/high-command">High Command</a>: Lead a nation to war. Build armies, fleets and air forces, and capture cities.</p><p><a href="/fourth-and-goal">Fourth & Goal</a>: Quarterback a team through a 32-team league, a 17-game season and the playoffs.</p><p><a href="/sled-rush">Sled Rush</a>: Race down a snowy mountain, launch off ramps and ride tunnels into harder valleys.</p><p><a href="/getaway-city">Getaway City</a>: Steal a car and outrun the cops through downtown Minneapolis.</p></noscript></div>
   <nav id="nav" aria-label="Choose a game">
     <button type="button" data-id="hellhall" style="--c:#d8452a"><img src="media/thumb-hellhall.jpg" alt="" width="520" height="293">Hellhall</button>
     <button type="button" data-id="lookalikes" style="--c:#7fd6b0"><img src="media/thumb-lookalikes.jpg" alt="" width="520" height="293">Watchers</button>
@@ -146,6 +149,7 @@ window.FSArcade={here:HERE,GAMES:GAMES,strip:strip,likeBtn:likeBtn,href:href,gam
     <button type="button" data-id="high-command" style="--c:#5fa8e8"><img src="media/thumb-high-command.jpg" alt="" width="520" height="293">High Command</button>
     <button type="button" data-id="fourth-and-goal" style="--c:#ffcc33"><img src="media/thumb-fourth-and-goal.jpg" alt="" width="520" height="293">Fourth & Goal</button>
     <button type="button" data-id="sled-rush" style="--c:#7ec8f0"><img src="media/thumb-sled-rush.jpg" alt="" width="520" height="293">Sled Rush</button>
+    <button type="button" data-id="getaway-city" style="--c:#ff4a3d"><img src="media/thumb-getaway-city.jpg" alt="" width="520" height="293">Getaway City</button>
   </nav>
 </section>
 <div id="more">
@@ -160,7 +164,8 @@ var G=[{"id": "hellhall", "name": "Hellhall", "genre": "Zombie shooter", "d": "S
  {"id": "prop-pilot", "name": "Prop Pilot", "genre": "Flight combat", "d": "Defend your runway from helicopters, fighters and armor. Unlock the F-16 and F-22."},
  {"id": "high-command", "name": "High Command", "genre": "Real-time strategy", "d": "Lead a nation to war. Build armies, fleets and air forces, and capture cities."},
  {"id": "fourth-and-goal", "name": "Fourth & Goal", "genre": "Football", "d": "Quarterback a team through a 32-team league, a 17-game season and the playoffs."},
- {"id": "sled-rush", "name": "Sled Rush", "genre": "Sledding", "d": "Race down a snowy mountain, launch off ramps and ride tunnels into harder valleys."}];
+ {"id": "sled-rush", "name": "Sled Rush", "genre": "Sledding", "d": "Race down a snowy mountain, launch off ramps and ride tunnels into harder valleys."},
+ {"id": "getaway-city", "name": "Getaway City", "genre": "Police chase", "d": "Steal a car and outrun the cops through the real streets of downtown Minneapolis."}];
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 var nav=document.getElementById('nav'),btn=[].slice.call(nav.children),info=document.getElementById('info'),at=-1,last=null;
 try{last=localStorage.getItem('fsLast')}catch(e){}
@@ -180,7 +185,7 @@ if(any)btn.forEach(function(b){if(!played[b.dataset.id]){var n=document.createEl
 })();
 </script>
 <script>
-// Moving effects, drawn on a canvas over the picture: snow, embers, smoke and confetti, plus special scenes for Watchers and Prop Pilot.
+// Moving effects, drawn on a canvas over the picture: snow, embers, smoke and confetti, plus special scenes for Watchers, Prop Pilot and Getaway City.
 {const c=document.createElement('canvas'),x=c.getContext('2d');c.id='fx';document.getElementById('stage').append(c);
 
 // Watchers: the store lights flicker out, and glowing eyes show in the dark. Positions are pixels in the 2560x1440 picture.
@@ -221,10 +226,53 @@ function pilot(t,on,dt){
  {const q=duel;if(q.ey<800)plane(q.ex,q.ey,q.k*.9,q.d,q.t<q.hit?Math.cos(q.t*2.1)*.1:Math.min(.95,q.v/520),'#59616b','#b3261e');plane(q.x,q.y+Math.sin(q.t*2.1-.5)*38,q.k,q.d,Math.cos(q.t*2.1-.5)*.1,'#eab02c','#fff');if(q.x<-1100||q.x>3700)duel=null}
  for(const q of bangs){q.t+=dt;const f=q.t/(q.air===1?1.5:1.1),k=q.k*100;if(q.air===1){for(const[a,b,r]of q.b)dot(q.x+a*k*.6,q.y+b*k*.45,k*r*(.45+Math.min(.35,f)),'#211d1c',.8*(1-f));if(f<.09)dot(q.x,q.y,k*.55,'#ffb347',.95)}
   else{const g=Math.min(1,f*3.2);for(const[a,b,r]of q.b){dot(q.x+a*k*g*1.1,q.y+b*k*g*1.5-f*k*.7,k*r*(.4+f*.7),'#2a211c',.75*(1-f));dot(q.x+a*k*g*.75,q.y+b*k*g*.95,k*r*.62*(1-f*1.7),f<.18?'#ffe07a':'#ff7a1f',1-f*1.6)}if(f<.1)dot(q.x,q.y-k*.2,k*1.05,'#fff0b8',.9)}}bangs=bangs.filter(q=>q.t<(q.air===1?1.5:1.1));x.globalAlpha=1}
-const F={lookalikes:watchers,'prop-pilot':pilot};let box,since=0;
+// Getaway City: a police chase at night. The street, lit windows and cars were photographed inside the game.
+// P turns a spot on the street (metres ahead, metres to the right, metres up) into a pixel in the 2560x1440 picture.
+const CAM=[[5.90164,-8.56282,0.3143],[0.18033,0.08833,-0.97963],[0.98361,-0.01619,0.1796],[0,0.99596,0.0898]],CARS={copF:[[12,0,462,560,440,397.9,485.1,1053,827],[14,564,0,560,448,314.5,398.2,797,637],[17,0,0,560,458,235.6,313.1,572,467],[21,0,1719,406,340,173.7,243.1,406,340],[26,1620,1719,294,250,129.8,189.5,294,250],[33,882,2063,209,184,95.6,147,209,184],[42,1726,2063,151,137,70.8,114.8,151,137],[55,668,2309,107,100,51.3,86.9,107,100],[75,1110,2309,74,71,35.3,63.5,74,71],[105,1420,2309,51,49,24.9,44.9,51,49],[150,1636,2309,34,33,16.2,31.1,34,33],[220,1786,2309,22,22,10.7,21.2,22,22]],copB:[[12,1128,462,560,423,397.9,452.1,1053,794],[14,564,462,560,431,314.5,373.2,797,612],[17,1128,0,560,441,235.6,296.1,572,450],[21,410,1719,406,328,173.7,231.1,406,328],[26,0,2063,294,242,129.8,181.5,294,242],[33,1095,2063,209,180,95.6,143,209,180],[42,1881,2063,151,134,70.8,111.8,151,134],[55,779,2309,107,98,51.3,84.9,107,98],[75,1188,2309,74,70,35.3,62.5,74,70],[105,1475,2309,51,49,24.9,44.9,51,49],[150,1674,2309,34,33,16.2,31.1,34,33],[220,1812,2309,22,22,10.7,21.2,22,22]],redF:[[12,0,906,560,403,390.9,409.1,1017,731],[14,1128,906,560,402,308.5,327.2,771,553],[17,0,1313,555,402,231.6,256.1,555,402],[21,820,1719,396,289,170.7,197.1,396,289],[26,298,2063,288,210,128.8,152.5,288,210],[33,1308,2063,205,151,94.6,116,205,151],[42,364,2309,148,109,69.8,87.8,148,109],[55,890,2309,106,77,50.3,64.9,106,77],[75,1266,2309,73,53,35.3,46.5,73,53],[105,1530,2309,49,36,23.9,32.9,49,36],[150,1712,2309,33,25,16.2,23.1,33,25],[220,1838,2309,22,16,10.7,15.2,22,16]],redB:[[12,564,906,560,403,390.9,409.1,1017,731],[14,559,1313,560,399,308.5,323.2,771,549],[17,1123,1313,555,388,231.6,242.1,555,388],[21,1220,1719,396,271,170.7,179.1,396,271],[26,590,2063,288,198,128.8,140.5,288,198],[33,1517,2063,205,143,94.6,108,205,143],[42,516,2309,148,105,69.8,83.8,148,105],[55,1000,2309,106,75,50.3,62.9,106,75],[75,1343,2309,73,52,35.3,45.5,73,52],[105,1583,2309,49,35,23.9,31.9,49,35],[150,1749,2309,33,24,16.2,22.1,33,24],[220,1864,2309,22,16,10.7,15.2,22,16]],heli:[[0,0,2309,360,129,0,0,360,129]]};
+const P=(D,l,y)=>{const q=k=>CAM[0][k]+CAM[1][k]*D+CAM[2][k]*l+CAM[3][k]*(y||0),z=-q(2);return z<1?null:[1280+1978.18*q(0)/z,720-1978.18*q(1)/z,1978.18/z]};
+let art=null,night=null,ng=null,hunt=null,wait=.4,way=1,spot={D:70,l:0};
+const pic=u=>{const i=new Image();i.src='media/'+u;return i},ready=i=>i.complete&&i.naturalWidth>0;
+const path=(g,L,sc)=>{g.beginPath();for(const p of L){if(!p)return false;const[u,v]=at(p[0],p[1]);g.lineTo(u*sc,v*sc)}g.closePath();return true};
+const ring=(D,l,r)=>Array.from({length:22},(_,i)=>P(D+Math.cos(i*.2856)*r,l+Math.sin(i*.2856)*r)); // a circle lying on the road
+const glow=(p,r,col,a)=>{if(!p||a<=0)return;const[u,v,k]=at(p[0],p[1]),q=r*k;x.globalAlpha=Math.min(1,a);x.drawImage(sprite(col),u-q,v-q,q*2,q*2)};
+function car(kind,D,l,dir){const L=CARS[kind+(dir>0?'F':'B')];let b=L[0];for(const q of L)if(Math.abs(Math.log(q[0]/D))<Math.abs(Math.log(b[0]/D)))b=q;const p=P(D,l),p0=P(b[0],2);if(!p||!p0)return;const m=p[2]/p0[2],[u,v,k]=at(p[0]-b[5]*m,p[1]-b[6]*m);x.globalAlpha=1;x.drawImage(art.cars,b[1],b[2],b[3],b[4],u,v,b[7]*m*k,b[8]*m*k)}
+function chase(t,on,dt){
+ if(!art)art={cars:pic('fx-getaway-cars.webp'),win:pic('fx-getaway-windows.webp')};
+ if(!night){night=document.createElement('canvas');ng=night.getContext('2d')}
+ const s=t/1000,nw=Math.ceil(W/2),nh=Math.ceil(H/2);if(night.width!==nw||night.height!==nh){night.width=nw;night.height=nh}
+ // the chase: toward you, then the next one away from you
+ if(!hunt&&(wait-=dt)<0){hunt={dir:way,D:way>0?235:6,v:way>0?33:30,seed:R(0,9),cops:[[15,-2.6],[25,2.8],[36,-.6]]};way=-way}
+ let L=[];if(hunt){const q=hunt;q.D-=q.dir*q.v*dt;const weave=(D,z)=>Math.sin(D*.045+q.seed+z)*3.1;L=[{k:'red',D:q.D,l:weave(q.D,0)}];q.cops.forEach(([g,o],i)=>L.push({k:'cop',D:q.D+q.dir*g,l:weave(q.D+q.dir*g,-.25)*.7+o*.8,i}));
+  if(q.dir>0?q.D<-32:q.D>300){hunt=null;wait=R(1,1.8)}L=L.filter(c=>c.D>10.5&&c.D<240).sort((a,b)=>b.D-a.D)}
+ const dir=hunt?hunt.dir:1,red=L.find(c=>c.k==='red'),flash=i=>.5+.5*Math.sin(s*9+i*2.1);
+ // the helicopter's light follows the red car, or searches the street when there is nobody to chase
+ {const g=red&&red.D>20&&red.D<150?{D:red.D,l:red.l}:{D:62+Math.sin(s*.7)*26,l:Math.sin(s*1.1)*7},k=1-Math.exp(-dt*(red?5:1.6));spot.D+=(g.D-spot.D)*k;spot.l+=(g.l-spot.l)*k}
+ if(ready(art.cars))for(const c of L)car(c.k,c.D,c.l,dir);
+ // night falls over everything, with holes cut where lights hit the ground
+ const g=ng;g.globalCompositeOperation='source-over';g.globalAlpha=1;g.clearRect(0,0,nw,nh);{const[,b,k]=at(0,0),f=g.createLinearGradient(0,b/2,0,(b+1440*k)/2);f.addColorStop(0,'#080f2acc');f.addColorStop(.42,'#0e1c42b4');f.addColorStop(1,'#0a1228b0');g.fillStyle=f;g.fillRect(0,0,nw,nh)}
+ g.globalCompositeOperation='destination-out';g.fillStyle='#000';
+ for(let i=0;i<5;i++){g.globalAlpha=.27;if(path(g,ring(spot.D,spot.l,8.6-i*.6),.5))g.fill()}
+ for(const c of L){const e=c.D-dir*2.2;for(let i=0;i<12;i++){const a=e-dir*(24-i*1.6);if(a<9)continue;g.globalAlpha=.06;if(path(g,[P(e,c.l-.8),P(a,c.l-3.6+i*.16),P(a,c.l+3.6-i*.16),P(e,c.l+.8)],.5))g.fill()}
+  const p=P(c.D,c.l,.9);if(p){const[u,v,k]=at(p[0],p[1]),r=p[2]*k*2.1/2,f=g.createRadialGradient(u/2,v/2,r*.3,u/2,v/2,r);f.addColorStop(0,'#000c');f.addColorStop(1,'#0000');g.globalAlpha=c.k==='red'?.85:.6;g.fillStyle=f;g.fillRect(u/2-r,v/2-r,r*2,r*2);g.fillStyle='#000'}}
+ x.globalAlpha=1;x.drawImage(night,0,0,W,H);
+ // lights: windows, headlights, tail lights and the police flashers on the walls and road
+ x.globalCompositeOperation='lighter';
+ if(ready(art.win)){const[a,b,k]=at(0,0);x.globalAlpha=.8;x.drawImage(art.win,a,b,2560*k,1440*k)}
+ x.fillStyle='#ffedb8';for(let i=0;i<10;i++){x.globalAlpha=.03;if(path(x,ring(spot.D,spot.l,8.5-i*.22),1))x.fill()}
+ if(dir>0)for(const c of L)for(let i=0;i<14;i++){const e=c.D-2.3,a=e-(23-i*1.5);if(e<9.5)continue;x.globalAlpha=.017;if(path(x,[P(e,c.l-.8),P(Math.max(a,8),c.l-3.4+i*.14),P(Math.max(a,8),c.l+3.4-i*.14),P(e,c.l+.8)],1))x.fill()}
+ for(const c of L){const m=P(c.D,c.l,1)[2];
+  if(c.k==='cop'){const r=flash(c.i),top=P(c.D,c.l,2.3),rd=c.D<60?Math.min(1,.35+c.D/60):60/c.D;glow(P(c.D,c.l-7,3),m*10,'#ff1525',.2*r*rd);glow(P(c.D,c.l+7,3),m*10,'#1c4bff',.24*(1-r)*rd);glow(P(c.D,c.l,.1),m*4.5,r>.5?'#ff1525':'#1c4bff',.16);if(top){glow([top[0]-m*.45,top[1]],m*1.1,'#ff2a35',r*.9);glow([top[0]+m*.45,top[1]],m*1.1,'#3a6bff',(1-r)*.9);glow([top[0]+(r>.5?-1:1)*m*.45,top[1]],m*.28,'#ffffff',.8)}}
+  for(const o of[-.62,.62]){const p=P(c.D-(dir>0?2.2:2.2),c.l+o,.95);if(dir>0){glow(p,m*.8,'#fff0c0',.4);glow(p,m*.26,'#ffffff',.9)}else glow(p,m*.5,'#ff1a1a',.6)}}
+ // helicopter with its beam
+ const hx=Math.min(2130,(W-box.x)/box.s-190)+Math.sin(s*.5)*70,hy=250+Math.sin(s*.9)*22,rim=ring(spot.D,spot.l,7.4);if(rim.every(Boolean)){const lo=rim.reduce((a,p)=>p[0]<a[0]?p:a),hi=rim.reduce((a,p)=>p[0]>a[0]?p:a),A=at(hx-30,hy+48),B=at((lo[0]+hi[0])/2,lo[1]),f=x.createLinearGradient(A[0],A[1],B[0],B[1]);f.addColorStop(0,'#fff6d06a');f.addColorStop(1,'#fff6d012');x.globalAlpha=1;x.fillStyle=f;if(path(x,[[hx-38,hy+46],lo,hi,[hx-22,hy+46]],1))x.fill();glow([hx-30,hy+46],70,'#fff3c4',.9)}
+ x.globalCompositeOperation='source-over';
+ if(ready(art.cars)){const b=CARS.heli[0],w=300,h=w*b[4]/b[3],[u,v,k]=at(hx-w/2,hy-h/2);x.globalAlpha=1;x.drawImage(art.cars,b[1],b[2],b[3],b[4],u,v,w*k,h*k);const[a,c]=at(hx+8,hy-h*.36);x.fillStyle='#aebbd0';x.globalAlpha=.2;x.beginPath();x.ellipse(a,c,215*k,25*k,0,0,6.3);x.fill();x.globalAlpha=.55;x.strokeStyle='#0b0f18';x.lineWidth=5*k;const n=Math.cos(s*31)*205*k;x.beginPath();x.moveTo(a-n,c-6*k);x.lineTo(a+n,c+6*k);x.stroke();
+  x.globalCompositeOperation='lighter';glow([hx-60,hy+30],26,'#ff2030',s%1.2<.6?.9:.1);glow([hx+70,hy+10],22,'#3060ff',s%1.2<.6?.1:.9);x.globalCompositeOperation='source-over'}
+ x.globalAlpha=1}
+const F={lookalikes:watchers,'prop-pilot':pilot,'getaway-city':chase},SIDE={'getaway-city':.75};let box,since=0;
 // picture pixels -> screen, following the slow zoom and the crop
 function at(px,py){return[box.x+px*box.s,box.y+py*box.s,box.s]}
-function measure(){const r=document.querySelector('.bg.on').getBoundingClientRect(),o=c.getBoundingClientRect(),s=Math.max(r.width/2560,r.height/1440);box={s,x:r.left-o.left+(r.width-2560*s)/2,y:r.top-o.top+(r.height-1440*s)/2}}
+function measure(){const r=document.querySelector('.bg.on').getBoundingClientRect(),o=c.getBoundingClientRect(),s=Math.max(r.width/2560,r.height/1440);box={s,x:r.left-o.left+(r.width-2560*s)*(SIDE[now]||.5),y:r.top-o.top+(r.height-1440*s)/2}}
 const K={'sled-rush':{n:170,vx:-50,vy:120,r:3.4,c:['#fff']},hellhall:{n:90,vx:25,vy:-95,r:3,c:['#ff7a2a','#ffb03a','#ff4a1a']},'high-command':{n:34,vx:30,vy:-34,r:34,c:['#dddddd'],a:.13},'fourth-and-goal':{n:130,vx:15,vy:150,r:5,sq:1,c:['#ffcc33','#fff','#3f7de0','#e0453a']}};
 let ps=[],now='',W=0,H=0,last=performance.now();
 function fill(){const k=K[now];ps=Array.from({length:k.n},()=>({x:Math.random()*W,y:Math.random()*H,z:.35+Math.random()*.65,p:Math.random()*6.3,c:k.c[Math.random()*k.c.length|0]}))}
