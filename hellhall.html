@@ -130,6 +130,8 @@ var css='.fsa-strip{box-sizing:border-box;width:100%;max-width:600px;margin:16px
 +'.fsa-like.pop i{animation:fsapop .5s}@keyframes fsapop{40%{transform:rotate(-20deg) scale(1.7)}}'
 +'.fsa-strip .fsa-lk{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:0 0 12px;border-bottom:1px solid #2a313c;font-weight:700}'
 +'.fsa-cd{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;margin:14px auto 0;padding:10px 14px;border-radius:12px;background:#11151c;border:1px solid #2a313c;color:#e8ebf0;font:700 16px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;max-width:600px}'
++'.fsa-turn{position:fixed;inset:0;z-index:2147483647;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;box-sizing:border-box;background:#0d1015;color:#fff;text-align:center;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;cursor:pointer;-webkit-user-select:none;user-select:none}'
++'.fsa-turn i{display:block;width:44px;height:78px;border:4px solid #e8a33d;border-radius:10px;margin:22px;animation:fsaturn 2.4s ease-in-out infinite}.fsa-turn b{font-size:24px;font-weight:800}.fsa-turn span{color:#9aa4b2}@keyframes fsaturn{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}'
 +'.fsa-cd em{font-style:normal;color:#ffd54a;font-size:24px;display:inline-block;min-width:1.1em;text-align:center}'
 +'.fsa-cd button{font:800 14px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;letter-spacing:.06em;color:#fff;background:#c0392b;border:0;border-radius:999px;padding:10px 18px;cursor:pointer}.fsa-cd button:hover,.fsa-cd button:focus-visible{background:#e04a3a;outline:none}.fsa-cd small{color:#9aa4b2;font-weight:400;font-size:12px}';
 function addCss(){if(document.getElementById('fsa-css'))return;var s=document.createElement('style');s.id='fsa-css';s.textContent=css;(document.head||document.documentElement).appendChild(s)}
@@ -188,6 +190,26 @@ function countdown(host,label,secs,go,onStop,after){cancelCountdown();if(!host)r
  if(after&&after.parentNode)after.parentNode.insertBefore(el,after.nextSibling);else host.appendChild(el);cd=me;
  me.iv=setInterval(function(){if(cd!==me)return;if(!el.isConnected){cancelCountdown();return}if(document.hidden)return;me.left--;el.querySelector('em').textContent=me.left;if(me.left<=0){cancelCountdown();go()}},1000)}
 window.addEventListener('keydown',function(e){if(cd&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();cd.stop()}},true);
+
+if(HERE!=='home'&&(/[?&]touch/.test(location.search)||matchMedia('(pointer:coarse)').matches))(function(){
+ var up=matchMedia('(orientation:portrait)'),box=null,on=false,held=[],nid=-1,ctxs=[],slept=[],raf=window.requestAnimationFrame.bind(window),caf=window.cancelAnimationFrame.bind(window),el=document.documentElement;
+ function hold(fn){held.push({id:--nid,fn:fn});return nid}
+ window.requestAnimationFrame=function(fn){return on?hold(fn):raf(fn)};
+ window.cancelAnimationFrame=function(id){if(id<0)held=held.filter(function(h){return h.id!==id});else caf(id)};
+ ['AudioContext','webkitAudioContext'].forEach(function(k){var A=window[k];if(!A)return;var W=function(o){var c=o?new A(o):new A();ctxs.push(c);return c};W.prototype=A.prototype;window[k]=W});
+ var full=el.requestFullscreen||el.webkitRequestFullscreen;
+ function lock(){try{var o=screen.orientation;if(o&&o.lock)o.lock('landscape').catch(function(){})}catch(e){}}
+ function tap(e){e.preventDefault();e.stopPropagation();if(e.type!=='click'||!full)return;try{var q=full.call(el,{navigationUI:'hide'});if(q&&q.then)q.then(lock).catch(function(){})}catch(_){}}
+ function make(){box=document.createElement('div');box.className='fsa-turn';box.setAttribute('role','alert');
+  box.innerHTML='<i></i><b>Turn your phone sideways</b><span>'+esc(lname(HERE))+' is played sideways.'+(full?' You can also tap here.':'')+'</span>';
+  ['click','mousedown','pointerdown','touchstart'].forEach(function(t){box.addEventListener(t,t==='click'?tap:function(e){e.stopPropagation()})});document.body.appendChild(box)}
+ function check(){if(!document.body)return;if(up.matches===on)return;on=up.matches;if(!box)make();box.style.display=on?'flex':'none';
+  if(on){window.dispatchEvent(new Event('blur'));slept=ctxs.filter(function(c){return c.state==='running'});slept.forEach(function(c){c.suspend()})}
+  else{slept.forEach(function(c){if(c.state==='suspended')c.resume()});slept=[];var h=held;held=[];h.forEach(function(x){raf(x.fn)})}}
+ if(up.addEventListener)up.addEventListener('change',check);else up.addListener(check);
+ window.addEventListener('resize',check);document.addEventListener('fullscreenchange',function(){if(document.fullscreenElement)lock()});
+ if(document.body)check();else document.addEventListener('DOMContentLoaded',check);
+})();
 
 if(HERE!=='home'){var p=get('fsPlayed',{});p[HERE]=Date.now();put('fsPlayed',p);try{localStorage.setItem('fsLast',HERE)}catch(e){}}
 window.FSArcade={here:HERE,GAMES:GAMES,strip:strip,likeBtn:likeBtn,href:href,game:game,played:function(){return get('fsPlayed',{})},countdown:countdown,cancelCountdown:cancelCountdown};
