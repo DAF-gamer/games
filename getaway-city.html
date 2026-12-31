@@ -565,11 +565,12 @@ function crashEvent(a,b,imp){
 // ======================================================================
 const START=geo(44.9778,-93.2737); // Hennepin Avenue and 7th Street
 function newGame(){
+  removeTrain();
   for(const c of cars.slice())removeCar(c);for(const p of people.slice())removePerson(p);
   for(const b of cashBags)if(b.mesh&&G3)G3.scene.remove(b.mesh);cashBags.length=0;
   if(heli){if(G3)G3.scene.remove(heli.mesh);heli=null;}
   if(player&&player.mesh&&G3)G3.scene.remove(player.mesh);
-  S={t:0,heat:0,cash:0,maxStars:0,seen:false,unseen:0,lkp:null,bust:0,over:false,steals:0,shopCd:0,rbT:0,seenT:0,spawnT:0,lastMsg:''};
+  S={t:0,heat:0,cash:0,maxStars:0,seen:false,unseen:0,lkp:null,bust:0,over:false,steals:0,shopCd:0,trainT:60+rnd()*90,rbT:0,seenT:0,spawnT:0,lastMsg:''};
   // you start on the sidewalk next to a red sports car parked at the curb
   const s=snapEdge(START.x,START.z,e=>!e.o&&e.c>=2&&e.c<=5&&!e.raised),e=s.e,a=e.p[s.k],b=e.p[s.k+1],l=hyp(b.x-a.x,b.z-a.z)||1,ux=(b.x-a.x)/l,uz=(b.z-a.z)/l,o=e.w/2-1.3;
   player={x:s.x-uz*(o+2.6),z:s.z+ux*(o+2.6),y:0,vy:0,vx:0,vz:0,a:Math.atan2(ux,uz),car:null,anim:0,stam:4,down:0};
@@ -817,8 +818,10 @@ function update(dt){
   ensureChunks(px(),pz());
   updatePlayer(dt);
   for(const c of cars.slice())updateCarAI(c,dt);
+  trainYield();
   for(const c of cars)carStep(c,dt);
   carCollideCars();
+  updateTrain(dt);
   for(const c of cars)carCollideWorld(c);
   for(const c of cars.slice()){
     c.sand=inSand(c.x,c.z);
@@ -897,6 +900,68 @@ function manageCrowd(dt){
   if(st<4&&heli&&!isNear(heli,120)){if(G3)G3.scene.remove(heli.mesh);heli=null;}
 }
 function spawnHeli(){const n=pickEdgePt(90,140)||{x:px()+100,z:pz()};heli={x:n.x,z:n.z,y:24,a:0,rot:0};heli.mesh=G3?G3.heliMesh():null;}
+// ======================================================================
+// Trains: a rare sight. When you are near a track, and it has been a few minutes, one comes through
+// ======================================================================
+let train=null,TROUTES=null;const TRAIN_V=21;
+function trainRoutes(){ // join the pieces of track into lines that run from one edge of the map to another
+  if(TROUTES)return TROUTES;TROUTES=[];
+  const P=[];for(const r of RAILS){const f=[];for(let i=0;i<r.length;i+=2)f.push({x:r[i],z:r[i+1]});P.push(f,f.slice().reverse());} // each piece both ways: 2k and 2k+1
+  const edge=q=>q.x<=1||q.z<=1||q.x>=MW-1||q.z>=MH-1,dir=(a,b)=>{const l=hyp(b.x-a.x,b.z-a.z)||1;return{x:(b.x-a.x)/l,z:(b.z-a.z)/l};},seen=new Set();
+  const walk=(path)=>{const p=P[path[path.length-1]],n=p.length,e=p[n-1],d=dir(p[n-2],e);
+    if(edge(e)){const key=path.join();if(seen.has(key))return;seen.add(key);seen.add(path.map(i=>i^1).reverse().join());
+      const pts=[];for(const i of path)for(const q of P[i])if(!pts.length||hyp(q.x-pts[pts.length-1].x,q.z-pts[pts.length-1].z)>0.05)pts.push(q);
+      const arc=[0];for(let i=1;i<pts.length;i++)arc.push(arc[i-1]+hyp(pts[i].x-pts[i-1].x,pts[i].z-pts[i-1].z));
+      if(arc[arc.length-1]>500)TROUTES.push({pts,arc,len:arc[arc.length-1]});return;}
+    if(path.length>40||TROUTES.length>30)return;
+    for(let i=0;i<P.length;i++){if(path.some(q=>q>>1===i>>1))continue;const q=P[i];if(hyp(q[0].x-e.x,q[0].z-e.z)>0.2)continue;const w=dir(q[0],q[1]);if(w.x*d.x+w.z*d.z>0.75)walk(path.concat(i));}};
+  for(let i=0;i<P.length;i++)if(edge(P[i][0]))walk([i]);
+  return TROUTES;}
+function routeAt(R,s){let a=0,b=R.arc.length-1;while(b-a>1){const m=(a+b)>>1;if(R.arc[m]<=s)a=m;else b=m;}const f=(s-R.arc[a])/((R.arc[b]-R.arc[a])||1);return{x:lerp(R.pts[a].x,R.pts[b].x,f),z:lerp(R.pts[a].z,R.pts[b].z,f)};}
+function nearRoute(x,z){let best=null;for(const R of trainRoutes())for(let i=0;i<R.pts.length-1;i++){const a=R.pts[i],b=R.pts[i+1],c=closestOnSeg(x,z,a.x,a.z,b.x,b.z),d=hyp(c[0]-x,c[1]-z);if(!best||d<best.d-0.01)best={R,d,s:lerp(R.arc[i],R.arc[i+1],c[2])};}return best;}
+const TCAR={loco:{l:14,w:3},box:{l:12,w:2.9},tank:{l:11,w:2.8},cont:{l:13,w:2.8},hop:{l:10.5,w:2.9}};
+function removeTrain(){if(!train)return;if(G3)for(const w of train.cars)G3.scene.remove(w.mesh);train=null;}
+function spawnTrain(at){ // it starts out of sight up the line and passes the spot nearest you
+  removeTrain();let {R,s}=at;
+  if(rnd()<0.5){const n=R.pts.length,p2=R.pts.slice().reverse(),a2=R.arc.map((_,i)=>R.len-R.arc[n-1-i]);R={pts:p2,arc:a2,len:R.len};s=R.len-s;} // either direction
+  const kinds=['loco'];if(rnd()<0.5)kinds.push('loco');const n=8+fl(rnd()*7);let k=pick(['box','tank','cont','hop']);for(let i=0;i<n;i++){if(rnd()<0.4)k=pick(['box','tank','cont','hop']);kinds.push(k);}
+  let off=0;const cs=kinds.map(kind=>{const T=TCAR[kind],w={kind,T,off:off+T.l/2,x:0,z:0,a:0,on:false};off+=T.l+0.9;w.mesh=G3?G3.trainMesh(kind):null;if(w.mesh)w.mesh.visible=false;return w;});
+  train={R,s:Math.max(0,s-420),pass:s,len:off,v:TRAIN_V,cars:cs,horn:0,clack:0};placeTrain();return train;}
+function placeTrain(){const T_=train;for(const w of T_.cars){const m=T_.s-w.off,r=w.T.l*0.34;w.on=m-w.T.l/2>=0&&m+w.T.l/2<=T_.R.len;if(w.mesh)w.mesh.visible=w.on;if(!w.on)continue;
+    const A=routeAt(T_.R,m-r),B=routeAt(T_.R,m+r);w.x=(A.x+B.x)/2;w.z=(A.z+B.z)/2;w.a=Math.atan2(B.x-A.x,B.z-A.z);
+    if(w.mesh){w.mesh.position.set(w.x,waterRaw(w.x,w.z)?0.42:0.17,w.z);w.mesh.rotation.y=w.a;}}}
+// where something is measured along and across a train car
+function trainRel(w,x,z){const sx=Math.sin(w.a),cz=Math.cos(w.a),dx=x-w.x,dz=z-w.z;return{lon:dx*sx+dz*cz,lat:dx*cz-dz*sx};}
+function trainYield(){ // ordinary drivers wait for the train to go by
+  if(!train)return;const T_=train;for(const c of cars){if(c.driver!=='civ'||(c.y||0)>3||hyp(c.x-T_.cars[0].x,c.z-T_.cars[0].z)>T_.len+130)continue;
+    const f=fwd(c),reach=8+carSpeed(c)*0.7,here=[];for(let d=-T_.len;d<90;d+=5){const s=T_.s+d;if(s<0||s>T_.R.len)continue;const q=routeAt(T_.R,s),lon=(q.x-c.x)*f.x+(q.z-c.z)*f.z,lat=(q.x-c.x)*f.z-(q.z-c.z)*f.x;if(hyp(q.x-c.x,q.z-c.z)<4.2){here.length=0;break;}if(lon>0&&lon<reach+3&&Math.abs(lat)<4)here.push(1);}
+    if(here.length){c.thr=(c.vF||0)>0.8?-1:0;if(carSpeed(c)<1.2){c.vx*=0.8;c.vz*=0.8;}}}}
+function updateTrain(dt){
+  if(!train){S.trainT-=dt;if(S.trainT<=0){S.trainT=4;const q=nearRoute(px(),pz());if(q&&q.d<170)spawnTrain(q);}return;}
+  const T_=train;T_.s+=T_.v*dt;placeTrain();
+  const lead=T_.cars[0],dx_=Math.sin(lead.a),dz_=Math.cos(lead.a);let near=1e9;
+  for(const w of T_.cars){if(!w.on)continue;near=Math.min(near,hyp(w.x-px(),w.z-pz()));
+    const ux=Math.sin(w.a),uz=Math.cos(w.a),hl=w.T.l/2+0.45,hw=w.T.w/2;
+    for(const c of cars){if((c.y||0)>3||c.dead||Math.abs(c.x-w.x)>14||Math.abs(c.z-w.z)>14)continue;const q=trainRel(w,c.x,c.z),da=c.a-w.a,ex=Math.abs(Math.cos(da))*c.T.w/2+Math.abs(Math.sin(da))*c.T.l/2,ez=Math.abs(Math.sin(da))*c.T.w/2+Math.abs(Math.cos(da))*c.T.l/2;
+      if(Math.abs(q.lat)>=hw+ex||Math.abs(q.lon)>=hl+ez)continue;
+      const sd=q.lat>=0?1:-1,nx=uz*sd,nz=-ux*sd,front=w===lead&&q.lon>w.T.l/2-2.5;
+      if(front){ // run over: thrown up the line and off to the side
+        if(!(c.trHit>S.t-1.5)){c.trHit=S.t;const kick=7+rnd()*5;c.vx=ux*T_.v*1.35+nx*kick;c.vz=uz*T_.v*1.35+nz*kick;c.a+=(rnd()-0.5)*1.6;c.parked=false;
+          if(G3&&isNear(c,110)){sfx('crash',1);G3.burst(c.x,1.2,c.z,22,['#ffd21f','#ff8a1d','#555','#999'],9);if(near<60)shake(0.5);}
+          if(c===pcar())msg('HIT BY A TRAIN!','','#ff4a3d',2);
+          c.hp-=c===pcar()?c.T.hp*0.75:c.T.hp*2;carHurt(c,0.01,null,0);}
+        const pen=hl+ez-q.lon;c.x+=ux*pen;c.z+=uz*pen;}
+      else{ // against the side: shoved off, and it hurts
+        const pen=hw+ex-Math.abs(q.lat);c.x+=nx*pen;c.z+=nz*pen;const vn=c.vx*nx+c.vz*nz,hard=Math.max(0,-vn);if(vn<3){c.vx+=nx*(3-vn);c.vz+=nz*(3-vn);}c.vx+=ux*T_.v*0.06;c.vz+=uz*T_.v*0.06;
+        if(!(c.trHit>S.t-0.4)){c.trHit=S.t;carHurt(c,8+hard*1.6,null,9+hard);}}}
+    for(const p of player.car?people:people.concat(player)){if((p.y||0)>3||Math.abs(p.x-w.x)>10||Math.abs(p.z-w.z)>10)continue;const q=trainRel(w,p.x,p.z);if(Math.abs(q.lat)>=hw+0.4||Math.abs(q.lon)>=w.T.l/2+0.4)continue;
+      const sd=q.lat>=0?1:-1,nx=uz*sd,nz=-ux*sd,pen=hw+0.45-Math.abs(q.lat);p.x+=nx*pen;p.z+=nz*pen;
+      if(!p.down){const hit=w===lead&&q.lon>w.T.l/2-2.5;knockDown(p,{vx:nx*14+ux*(hit?16:3),vz:nz*14+uz*(hit?16:3)},T_.v);if(p===player)msg('WATCH THE TRAIN!','','#ff4a3d',1.5);}}}
+  // sounds: a long horn on the way in, then the wheels
+  const ahead=T_.pass-T_.s;T_.horn-=dt;if(lead.on&&T_.horn<=0&&ahead>-40&&ahead<330){T_.horn=ahead>120?4.5:3;const d=hyp(lead.x-px(),lead.z-pz());if(G3&&d<360)sfx('train',clamp(1.15-d/360,0.15,1));}
+  T_.clack-=dt;if(near<95&&T_.clack<=0){T_.clack=0.31;sfx('clack',1-near/95);if(near<22)shake(0.05);}
+  if(T_.s-T_.len>T_.R.len||T_.s-T_.len-T_.pass>250&&near>380){removeTrain();S.trainT=150+rnd()*150;} // a few minutes before the next one
+}
 function updateHeli(dt){
   const st=stars();const tx=st>=4?px():heli.x+(heli.x-px()),tz=st>=4?pz():heli.z+(heli.z-pz());
   const dx=tx-heli.x,dz=tz-heli.z,d=hyp(dx,dz),sp=Math.min(d*1.2,st>=4?24:30);
@@ -1268,6 +1333,23 @@ function makeG3(){
   }
   function recolor(c){for(const m of c.mesh.userData.body)m.material=M_(c.color);}
   const SKIN=['#f1c7a3','#c98e62','#8d5a3b','#5c3a24','#e0ac80'];
+  // blocky train cars, front towards +z
+  function trainMesh(k){
+    const gr=new T.Group(),{l,w}=TCAR[k];
+    for(const z of [-l*0.34,l*0.34]){part(gr,w*0.6,0.35,2.6,0,0.55,z,'#2b2d30');for(const dz of [-0.75,0.75])for(const x of [-0.8,0.8])part(gr,0.22,0.8,0.8,x,0.4,z+dz,'#17181a');}
+    part(gr,0.4,0.3,l+0.9,0,0.75,0,'#222'); // coupling bar
+    if(k==='loco'){const c='#b3261e',d='#7d1a15',y='#ffc928';
+      part(gr,w,0.35,l,0,0.95,0,'#2b2d30');part(gr,w*0.72,2.1,l*0.62,0,2.15,-l*0.14,c);part(gr,w*0.74,0.25,l*0.62,0,1.7,-l*0.14,y);
+      part(gr,w,2.7,2.7,0,2.45,l*0.26,c);part(gr,w+0.04,0.8,1.5,0,3.0,l*0.26,'#1d2b3a');part(gr,w*0.8,0.75,0.1,0,3.05,l*0.26+1.36,'#1d2b3a');part(gr,w+0.1,0.18,2.9,0,3.85,l*0.26,d);
+      part(gr,w*0.72,1.5,l*0.14,0,1.85,l*0.42,c);part(gr,w*0.74,0.25,l*0.142,0,1.7,l*0.42,y); // nose
+      for(const x of [-0.5,0.5])part(gr,0.35,0.35,0.1,x,2.35,l*0.49,'#fff8c0',true);part(gr,w,0.7,0.3,0,0.75,l*0.5,y); // lights and plow
+      for(const z of [-0.36,-0.25,-0.14])part(gr,1.4,0.16,1.2,0,3.27,l*z,'#3a3d42');part(gr,0.5,0.45,0.8,0,3.35,l*0.06,'#1c1c1e'); // roof fans, exhaust
+      for(const x of [-w/2+0.06,w/2-0.06])part(gr,0.06,0.06,l*0.62,x,1.95,-l*0.14,'#e8e8e8');} // handrails
+    else if(k==='box'){const c=pick(['#8a4b32','#3f6e8c','#5c7a48','#9a6a2f','#6d6f75']);part(gr,w,2.9,l,0,2.45,0,c);part(gr,w+0.06,2.4,2.4,0,2.3,0,pick(['#d8d3c5','#4a3a30']));part(gr,w*0.4,0.1,l*0.96,0,3.94,0,'#9fa3a8');for(const z of [-0.45,-0.3,0.3,0.45])part(gr,w+0.05,2.9,0.12,0,2.45,l*z,'#33302c');}
+    else if(k==='tank'){const c=pick(['#20242a','#d9dce0','#c98a1e']);part(gr,w*0.8,0.25,l,0,0.95,0,'#2b2d30');const t=new T.Mesh(new T.CylinderGeometry(1.35,1.35,l*0.92,10).rotateX(Math.PI/2),M_(c));t.position.y=2.35;gr.add(t);part(gr,1,0.5,1,0,3.8,0,'#8f9499');for(const z of [-0.3,0.3]){const b=new T.Mesh(new T.CylinderGeometry(1.4,1.4,0.18,10).rotateX(Math.PI/2),M_('#7d8288'));b.position.set(0,2.35,l*z);gr.add(b);}}
+    else if(k==='cont'){part(gr,w,0.3,l,0,0.98,0,'#33363a');const cs=['#d8432f','#2f7fd8','#3fa35a','#e0a020','#e6e6e6','#7a4fb0'];for(const z of [-0.245,0.245]){part(gr,w*0.92,1.45,l*0.46,0,1.86,l*z,pick(cs));if(rnd()<0.75)part(gr,w*0.92,1.4,l*0.46,0,3.3,l*z,pick(cs));}}
+    else{const c=pick(['#5f6368','#7b4a35','#43586b']);part(gr,w,2.0,l,0,2.0,0,c);part(gr,w*0.86,0.12,l*0.94,0,3.02,0,'#1f1c1a');for(const z of [-0.28,0.02,0.3])part(gr,w*0.6,0.5+rnd()*0.3,l*0.2,0,3.1,l*z,'#2a2623');for(const z of [-0.48,-0.24,0,0.24,0.48])part(gr,w+0.08,2.0,0.14,0,2.0,l*z,'#2e3033');} // coal
+    const b=new T.Mesh(blobGeo,blobMat);b.scale.set(w+1.2,1,l+0.6);b.position.y=0.03;gr.add(b);scene.add(gr);return gr;}
   function personMesh(role){
     const gr=new T.Group();
     const shirt=role==='cop'?'#1f3f8a':role==='player'?'#ff8a1d':pick(['#d94040','#3f8ad9','#3bb36b','#e0c040','#9050c0','#eeeeee','#222','#e070a0']);
@@ -1309,7 +1391,7 @@ function makeG3(){
   for(let i=0;i<SN;i++){dm.makeScale(0,0,0);sim.setMatrixAt(i,dm);}scene.add(sim);
   const q=new T.Quaternion(),yv=new T.Vector3(0,1,0),one=new T.Vector3(1,1,1),pv=new T.Vector3();
   function skid(x,z,a,y){q.setFromAxisAngle(yv,a);dm.compose(pv.set(x,(y||0)+0.1,z),q,one);sim.setMatrixAt(sk,dm);sk=(sk+1)%SN;sim.instanceMatrix.needsUpdate=true;}
-  return{chunkMesh,dropMesh,scene,camera,renderer,carMesh,personMesh,cashMesh,heliMesh,recolor,burst,smoke,stepParts,skid,red,blue};
+  return{chunkMesh,dropMesh,scene,camera,renderer,carMesh,personMesh,trainMesh,cashMesh,heliMesh,recolor,burst,smoke,stepParts,skid,red,blue};
 }
 let shakeT=0;function shake(s){shakeT=Math.max(shakeT,s);}
 const camP={x:0,z:0,y:0,zoom:1};let lightT=0,S_fireT=0;
@@ -1424,6 +1506,8 @@ function sfx(n,v){
     case 'star':tone(440,0,0.12,'square',0.05);tone(660,0.12,0.18,'square',0.05);break;
     case 'door':noise(0,0.08,0.15,2500);tone(200,0.02,0.06,'square',0.04);break;
     case 'horn':tone(392,0,0.35,'square',0.05);tone(494,0,0.35,'square',0.04);break;
+    case 'train':for(const f of [311,370,415,494])for(const [t0,d] of [[0,0.9],[1.05,1.6]])tone(f,t0,d,'sawtooth',0.035*v);break;
+    case 'clack':noise(0,0.06,0.16*v,420);noise(0.09,0.06,0.13*v,360);break;
     case 'yell':tone(500,0,0.25,'sawtooth',0.03,900);break;
     case 'bust':[523,392,330,262].forEach((f,i)=>tone(f,i*0.16,0.15,'square',0.06));break;
     case 'bad':tone(300,0,0.2,'square',0.05,120);break;
