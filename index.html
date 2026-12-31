@@ -188,13 +188,15 @@ if(any)btn.forEach(function(b){if(!played[b.dataset.id]){var n=document.createEl
 // Moving effects, drawn on a canvas over the picture: snow, embers, smoke and confetti, plus special scenes for Watchers, Prop Pilot and Getaway City.
 {const c=document.createElement('canvas'),x=c.getContext('2d');c.id='fx';document.getElementById('stage').append(c);
 
-// Watchers: the store lights flicker out, and glowing eyes show in the dark. Positions are pixels in the 2560x1440 picture.
-function watchers(t,on){const q=(on/1000)%8,d=q<3?0:q<3.3?.55:q<3.7?.05:q<4?.6:q<4.3?.1:q<6.6?.86:q<6.9?.3:0;dark+=(d-dark)*.35;
+// Watchers: the store is dark most of the time, with blinking eyes. The lights flicker on for a moment, then die again. Positions are pixels in the 2560x1440 picture.
+function watchers(t,on){const q=(on/1000)%15,d=q<1.3?0:q<1.6?.6:q<1.9?.1:q<2.2?.7:q<2.4?.25:q<13.9?.9:q<14.1?.35:q<14.4?.85:q<14.6?.2:q<14.8?.7:0;dark+=(d-dark)*.35;
  x.fillStyle=`rgba(2,4,8,${dark})`;x.fillRect(0,0,W,H);
- const eye=(px,py,gap,r,col,a,seed)=>{if(a<=.01)return;const bl=((t/1000+seed)%2.7)<.13?.08:1;for(const k of[-1,1]){const[u,v,s]=at(px+k*gap/2,py);const g=x.createRadialGradient(u,v,0,u,v,r*4.5*s);g.addColorStop(0,col);g.addColorStop(1,col+'00');x.globalAlpha=a*.55*bl;x.fillStyle=g;x.fillRect(u-r*5*s,v-r*5*s,r*10*s,r*10*s);x.globalAlpha=a;x.fillStyle='#fff3d0';x.beginPath();x.ellipse(u,v,r*s,r*.8*s*bl,0,0,6.3);x.fill()}x.globalAlpha=1};
- const lit=Math.max(0,(dark-.6)/.26);eye(1360,627,51,10,'#ff2a1a',lit,0);
- const peek=k=>Math.max(0,Math.sin(t/1000*.8+k))**3;
- eye(150,390,46,10,'#ffd84a',Math.max(lit,peek(0)),.9);eye(262,470,30,7,'#ffd84a',lit,1.7);eye(560,478,36,8,'#ffd84a',Math.max(lit,peek(2.6)),2.2)}
+ // how open a pair of eyes is: a quick blink every few seconds, now and then a double one
+ const open=k=>{const p=2.1+k%1.7,c=t/1000+k*3.7,u=c%p,shut=v=>v<0||v>.3?1:Math.abs(v-.15)/.15;return Math.min(shut(u),Math.floor(c/p)%3===1?shut(u-.42):1)};
+ const eye=(px,py,gap,r,col,a,k)=>{const o=open(k);a*=Math.min(1,o*1.6);if(a<=.01)return;for(const e of gap?[-1,1]:[0]){const[u,v,s]=at(px+e*gap/2,py);const g=x.createRadialGradient(u,v,0,u,v,r*4.5*s);g.addColorStop(0,col);g.addColorStop(1,col+'00');x.globalAlpha=a*.55;x.fillStyle=g;x.fillRect(u-r*5*s,v-r*5*s,r*10*s,r*10*s);x.globalAlpha=a;x.fillStyle='#fff3d0';x.beginPath();x.ellipse(u,v,r*s,r*.8*s*Math.max(.12,o),0,0,6.3);x.fill()}x.globalAlpha=1};
+ const lit=Math.max(0,Math.min(1,(dark-.6)/.26));eye(1360,627,51,11,'#ff2a1a',lit,.4);eye(1909,541,0,9,'#ff2a1a',lit,1.3);
+ const peek=k=>Math.max(0,Math.sin(t/1000*.8+k))**3,Y='#ffd84a';
+ eye(150,390,46,10,Y,Math.max(lit,peek(0)),2.2);eye(262,470,30,7,Y,lit,3.1);eye(560,478,36,8,Y,Math.max(lit,peek(2.6)),4.9);eye(772,560,24,6,Y,lit,5.6);eye(1080,560,26,6,Y,lit,6.3);eye(1452,560,20,6,Y,lit,7.7)}
 let dark=0;
 // Prop Pilot: the airfield under attack. Positions are pixels in the 2560x1440 picture; the horizon is near y=640.
 const R=(a,b)=>a+Math.random()*(b-a),soft={},sprite=col=>{if(soft[col])return soft[col];const n=document.createElement('canvas');n.width=n.height=96;const y=n.getContext('2d'),g=y.createRadialGradient(48,48,0,48,48,48);g.addColorStop(0,col);g.addColorStop(.42,col+'d8');g.addColorStop(.72,col+'55');g.addColorStop(1,col+'00');y.fillStyle=g;y.fillRect(0,0,96,96);return soft[col]=n},dot=(px,py,r,col,a)=>{if(a<=0||r<=0)return;const[u,v,k]=at(px,py),q=r*k*1.4;x.globalAlpha=Math.min(1,a);x.drawImage(sprite(col),u-q,v-q,q*2,q*2)};
