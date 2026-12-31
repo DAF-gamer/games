@@ -1512,8 +1512,8 @@ function engineLoop(cyl,rpm,body,rough,uneven,clatter){const cycles=8,T_=120/rpm
   for(let i=0;i<n;i++)o[i]=sat(o[i]*1.3);return norm(o,0.8);}
 const ENG={four:[4,2400,150,0.25,0,0],v8:[8,1500,82,0.35,0.22,0],sport:[6,3000,185,0.18,0.04,0],diesel:[6,1300,74,0.3,0.03,0.5],boat:[4,1900,98,0.4,0.12,0.12]};
 const ENGOF={compact:'four',sedan:'four',taxi:'four',cop:'v8',muscle:'v8',pickup:'v8',sports:'sport',van:'diesel',bus:'diesel',swat:'diesel',armor:'diesel',boat:'boat',copboat:'boat'};
-// recorded engines: [recording, loudness at idle, loudness flat out], then the slowest and fastest playback speed
-const ENGREC={four:[[['e_lo',0.9,0.45],['e_hi',0.45,1]],0.72,2.1],sport:[[['e_lo',0.7,0.5],['e_hi',0.55,1.1]],0.85,2.7],v8:[[['e_v8',1,0.95],['e_lo',0.25,0.45]],0.8,2.0],diesel:[[['e_diesel',1,1]],0.95,2.1],boat:[[['e_boat',0.9,1],['e_hi',0.1,0.4]],1.05,2.1]};
+// recorded engines: [recording, loudness at idle, loudness flat out, how much treble to keep], then the slowest and fastest playback speed
+const ENGREC={four:[[['e_lo',0.9,0.75],['e_hi',0.12,0.2,0.35]],0.72,2.1],sport:[[['e_lo',0.75,0.8],['e_hi',0.14,0.24,0.4]],0.85,2.7],v8:[[['e_v8',1,0.95],['e_lo',0.25,0.45]],0.8,2.0],diesel:[[['e_diesel',1,1]],0.95,2.1],boat:[[['e_boat',0.9,1],['e_hi',0.1,0.4]],1.05,2.1]};
 const RPMS={four:[850,6200],v8:[700,5400],sport:[1000,8200],diesel:[600,3200],boat:[900,4800]};
 const RECIPE={
   crash(){const o=make(1.5,o=>{addTone(o,0,0.4,1,95,38,t=>env(t,0.002,0.09));for(let k=0;k<8;k++){const t0=k?Math.random()*0.2:0;addNoise(o,t0,0.25,1.1-k*0.08,900+Math.random()*1800,350,0.7,t=>env(t,0.001,0.035+Math.random()*0.0001));}
@@ -1583,12 +1583,12 @@ function loops(){
     else{const top=g=>Math.pow((g+1)/ng,0.8);if(sp>top(L.gear)*0.98&&L.gear<ng-1){L.gear++;L.shift=0.16;}else if(L.gear>0&&sp<top(L.gear-1)*0.78){L.gear--;L.shift=0.08;}r=lo+(hi-lo)*clamp(sp/top(L.gear)*0.9,0,1)+(sp<0.12?thr*(hi-lo)*0.22:0);}
     L.shift=Math.max(0,L.shift-dt);if(L.shift>0)r*=0.82;if(Math.abs(pc.vS||0)>5)r=Math.min(hi,r*1.12);
     L.rpm+=(r-L.rpm)*(1-Math.exp(-dt*(L.shift>0?16:9)));const n=(L.rpm-lo)/(hi-lo),load=L.shift>0?0.25:0.35+0.65*thr;
-    if(e.layers)e.layers.forEach((q,i)=>{const [,g0,g1]=er[0][i];to(q.s.playbackRate,er[1]*Math.pow(er[2]/er[1],n),0.03);to(q.f.frequency,900+(1500+7500*n)*load,0.05);to(q.a.gain,(0.3+0.16*n)*(0.6+0.4*load)*lerp(g0,g1,n),0.05);});
+    if(e.layers)e.layers.forEach((q,i)=>{const [,g0,g1,tr=1]=er[0][i];to(q.s.playbackRate,er[1]*Math.pow(er[2]/er[1],n),0.03);to(q.f.frequency,(900+(1500+7500*n)*load)*tr,0.05);to(q.a.gain,(0.3+0.16*n)*(0.6+0.4*load)*lerp(g0,g1,n),0.05);});
     else{to(e.s.playbackRate,L.rpm/ENG[want][1],0.03);to(e.f.frequency,260+(700+3600*n)*load,0.05);to(e.a.gain,(0.2+0.13*n)*(0.55+0.45*load),0.05);}}
   else L.me=null;
   // the nearest other car, passing by
   let oc=null,od=45;if(live)for(const c of cars){if(c===pc||c.sink||c.parked||!c.driver)continue;const d=hyp(c.x-px(),c.z-pz());if(d<od&&carSpeed(c)>2){od=d;oc=c;}}
-  if(!L.other)L.other=L.v(REC.e_hi?'e_hi':'four');if(oc){const k=Math.max(0,1-od/45);to(L.other.s.playbackRate,0.45+carSpeed(oc)/oc.T.top*0.75,0.1);to(L.other.f.frequency,300+900*k,0.1);panTo(L.other,oc.x,t);to(L.other.a.gain,0.13*k*k,0.12);}else to(L.other.a.gain,0,0.2);
+  if(!L.other)L.other=L.v(REC.e_hi?'e_hi':'four');if(oc){const k=Math.max(0,1-od/45);to(L.other.s.playbackRate,0.45+carSpeed(oc)/oc.T.top*0.75,0.1);to(L.other.f.frequency,300+900*k,0.1);panTo(L.other,oc.x,t);to(L.other.a.gain,0.035*k*k,0.12);}else to(L.other.a.gain,0,0.2);
   // sirens on the two nearest police cars: a long wail, or a fast yelp when they are on top of you
   const cops=live&&stars()>0?cars.filter(c=>c.T.police&&c.driver==='cop').map(c=>({c,d:hyp(c.x-px(),c.z-pz())})).sort((a,b)=>a.d-b.d).slice(0,2):[];
   L.sir.forEach((s,i)=>{const q=cops[i],r=130;
@@ -1598,8 +1598,8 @@ function loops(){
     const f=(yelp?700:620)*Math.pow(yelp?2:2.25,u)*(1-clamp(rv,-60,60)/343)*(i?0.94:1),k=1-q.d/r;to(s.o.frequency,f,0.012);to(s.o2.frequency,f,0.012);to(s.f.frequency,700+1500*k,0.1);panTo(s,q.c.x,t);to(s.a.gain,0.1*k*k*(i?0.6:1),0.12);});
   // tyres
   const sl=live&&pc&&!pc.T.boat&&!pc.sink&&!pc.sand?Math.max(clamp((Math.abs(pc.vS||0)-3)/9,0,1),pc.thr<0&&(pc.vF||0)>9?0.45:0):0;to(L.squeal.a.gain,0.2*sl,0.04);to(L.squeal.s.playbackRate,0.8+0.3*sl,0.08);to(L.squeal.f.frequency,1800+3000*sl);
-  const v=pc?carSpeed(pc):0;to(L.wind.a.gain,live?clamp((v-10)/30,0,1)*(pc&&pc.T.boat?0.28:0.12):0,0.2);to(L.wind.f.frequency,pc&&pc.T.boat?2600:900+v*30,0.2);
-  to(L.city.a.gain,live?0.07:0,0.5);to(L.city.f.frequency,700);
+  const v=pc?carSpeed(pc):0;to(L.wind.a.gain,live?clamp((v-10)/30,0,1)*(pc&&pc.T.boat?0.28:0.02):0,0.2);to(L.wind.f.frequency,pc&&pc.T.boat?2600:900+v*30,0.2);
+  to(L.city.a.gain,live?0.012:0,0.5);to(L.city.f.frequency,700);
   const hd=live&&typeof heli!=='undefined'&&heli?hyp(heli.x-px(),heli.z-pz()):999;if(hd<140)panTo(L.rotor,heli.x,t);to(L.rotor.a.gain,hd<140?0.3*Math.pow(1-hd/140,1.4):0,0.2);
   let fc=null,fd=40;if(live)for(const c of cars)if(c.fire>0){const d=hyp(c.x-px(),c.z-pz());if(d<fd){fd=d;fc=c;}}if(fc)panTo(L.fire,fc.x,t);to(L.fire.a.gain,fc?0.4*(1-fd/40):0,0.15);
   let td=999,tx=0;if(live&&train)for(const w of train.cars)if(w.on){const d=hyp(w.x-px(),w.z-pz());if(d<td){td=d;tx=w.x;}}if(td<150)panTo(L.rumble,tx,t);to(L.rumble.a.gain,td<150?0.55*Math.pow(1-td/150,1.5):0,0.2);to(L.rumble.f.frequency,REC.rumble?700+9000*Math.max(0,1-td/110):250+1400*Math.max(0,1-td/90),0.2);
