@@ -1120,7 +1120,7 @@ function shoot(ox,oy){var dir=new THREE.Vector3(Math.tan(ox),Math.tan(oy),-1).no
  if(best)dmg(best.object.userData.e,best.object.userData.zone)}
 function update(dt){touchTick(dt);var fw=clamp1((keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-TC.y),st=clamp1((keys.KeyD?1:0)-(keys.KeyA?1:0)+TC.x),run=(sprint||TC.run)&&fw>0&&!sprLock,s=3.9*dt*(run?1.6:1);sprTick(run,dt);// double-tap W (or Up) and hold to sprint
 var tf=run?66:58;if(Math.abs(camera.fov-tf)>.05){camera.fov+=(tf-camera.fov)*Math.min(1,dt*8);camera.updateProjectionMatrix()}
-noMouse(dt);lookTick(dt);
+if(keys.ArrowLeft)P.a-=2.2*dt;if(keys.ArrowRight)P.a+=2.2*dt;noMouse(dt);
 var ca=Math.cos(P.a),sa=Math.sin(P.a);if(fw||st){move((ca*fw-sa*st)*s,(sa*fw+ca*st)*s);bob+=dt*(run?15:11)}
 if(md||keys.KeyF)fire();if(jumpQ&&!(P.z>0)){P.vz=2.6;jumpQ=false}if(P.z>0||P.vz>0){P.vz-=9*dt;P.z=(P.z||0)+P.vz*dt;if(P.z<=0){P.z=0;P.vz=0}}// Space jumps
 cool-=dt;if(wp==='shotgun'&&P.mag<=0&&P.reserve>0&&!reloadActive&&cool<=0)beginReload();advanceReload(dt);updateAmmo(dt,performance.now()/1000);flash-=dt;hurt-=dt;if(HM)HM.tm-=dt;
@@ -1228,7 +1228,7 @@ function autoQ(ts){var fd=ts-(AQ.l||ts);AQ.l=ts;if(GFX!=="auto"||document.hidden
  else{AQ.bad=0;if(fps>=(pot?29:57)&&QL>0){if(++AQ.good>=8*(1+2*AQ.fails[QL-1])){AQ.good=0;AQ.hold=2;setQ(QL-1)}}else AQ.good=0}}
 var FPS={on:0,n:0,t0:0,v:0,cpu:0,c:0,lo:999,lw:999,l:0};
 function fpsTick(ts,cpu){FPS.c+=cpu;if(FPS.t0){FPS.n++;var fd=ts-(FPS.l||ts);if(fd>0)FPS.lw=Math.min(FPS.lw,1000/fd);if(ts-FPS.t0>=500){FPS.v=Math.round(FPS.n*1000/(ts-FPS.t0));FPS.lo=Math.round(FPS.lw);FPS.lw=999;FPS.cpu=FPS.c/FPS.n;FPS.n=0;FPS.c=0;FPS.t0=ts;
-  fpsEl.textContent=FPS.v+" FPS · "+FPS.cpu.toFixed(1)+" ms · low "+FPS.lo+" · GFX "+QN[QL]+(GFX==="auto"?" (auto)":"")+" · MOUSE "+(document.pointerLockElement===cv?"captured":LK.bad?"plain":"free")+(TC.on?" touch":"")+" "+LK.n+" moves";fpsEl.style.color=FPS.v>=55?"#5cff6a":FPS.v>=30?"#ffd23a":"#ff4a3d"}}else FPS.t0=ts;FPS.l=ts;fpsEl.style.display=FPS.on?"block":"none"}
+  fpsEl.textContent=FPS.v+" FPS · "+FPS.cpu.toFixed(1)+" ms · low "+FPS.lo+" · GFX "+QN[QL]+(GFX==="auto"?" (auto)":"")+" · MOUSE "+(document.pointerLockElement===cv?"captured":"free")+(TC.on?" touch":"")+" "+MV+" moves";fpsEl.style.color=FPS.v>=55?"#5cff6a":FPS.v>=30?"#ffd23a":"#ff4a3d"}}else FPS.t0=ts;FPS.l=ts;fpsEl.style.display=FPS.on?"block":"none"}
 var lastDraw=0;
 function loop(t){if(QL===QMAX&&lastDraw&&t-lastDraw<28){requestAnimationFrame(loop);return}lastDraw=t;var pT=performance.now();autoQ(t);var dt=Math.min(.05,(t-last)/1000||0);last=t;if(state==="play"){if(!TC.paused)update(dt)}else P.a+=dt*.06;render(dt);fpsTick(t,performance.now()-pT);requestAnimationFrame(loop)}
 
@@ -1242,14 +1242,12 @@ function autoStart(t,s){lastEnd=[t,s.replace(/\s*Click to (try|play) again\./,''
  autoT=setInterval(function(){if(document.hidden||state!=='over')return;autoLeft--;var n=document.getElementById('hhAutoN');if(n)n.textContent=autoLeft;if(autoLeft<=0){autoCancel();start();setTimeout(function(){if(state==='play'&&!document.pointerLockElement&&!TC.on)HM={t:'CLICK TO AIM WITH THE MOUSE',tm:3}},400)}},1000)}
 function autoStop(){autoCancel();if(state!=='over'||!lastEnd)return;msg.innerHTML='<b>'+lastEnd[0]+'</b><span>'+lastEnd[1]+' Pick a weapon to go again.</span>'+PICK+gfxHTML()+(window.FSArcade?FSArcade.strip():"")+CRED}
 document.addEventListener('keydown',function(e){if(e.code==='Escape'&&autoT)autoStop()});
-// LK: is the captured mouse really sending movement? If it never does, the game lets it go and uses the plain pointer,
-// and holding the pointer near the left or right edge keeps turning.
 // Playing without a mouse. Many laptops switch the touchpad off while a key is held, so nothing arrives while you walk.
-// Q/E (or the arrows) turn: slow at first for aiming, then fast. F shoots. While they are in use the game aims up and down
+// Q/E turn: slow at first for aiming, then fast. F shoots. While they are in use the game aims up and down
 // for you and pulls gently toward the zombie nearest the crosshair. Moving the mouse switches all of that off.
 var NM={on:false,turn:0,hold:0,walk:0,mv:0,shown:0,left:0,used:false},nmEl=document.getElementById('nmTip');
 function nmTip(on){if(on){if(NM.used||NM.shown>=3)return;NM.shown++;NM.left=9;NM.walk=-12}else NM.left=0;nmEl.classList.toggle('on',on)}
-function noMouse(dt){var dir=(keys.ArrowRight||keys.KeyE?1:0)-(keys.ArrowLeft||keys.KeyQ?1:0),wasd=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD;
+function noMouse(dt){var dir=(keys.KeyE?1:0)-(keys.KeyQ?1:0),wasd=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD;
  if(dir||keys.KeyF)NM.on=true;
  if(dir&&!NM.used&&mouseUser()){NM.used=true;NM.left=Math.min(NM.left,1.5)}
  var best=null;if(NM.on){var by=.2,eye=EYE+(P.z||0);
@@ -1261,41 +1259,33 @@ function noMouse(dt){var dir=(keys.ArrowRight||keys.KeyE?1:0)-(keys.ArrowLeft||k
  // the tip: walking for 5 seconds without one mouse movement getting through
  if(wasd){NM.hold+=dt;NM.walk+=dt;if(NM.walk>5&&NM.mv<4&&!NM.left&&mouseUser())nmTip(true)}else NM.hold=0;
  if(NM.left>0&&(NM.left-=dt)<=0)nmTip(false)}
-var LK={ok:false,got:false,zero:0,t:0,bad:0,fail:0,n:0,dx:0};
-function lockFail(){if(LK.ok||LK.bad>=2)return;LK.bad=++LK.fail;if(state==='play'&&mouseUser())HM={t:'HOLD THE MOUSE NEAR A SIDE TO KEEP TURNING',tm:4}}
-function lockBroken(){LK.bad++;LK.zero=0;LK.t=0;if(document.pointerLockElement)document.exitPointerLock();HM={t:'HOLD THE MOUSE NEAR A SIDE TO KEEP TURNING',tm:4}}
 function mouseUser(){return !TC.on||document.body.classList.contains('mousing')}
-function lookTick(dt){var locked=document.pointerLockElement===cv;
- if(locked){if(!LK.got&&(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD)&&(LK.t+=dt)>4){lockBroken();HM=null;nmTip(true)}return}
- if(!mouseUser())return;
- if(!LK.bad){if(LK.ok&&(!HM||HM.tm<=0||HM.t==='CLICK TO LOOK AROUND'))HM={t:'CLICK TO LOOK AROUND',tm:.3};return}
- if(lastMouseX===null)return;var b=cv.getBoundingClientRect(),x=(lastMouseX-b.left)/b.width,m=.14,k=x<m?(x-m)/m:x>1-m?(x-1+m)/m:0;P.a+=Math.max(-1,Math.min(1,k))*2.4*dt}
-document.documentElement.addEventListener('mouseleave',function(){lastMouseX=null;lastMouseY=null});
-function lockMouse(){if(LK.bad>=2)return;try{if(cv.requestPointerLock){var r=cv.requestPointerLock();if(r&&r.catch)r.catch(lockFail);}else LK.bad=2}catch(e){LK.bad=2}}
+function lockMouse(){try{if(cv.requestPointerLock){var r=cv.requestPointerLock();if(r&&r.catch)r.catch(function(){});}}catch(e){}}
 function start(){autoCancel();sndInit();musicStart();if(state==='over'||state==='menu'){reset();}state='play';document.body.classList.add('game-active');msg.style.display='none';cv.focus();lockMouse()}
 msg.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button');if(!b)return;if(b.id==='hhStop'){autoStop();return}if(b.hasAttribute('data-g')){pickGfx(b.getAttribute('data-g'));return}wp=b.getAttribute('data-w');start()});
 cv.addEventListener('click',function(){if(state==='play'&&!document.pointerLockElement)lockMouse()});
 cv.addEventListener('mousedown',function(){if(state==='play'){if(!document.pointerLockElement)lockMouse();md=true}});
 document.addEventListener('mouseup',function(){md=false});
 var lastMouseX=null,lastMouseY=null;
-document.addEventListener('pointerlockchange',function(){var locked=document.pointerLockElement===cv;if(locked)LK.ok=true;document.body.classList.toggle('pointer-locked',locked);lastMouseX=null;lastMouseY=null;cv.style.cursor=locked?'none':'crosshair';if(state==='play')document.body.classList.add('game-active');});
+document.addEventListener('pointerlockchange',function(){var locked=document.pointerLockElement===cv;document.body.classList.toggle('pointer-locked',locked);lastMouseX=null;lastMouseY=null;cv.style.cursor=locked?'none':'crosshair';if(state==='play')document.body.classList.add('game-active');});
 document.addEventListener('pointerlockerror',function(){document.body.classList.remove('pointer-locked');lastMouseX=null;lastMouseY=null;});
 window.addEventListener('blur',function(){lastMouseX=null;lastMouseY=null;md=false;keys={};});
 window.addEventListener('focus',function(){lastMouseX=null;lastMouseY=null;});
 // Pointer-lock is preferred. If the browser blocks it (common inside embedded previews),
 // use ordinary trackpad/mouse movement deltas instead; the cursor is hidden during play.
 document.addEventListener('mousemove',function(e){
- if(state!=='play'||(TC.on&&performance.now()-TC.lastTouch<1000))return;
+ if(state!=='play')return;
  var locked=document.pointerLockElement===cv;
  var dx=typeof e.movementX==='number'?e.movementX:0;
  var dy=typeof e.movementY==='number'?e.movementY:0;
- LK.n++;LK.dx=dx;if(Math.abs(dx)+Math.abs(dy)>2)NM.on=false;if((dx||dy)&&NM.hold>.5&&++NM.mv===4&&NM.left)nmTip(false);if(locked){if(dx||dy)LK.got=true;else if(!LK.got&&++LK.zero>=8){lockBroken();return}}
  if(!locked){
    if(lastMouseX!==null){if(!dx)dx=e.clientX-lastMouseX;if(!dy)dy=e.clientY-lastMouseY;}
    lastMouseX=e.clientX;lastMouseY=e.clientY;
  }
  var k=locked?.0025:.008;P.a+=dx*k;pitch=Math.max(-1.3,Math.min(1.3,pitch-dy*k));
 });
+// watches the mouse for the no-mouse mode only; it never changes the view. Any real movement switches the aim help off
+var MV=0;document.addEventListener('mousemove',function(e){MV++;if(!(e.movementX||e.movementY))return;NM.on=false;if(NM.hold>.5&&++NM.mv===4&&NM.left)nmTip(false)});
 document.addEventListener('keydown',function(e){keys[e.code]=true;if(e.code==='Space'&&!e.repeat)jumpQ=true;if((e.code==='KeyW'||e.code==='ArrowUp')&&!e.repeat){var tn=performance.now();if(tn-lastW<300&&!sprLock)sprint=true;lastW=tn}if(e.code==='KeyR'){e.preventDefault();if(!e.repeat)beginReload()}if(e.code==="KeyP"&&!e.repeat)FPS.on^=1;if(e.code==="KeyM"&&!e.repeat)sndMute();if(e.code==="KeyN"&&!e.repeat)musicToggle();if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(e.code)>-1)e.preventDefault()});
 var sprint=false,lastW=-1e9,jumpQ=false,sprT=0,sprLock=0,sprBar=null;
 // sprint lasts 3 s, then you must wait 5 s; stopping early refills it (full again after 5 s)
@@ -1315,7 +1305,7 @@ try{var tcs=JSON.parse(localStorage.getItem('hhTouch')||'{}');if(tcs.sens>=.4&&t
 function tcSave(){try{localStorage.setItem('hhTouch',JSON.stringify({sens:TC.sens,left:TC.left,assist:TC.assist}))}catch(_){}}
 function clamp1(v){return v<-1?-1:v>1?1:v}
 var tcEl={};
-function tcEnable(){if(TC.on)return;TC.on=true;var b=document.body;b.classList.add('touch');b.classList.toggle('lefty',TC.left);
+function tcEnable(){if(TC.on)return;TC.on=true;window.addEventListener('mousemove',function(e){if(performance.now()-TC.lastTouch<1000)e.stopImmediatePropagation()},true);var b=document.body;b.classList.add('touch');b.classList.toggle('lefty',TC.left);
  var wrap=document.getElementById('wrap'),d=document.createElement('div');d.id='tc';
  d.innerHTML='<div id="tcZone"></div><div id="tcHint">MOVE<br>thumb here</div><div id="tcStick"><i></i></div>'+
   '<div id="tcPad"><div class="tcb" id="tcFire"><b>FIRE</b></div><div class="tcb" id="tcRel"><b>R</b></div><div class="tcb" id="tcJump"><b>&#9650;</b></div></div>'+
