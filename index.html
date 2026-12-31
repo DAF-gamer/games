@@ -36,9 +36,11 @@ footer{text-align:center;color:var(--dim);font-size:14px;margin-top:48px}
 <!--fsa--><script data-game="home">
 (function(){
 var HERE=(document.currentScript&&document.currentScript.getAttribute('data-game'))||'home';
+var PHONE=/[?&]touch/.test(location.search)||matchMedia('(pointer:coarse)').matches;
+function shown(id){var g=game(id);return!(PHONE&&g&&g.pc)}
 var GAMES=[
  {id:'hellhall',name:'Hellhall',u:'2026-12-30',genre:'Zombie shooter',c:'#d8452a',d:'Survive ten waves of zombies in a sealed-off town.'},
- {id:'lookalikes',name:'Watchers',u:'2026-12-30',genre:'Night shift horror',c:'#7fd6b0',d:'Work the midnight shift and refuse the customers who only look human.'},
+ {id:'lookalikes',pc:1,name:'Watchers',u:'2026-12-30',genre:'Night shift horror',c:'#7fd6b0',d:'Work the midnight shift and refuse the customers who only look human.'},
  {id:'prop-pilot',name:'Prop Pilot',u:'2026-12-30',genre:'Flight combat',c:'#e8a33d',d:'Defend your runway and unlock the F-16 and F-22.'},
  {id:'high-command',name:'High Command',u:'2026-12-30',genre:'Real-time strategy',c:'#5fa8e8',d:'Lead a nation to war and conquer the map.'},
  {id:'fourth-and-goal',name:'Fourth & Goal',u:'2026-12-30',genre:'Football',c:'#ffcc33',d:'Quarterback a team through a season and the playoffs.'},
@@ -108,7 +110,7 @@ function onLike(e){var b=e.target&&e.target.closest&&e.target.closest('[data-lik
 window.addEventListener('click',onLike,true);window.addEventListener('mousedown',onLike,true);window.addEventListener('pointerdown',function(e){if(e.target&&e.target.closest&&e.target.closest('[data-like]'))e.stopPropagation()},true);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){paintAll();resume()});else{paintAll();resume()}
 
-function picks(){var p=get('fsPlayed',{});return GAMES.filter(function(g){return g.id!==HERE}).map(function(g){return{g:g,t:p[g.id]||0,r:Math.random()}})
+function picks(){var p=get('fsPlayed',{});return GAMES.filter(function(g){return g.id!==HERE&&shown(g.id)}).map(function(g){return{g:g,t:p[g.id]||0,r:Math.random()}})
  .sort(function(a,b){return a.t-b.t||a.r-b.r}).slice(0,3)}
 function strip(){var me=game(HERE);
  return '<div class="fsa-strip" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">'+(me?'<div class="fsa-lk"><span>Enjoying '+esc(me.name)+'?</span>'+likeBtn(HERE)+'</div>':'')+'<div class="fsa-h">Keep playing at Fight Scramble<a href="'+href('home')+'">All games →</a></div><div class="fsa-g">'
@@ -125,7 +127,7 @@ function countdown(host,label,secs,go,onStop,after){cancelCountdown();if(!host)r
  me.iv=setInterval(function(){if(cd!==me)return;if(!el.isConnected){cancelCountdown();return}if(document.hidden)return;me.left--;el.querySelector('em').textContent=me.left;if(me.left<=0){cancelCountdown();go()}},1000)}
 window.addEventListener('keydown',function(e){if(cd&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();cd.stop()}},true);
 
-if(HERE!=='home'&&(/[?&]touch/.test(location.search)||matchMedia('(pointer:coarse)').matches))(function(){
+if(HERE!=='home'&&PHONE)(function(){
  var up=matchMedia('(orientation:portrait)'),box=null,on=false,held=[],nid=-1,ctxs=[],slept=[],raf=window.requestAnimationFrame.bind(window),caf=window.cancelAnimationFrame.bind(window),el=document.documentElement;
  function hold(fn){held.push({id:--nid,fn:fn});return nid}
  window.requestAnimationFrame=function(fn){return on?hold(fn):raf(fn)};
@@ -146,7 +148,7 @@ if(HERE!=='home'&&(/[?&]touch/.test(location.search)||matchMedia('(pointer:coars
 })();
 
 if(HERE!=='home'){var p=get('fsPlayed',{});p[HERE]=Date.now();put('fsPlayed',p);try{localStorage.setItem('fsLast',HERE)}catch(e){}}
-window.FSArcade={here:HERE,GAMES:GAMES,strip:strip,likeBtn:likeBtn,href:href,game:game,played:function(){return get('fsPlayed',{})},countdown:countdown,cancelCountdown:cancelCountdown};
+window.FSArcade={here:HERE,phone:PHONE,shown:shown,GAMES:GAMES,strip:strip,likeBtn:likeBtn,href:href,game:game,played:function(){return get('fsPlayed',{})},countdown:countdown,cancelCountdown:cancelCountdown};
 })();
 </script><!--/fsa-->
 </head>
@@ -184,7 +186,10 @@ var G=[{"id": "hellhall", "name": "Hellhall", "genre": "Zombie shooter", "d": "S
  {"id": "fourth-and-goal", "name": "Fourth & Goal", "genre": "Football", "d": "Quarterback a team through a 32-team league, a 17-game season and the playoffs."},
  {"id": "sled-rush", "name": "Sled Rush", "genre": "Sledding", "d": "Race down a snowy mountain, launch off ramps and ride tunnels into harder valleys."}];
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-var nav=document.getElementById('nav'),btn=[].slice.call(nav.children),info=document.getElementById('info'),at=-1,last=null;
+// phones and tablets are not shown games that need a keyboard and mouse
+G=G.filter(function(g){if(A.shown(g.id))return true;document.querySelectorAll('#stage [data-id="'+g.id+'"]').forEach(function(e){e.remove()});return false});
+var nav=document.getElementById('nav');nav.style.gridTemplateColumns='repeat('+G.length+',minmax(150px,1fr))';
+var btn=[].slice.call(nav.children),info=document.getElementById('info'),at=-1,last=null;
 try{last=localStorage.getItem('fsLast')}catch(e){}
 function load(id){var b=document.getElementById('b-'+id);if(b.getAttribute('src'))return;b.sizes='max(100vw,178vh)';b.srcset='media/home-'+id+'-small.jpg 1280w, media/home-'+id+'.jpg 2560w';b.src='media/home-'+id+'.jpg'}
 function show(k){if(k===at)return;at=k;var g=G[k],u=esc(A.href(g.id));load(g.id);
