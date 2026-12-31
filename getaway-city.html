@@ -931,17 +931,67 @@ function makeG3(){
   const PX=2,GW=CW*PX;
   // land beyond the edge of the map
   const outer=new T.Mesh(new T.PlaneGeometry(MW+3000,MH+3000),new T.MeshLambertMaterial({color:'#7d8a6a'}));outer.rotation.x=-Math.PI/2;outer.position.set(MW/2,-0.08,MH/2);scene.add(outer);
-  const deckMats=new Map(),SHADM=new T.MeshBasicMaterial({color:'#141820',transparent:true,opacity:0.3,depthWrite:false,side:T.DoubleSide});SHADM.userData.keep=true;
-  function deckMat(e){const fw=e.c===0||e.c===7,hw=deckHW(e),key=[fw?1:0,e.ln,e.o?1:0,e.c<=3?1:e.c<=5?2:3,Math.round(e.w*2)].join('|');let m=deckMats.get(key);if(m)return m;
-    const cv=document.createElement('canvas');cv.width=cv.height=64;const g=cv.getContext('2d'),ppm=64/(hw*2),X=o=>(hw+o)*ppm,ppv=64/12,lw=Math.max(1,0.45*ppm);
-    g.fillStyle=fw?'#8d9096':'#cfcabc';g.fillRect(0,0,64,64);g.fillStyle='#3b3f46';g.fillRect(X(-e.w/2),0,e.w*ppm,64);
-    const line=(o,c)=>{g.fillStyle=c;g.fillRect(X(o)-lw/2,0,lw,64);},dash=(o,c,per)=>{g.fillStyle=c;for(let v=0;v<12;v+=per)g.fillRect(X(o)-lw/2,v*ppv,lw,3*ppv);};
-    if(fw){for(let i=1;i<e.ln;i++)dash(-e.w/2+i*e.w/e.ln,'#f2f2f2',12);line(-e.w/2+0.6,'#e8c43a');line(e.w/2-0.6,'#f2f2f2');}
-    else if(e.o){for(let i=1;i<e.ln;i++)dash(-e.w/2+i*e.w/e.ln,'#f2f2f2',12);}
-    else if(e.c<=3){line(-0.4,'#e8c43a');line(0.4,'#e8c43a');if(e.ln>=4)for(const o of [-e.w/4,e.w/4])dash(o,'#f2f2f2',12);}
-    else if(e.c<=5)dash(0,'#e8c43a',6);
-    const tx=new T.CanvasTexture(cv);tx.magFilter=near;tx.minFilter=T.LinearMipmapLinearFilter;tx.wrapT=T.RepeatWrapping;tx.anisotropy=4;
-    m=new T.MeshLambertMaterial({map:tx,side:T.DoubleSide});m.userData.keep=true;deckMats.set(key,m);return m;}
+  const ROADM=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});ROADM.userData.keep=true;
+  const SHADM=new T.MeshBasicMaterial({color:'#141820',transparent:true,opacity:0.3,depthWrite:false,side:T.DoubleSide,stencilWrite:true,stencilRef:1,stencilFunc:T.NotEqualStencilFunc,stencilZPass:T.ReplaceStencilOp});SHADM.userData.keep=true; // the stencil keeps overlapping shadows from getting darker
+  // ---- road surfaces. Every road is drawn in layers: sidewalk or shoulder, then asphalt, then paint. All asphalt is one colour, so where roads
+  // merge they blend into one surface, and paint, sidewalks and railings stop where they would run across another road.
+  const YK=0.025,YA=0.045,YP=0.06,ASPH='#3b3f46',KFW='#8d9096',KST='#cfcabc',WHT='#f2f2f2',YEL='#e8c43a';
+  const isFw=e=>e.c===0||e.c===7,RSG=new Map();
+  function roadGrid(){for(const e of EDGES)for(let k=0;k<e.p.length-1;k++){const a=e.p[k],b=e.p[k+1],w=deckHW(e)+1,sg={e,ax:a.x,az:a.z,dx:b.x-a.x,dz:b.z-a.z,ha:e.ph?e.ph[k]:0,hb:e.ph?e.ph[k+1]:0,first:k===0,last:k===e.p.length-2};sg.l2=sg.dx*sg.dx+sg.dz*sg.dz||1e-9;
+    for(let i=fl((Math.min(a.x,b.x)-w)/16);i<=fl((Math.max(a.x,b.x)+w)/16);i++)for(let j=fl((Math.min(a.z,b.z)-w)/16);j<=fl((Math.max(a.z,b.z)+w)/16);j++){const q=ckey(i,j);let L=RSG.get(q);if(!L)RSG.set(q,L=[]);L.push(sg);}}}
+  // which road keeps its lane lines where two overlap: the bigger one
+  const outranks=(a,b)=>{const ra=a.c>=7,rb=b.c>=7;return ra!==rb?rb:a.ln!==b.ln?a.ln>b.ln:a.w!==b.w?a.w>b.w:a.id_<b.id_;};
+  // is this spot on another road at about the same height? m = how far inside its asphalt (negative: its sidewalk counts too)
+  function onOther(e,x,z,h,m,rank,full){for(const g of RSG.get(ckey(fl(x/16),fl(z/16)))||EMPTY){if(g.e===e||rank&&!outranks(g.e,e))continue;
+    let t=((x-g.ax)*g.dx+(z-g.az)*g.dz)/g.l2;if(t<0){if(g.first)continue;t=0;}else if(t>1){if(g.last)continue;t=1;}
+    if(hyp(g.ax+g.dx*t-x,g.az+g.dz*t-z)<(full?deckHW(g.e):g.e.w/2)-m&&Math.abs(lerp(g.ha,g.hb,t)-h)<1.2)return true;}return false;}
+  const endDir=(e,atA)=>{const p=e.p,n=atA?p[0]:p[p.length-1],q=atA?p[1]:p[p.length-2],l=hyp(q.x-n.x,q.z-n.z)||1;return{x:(q.x-n.x)/l,z:(q.z-n.z)/l};};
+  // the road that carries straight on from this end, if there is one (both must pick each other)
+  function straightOn(e,atA){const v=atA?e.a:e.b,best=(me,d)=>{let b=null,bd=-0.5;for(const a of NODES[v].adj){if(a.e===me||a.e.a===a.e.b)continue;const q=endDir(a.e,a.e.a===v),c=q.x*d.x+q.z*d.z;if(c<bd){bd=c;b=a.e;}}return b;};
+    if(e.a===e.b)return null;const o=best(e,endDir(e,atA));return o&&best(o,endDir(o,o.a===v))===e?o:null;}
+  // the line a road is drawn along: points, distance, height, the sideways direction at each point, and a width factor
+  function roadLine(e,P,cutA,cutB){
+    P=P.slice();const oA=cutA?null:straightOn(e,true),oB=cutB?null:straightOn(e,false),tA=oA&&oA.w<e.w?oA.w/e.w:1,tB=oB&&oB.w<e.w?oB.w/e.w:1;
+    if(!e.ph){const ins=(i,j)=>{const a=P[i],b=P[j],l=hyp(b.x-a.x,b.z-a.z);if(l>20)P.splice(Math.max(i,j),0,{x:lerp(a.x,b.x,10/l),z:lerp(a.z,b.z,10/l)});};if(tA<1)ins(0,1);if(tB<1)ins(P.length-1,P.length-2);} // a wide road narrows over a few metres
+    // up on a bridge, a side branch starts a little way back under the main road, so there is no gap at the fork
+    let H=e.ph?e.ph.slice():null;if(H){const back=(a,b,ha,hb)=>{const l=hyp(b.x-a.x,b.z-a.z)||1,q=Math.min(1,3/l);return[{x:a.x-(b.x-a.x)*3/l,z:a.z-(b.z-a.z)*3/l},Math.max(0,ha-(hb-ha)*q)];},m=P.length;
+      const A=!oA&&NODES[e.a].adj.length>2&&H[0]>0.5?back(P[0],P[1],H[0],H[1]):null,B=!oB&&NODES[e.b].adj.length>2&&H[m-1]>0.5?back(P[m-1],P[m-2],H[m-1],H[m-2]):null;
+      if(A){P.unshift(A[0]);H.unshift(A[1]);}if(B){P.push(B[0]);H.push(B[1]);}}
+    const n=P.length,arc=[0],N=[],W=P.map(()=>1);W[0]=tA;W[n-1]=Math.min(W[n-1],tB);
+    for(let i=1;i<n;i++)arc.push(arc[i-1]+hyp(P[i].x-P[i-1].x,P[i].z-P[i-1].z));
+    for(let i=0;i<n;i++){let u=null,v=null;const dir=(a,b)=>{const l=hyp(b.x-a.x,b.z-a.z);return l<1e-6?null:{x:(b.x-a.x)/l,z:(b.z-a.z)/l};};
+      if(i>0)u=dir(P[i-1],P[i]);else if(oA){const q=endDir(oA,oA.a===e.a);u={x:-q.x,z:-q.z};}
+      if(i<n-1)v=dir(P[i],P[i+1]);else if(oB)v=endDir(oB,oB.a===e.b);
+      u=u||v||{x:1,z:0};v=v||u;let tx=u.x+v.x,tz=u.z+v.z;const l=hyp(tx,tz);if(l<0.3){tx=v.x;tz=v.z;}else{tx/=l;tz/=l;}
+      const k=1/Math.max(0.75,tx*v.x+tz*v.z);N.push({x:-tz*k,z:tx*k});}
+    return{P,arc,N,W,len:arc[n-1],h:H||P.map(()=>0),z0:cutA?3.6:0,z1:cutB?3.6:0};}
+  // all the pieces of one road, worked out once: each is 4 corners, a colour, and its middle (which tile it belongs to)
+  function roadPieces(e,L){
+    const out=[],walls=[],{P,arc,N,W,h,z0,z1}=L,n=P.length,w2=e.w/2,hw=deckHW(e),fw=isFw(e);
+    const seg=s=>{let k=0;while(k<n-2&&arc[k+1]<=s)k++;return k;};
+    const at=(s,o)=>{const k=seg(s),f=Math.max(0,Math.min(1,(s-arc[k])/((arc[k+1]-arc[k])||1)));return[lerp(P[k].x+N[k].x*o*W[k],P[k+1].x+N[k+1].x*o*W[k+1],f),lerp(h[k],h[k+1],f),lerp(P[k].z+N[k].z*o*W[k],P[k+1].z+N[k+1].z*o*W[k+1],f)];};
+    // call fn for each straight bit of s0..s1
+    const bits=(s0,s1,fn)=>{let s=s0;while(s<s1-0.01){const k=seg(s+1e-4),t=k>=n-2?s1:Math.min(s1,arc[k+1]);if(t<=s)break;fn(s,t);s=t;}};
+    // corner of a bit: nudge inside its own straight so both ends use the same piece of road
+    const band=(s0,s1,o0,o1,y,c)=>bits(s0,s1,(a,b)=>{const A=at(a,o0),B=at(a,o1),C=at(b,o1),D=at(b,o0);out.push({v:[A[0],A[1]+y,A[2],B[0],B[1]+y,B[2],C[0],C[1]+y,C[2],D[0],D[1]+y,D[2]],c,x:(A[0]+C[0])/2,z:(A[2]+C[2])/2});});
+    // the stretches of s where bad(s) is false
+    const runs=(bad,min,fn)=>{const T_=L.len,m=Math.max(1,Math.ceil(T_)),st=T_/m;let s0=-1;for(let i=0;i<=m;i++){const b=i===m||bad((i+0.5)*st);if(!b&&s0<0)s0=i*st;if(b&&s0>=0){const s1=i*st;if(s1-s0>=min||s1-s0>=T_-0.01&&!(NODES[e.a].adj.length>2||NODES[e.b].adj.length>2))fn(s0,s1);s0=-1;}}};
+    band(0,L.len,-w2,w2,YA,ASPH);
+    // sidewalks and shoulders. The asphalt lies on top of them; on a slope they are also cut where another road runs, as it can be a bit lower
+    const ky=fw?YK:YK+0.008,kc=fw?KFW:KST;
+    for(const sd of [-1,1]){if(!e.ph){band(0,L.len,sd*w2,sd*hw,ky,kc);continue;}
+      const nc=Math.ceil((hw-w2)/0.55);for(let i=0;i<nc;i++){const o0=lerp(w2,hw,i/nc)*sd,o1=lerp(w2,hw,(i+1)/nc)*sd,om=(o0+o1)/2;runs(s=>{const q=at(s,om);return onOther(e,q[0],q[2],q[1],0);},1.5,(a,b)=>band(a,b,o0,o1,ky,kc));}}
+    // paint
+    const lw=0.225,solid=(o,c,rank)=>runs(s=>{if(s<z0||s>L.len-z1)return true;const q=at(s,o);return onOther(e,q[0],q[2],q[1],rank?0:0.35,rank);},6,(a,b)=>band(a,b,o-lw,o+lw,YP,c));
+    const dash=(o,c,per)=>{for(let s=Math.max(1.5,z0);s+3<=L.len-z1;s+=per){let bad=false;for(const t of [0,1.5,3]){const q=at(s+t,o);if(onOther(e,q[0],q[2],q[1],-0.2,true)){bad=true;break;}}if(!bad)band(s,s+3,o-lw,o+lw,YP,c);}};
+    if(fw||e.o){for(let i=1;i<e.ln;i++)dash(-w2+i*e.w/e.ln,WHT,12);if(fw){solid(-w2+0.6,YEL);solid(w2-0.6,WHT);}}
+    else if(e.c<=3){solid(-0.4,YEL,true);solid(0.4,YEL,true);if(e.ln>=4)for(const o of [-e.w/4,e.w/4])dash(o,WHT,12);}
+    else if(e.c<=5)dash(0,YEL,6);
+    // concrete sides and railings of a raised road; none where another road joins
+    if(e.ph)for(const sd of [-1,1]){
+      const wal=(o,rail)=>runs(s=>{const q=at(s,o);return q[1]<(rail?0.9:0.12)||onOther(e,q[0],q[2],q[1],0.4,false,true);},rail?1.5:0,(a,b)=>bits(a,b,(s,t)=>{const A=at(s,o),B=at(t,o),lo=v=>rail?v+YA:v<CLEAR?0:v-1.1,hi=v=>rail?v+1:v+YK;walls.push([A[0],A[2],lo(A[1]),hi(A[1]),B[0],B[2],lo(B[1]),hi(B[1]),rail?'#d5d8dc':'#a3a7ad']);}));
+      wal(sd*hw,false);wal(sd*(hw-0.25),true);}
+    return{out,walls};}
   const pathOf=(g,f,close)=>{g.beginPath();g.moveTo(f[0],f[1]);for(let i=2;i<f.length;i+=2)g.lineTo(f[i],f[i+1]);if(close)g.closePath();};
   const offLine=(e,o)=>{const p=e.p,r=[];for(let i=0;i<p.length;i++){const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],l=hyp(b.x-a.x,b.z-a.z)||1;r.push(p[i].x-(b.z-a.z)/l*o,p[i].z+(b.x-a.x)/l*o);}return r;};
   const edgeLine=e=>{const r=[];for(const q of e.p)r.push(q.x,q.z);return r;};
@@ -953,17 +1003,15 @@ function makeG3(){
     g.setTransform(PX,0,0,PX,-ox*PX,-oz*PX);g.lineJoin='round';g.lineCap='round';
     g.fillStyle='#aaa699';g.fillRect(ox,oz,CW,CW);
     if(FILLD&&(()=>{const {u,w,h}=FILLD;for(let j=Math.max(0,fl(oz/MR)-1);j<Math.min(h,fl((oz+CW)/MR)+2);j++)for(let i=Math.max(0,fl(ox/MR)-1);i<Math.min(w,fl((ox+CW)/MR)+2);i++)if((u[j*w+i]>>>24)>=128)return true;return false;})()){ // the 2 m cells drawn with rounded edges: each pixel takes whichever neighbouring cell's colour covers most of it (no blur, no blocks)
-      const FP=1,FW=CW*FP,tc=document.createElement('canvas');tc.width=tc.height=FW;const tg=tc.getContext('2d'),im=tg.createImageData(FW,FW),out=new Uint32Array(im.data.buffer),{u,w,h}=FILLD,cs=[0,0,0,0],ws=[0,0,0,0],ks=[0,0,0,0],kind=v=>{if((v>>>24)<128)return 0;const r=v&255,g=v>>8&255,bl=v>>16&255;return g>r+12&&g>=bl?1:r>bl+15?2:3;};
-      for(let py=0;py<FW;py++){const fy=(oz+(py+0.5)/FP)/MR-0.5,j0=Math.max(0,Math.min(h-2,Math.floor(fy))),ty=Math.max(0,Math.min(1,fy-j0));
-        for(let px=0;px<FW;px++){const fx=(ox+(px+0.5)/FP)/MR-0.5,i0=Math.max(0,Math.min(w-2,Math.floor(fx))),tx=Math.max(0,Math.min(1,fx-i0)),b=j0*w+i0;
-          const c0=u[b];if(c0===u[b+1]&&c0===u[b+w]&&c0===u[b+w+1]){out[py*FW+px]=(c0>>>24)<128?0:c0;continue;}
-          cs[0]=c0;ws[0]=(1-tx)*(1-ty);cs[1]=u[b+1];ws[1]=tx*(1-ty);cs[2]=u[b+w];ws[2]=(1-tx)*ty;cs[3]=u[b+w+1];ws[3]=tx*ty;
-          for(let q=0;q<4;q++)ks[q]=kind(cs[q]);
-          let bk=0,bw=-1;for(let q=0;q<4;q++){let sw=0;for(let r=0;r<4;r++)if(ks[r]===ks[q])sw+=ws[r];if(sw>bw){bw=sw;bk=ks[q];}}
-          if(!bk){out[py*FW+px]=0;continue;}
-          let R=0,G=0,B=0;for(let q=0;q<4;q++)if(ks[q]===bk){const v=cs[q],wq=ws[q]/bw;R+=(v&255)*wq;G+=(v>>8&255)*wq;B+=(v>>16&255)*wq;}
-          out[py*FW+px]=(255<<24|(B&255)<<16|(G&255)<<8|(R&255))>>>0;}}
-      tg.putImageData(im,0,0);g.save();g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=true;g.drawImage(tc,0,0,GW,GW);g.restore();} // parks, camps and alleys
+      const {u,w,h}=FILLD,FP=PX,FW=CW*FP,PAD=4,GN=CW/MR+PAD*2,i0=ox/MR-PAD,j0=oz/MR-PAD,G2=GN*GN,kd=new Uint8Array(G2),kind=v=>{if((v>>>24)<128)return 0;const r=v&255,g=v>>8&255,bl=v>>16&255;return g>r+12&&g>=bl?1:r>bl+15?2:3;};
+      // for each kind of land: how much of it is around each cell, and its colour, softened over a few cells; every pixel then takes the strongest kind, so edges are smooth curves
+      const F=[];for(let q=0;q<4;q++)F.push([0,1,2,3].map(()=>new Float32Array(G2)));
+      for(let j=0;j<GN;j++)for(let i=0;i<GN;i++){const x=Math.max(0,Math.min(w-1,i0+i)),z=Math.max(0,Math.min(h-1,j0+j)),v=u[z*w+x],b=j*GN+i,k=kind(v),K=F[k];kd[b]=k;K[0][b]=1;K[1][b]=v&255;K[2][b]=v>>8&255;K[3][b]=v>>16&255;}
+      const KR=[0.4,0.24,0.06],tmp=new Float32Array(G2);for(const K of F)for(const A of K){for(const st of [1,GN]){tmp.set(A);for(let j=2;j<GN-2;j++)for(let i=2;i<GN-2;i++){const b=j*GN+i;A[b]=tmp[b]*KR[0]+(tmp[b-st]+tmp[b+st])*KR[1]+(tmp[b-2*st]+tmp[b+2*st])*KR[2];}}}
+      const tc=document.createElement('canvas');tc.width=tc.height=FW;const tg=tc.getContext('2d'),im=tg.createImageData(FW,FW),out=new Uint32Array(im.data.buffer);
+      for(let py=0;py<FW;py++){const fy=(py+0.5)/FP/MR-0.5+PAD,jj=Math.floor(fy),ty=fy-jj;for(let px=0;px<FW;px++){const fx=(px+0.5)/FP/MR-0.5+PAD,ii=Math.floor(fx),tx=fx-ii,b=jj*GN+ii,a0=(1-tx)*(1-ty),a1=tx*(1-ty),a2=(1-tx)*ty,a3=tx*ty,S_=A=>A[b]*a0+A[b+1]*a1+A[b+GN]*a2+A[b+GN+1]*a3;
+        let bk=0,bw=-1;for(let q=0;q<4;q++){const v=S_(F[q][0]);if(v>bw){bw=v;bk=q;}}if(!bk)continue;const K=F[bk];out[py*FW+px]=(255<<24|(S_(K[3])/bw&255)<<16|(S_(K[2])/bw&255)<<8|(S_(K[1])/bw&255))>>>0;}}
+      tg.putImageData(im,0,0);g.save();g.setTransform(1,0,0,1,0,0);g.drawImage(tc,0,0);g.restore();} // parks, camps and alleys
     for(const [k,f] of MAPD.green)if(polyHit(f)){g.fillStyle=k==='pitch'?'#5fa64a':k==='stad'?'#8a8d91':'#6fae48';pathOf(g,f,true);g.fill();}
     // the river
     g.fillStyle='#1d4f8a';g.beginPath();for(const r of MAPD.water)if(polyHit(r)){g.moveTo(r[0],r[1]);for(let i=2;i<r.length;i+=2)g.lineTo(r[i],r[i+1]);g.closePath();}g.fill('evenodd');
@@ -1077,55 +1125,47 @@ function makeG3(){
     // overpasses and bridges: a road deck up in the air, with railings, concrete sides (solid walls on the low part of a ramp) and pillars
     function wall(ax,az,a0,a1,bx,bz,b0,b1,c){const [r,gg,bb]=hexRGB(c).map(v=>v/255),L=hyp(bx-ax,bz-az);if(L<0.02)return;const nx=(bz-az)/L,nz=-(bx-ax)/L,base=pos.length/3;
       pos.push(ax,a0,az,bx,b0,bz,bx,b1,bz,ax,a1,az);for(let k=0;k<4;k++){nor.push(nx,0,nz);col.push(r,gg,bb);uv.push(0.02,0.02);}idx.push(base,base+2,base+1,base,base+3,base+2);}
-    const dmap=new Map(),inOther=(x,z,h,e)=>gget(HGRID,x,z,16).some(g=>{if(g.e===e)return false;const c=closestOnSeg(x,z,g.ax,g.az,g.bx,g.bz);return hyp(c[0]-x,c[1]-z)<g.hw-0.4&&Math.abs(lerp(g.ha,g.hb,c[2])-h)<1.2;});
-    for(const e of deck){const hw=deckHW(e);if(!e.Lo){e.Lo=offLine(e,-hw);e.Ro=offLine(e,hw);e.Li=offLine(e,-hw+0.25);e.Ri=offLine(e,hw-0.25);}
-      const m=deckMat(e);let D_=dmap.get(m);if(!D_)dmap.set(m,D_={p:[],u:[],i:[]});const L=e.Lo,Rr=e.Ro;
-      for(let k=0;k<e.p.length-1;k++){const a=e.p[k],b=e.p[k+1],mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;if(mx<ox||mx>=ox+CW||mz<oz||mz>=oz+CW)continue;
-        const h0=e.ph[k]+0.06,h1=e.ph[k+1]+0.06,v0=e.arc[k]/12,v1=e.arc[k+1]/12,base=D_.p.length/3,i0=k*2,i1=k*2+2;
-        D_.p.push(L[i0],h0,L[i0+1],Rr[i0],h0,Rr[i0+1],Rr[i1],h1,Rr[i1+1],L[i1],h1,L[i1+1]);D_.u.push(0,v0,1,v0,1,v1,0,v1);D_.i.push(base,base+1,base+2,base,base+2,base+3);
-        if(h0<0.2&&h1<0.2)continue;
-        const hm=(e.ph[k]+e.ph[k+1])/2,mid=S_=>inOther((S_[i0]+S_[i1])/2,(S_[i0+1]+S_[i1+1])/2,hm,e); // where two decks merge, no wall across the road
-        for(const S_ of [L,Rr])if(!mid(S_))wall(S_[i0],S_[i0+1],h0<CLEAR?0:h0-1.1,h0,S_[i1],S_[i1+1],h1<CLEAR?0:h1-1.1,h1,'#a3a7ad');
-        if(e.ph[k]>1.2||e.ph[k+1]>1.2)for(const S_ of [e.Li,e.Ri])if(!mid(S_))wall(S_[i0],S_[i0+1],h0,h0+0.95,S_[i1],S_[i1+1],h1,h1+0.95,'#d5d8dc');}}
+    const RP=[],RC=[],RI=[],inTile=(x,z)=>x>=ox&&x<ox+CW&&z>=oz&&z<oz+CW,rgb=new Map(),RGB=c=>{let v=rgb.get(c);if(!v)rgb.set(c,v=hexRGB(c).map(q=>q/255));return v;};
+    if(!RSG.size){EDGES.forEach((e,i)=>e.id_=i);roadGrid();}
+    const lay=Q_=>{for(const q of Q_.out){if(!inTile(q.x,q.z))continue;const b=RP.length/3,c=RGB(q.c);RP.push(...q.v);RC.push(...c,...c,...c,...c);RI.push(b,b+1,b+2,b,b+2,b+3);}
+      for(const w of Q_.walls)if(inTile((w[0]+w[4])/2,(w[1]+w[5])/2))wall(...w);};
+    for(const e of deck)lay(e.RQ||(e.RQ=roadPieces(e,e.RL=roadLine(e,e.p))));
     // every street on the ground: the same sharp road surface as the overpasses (the blurry ground picture is only a backstop underneath)
     // a street stops at the kerb of the street it crosses, and the crossing itself gets its own patch, so no lines or sidewalks run across it
     const isX=n=>(n.h||0)<=0.05&&n.adj.filter(a=>!a.e.raised).length>=3;
     const trimAt=(e,v)=>{const n=NODES[v];if(!isX(n))return 0;let m=0;for(const a of n.adj)if(a.e!==e&&!a.e.raised)m=Math.max(m,a.e.w/2+0.2);return Math.min(m,e.len*0.45);};
     const trimmed=e=>{if(e.GP)return e.GP;const t0=trimAt(e,e.a),t1=trimAt(e,e.b),P=e.p,arc=[0];for(let i=1;i<P.length;i++)arc.push(arc[i-1]+hyp(P[i].x-P[i-1].x,P[i].z-P[i-1].z));const T_=arc[arc.length-1],s1=T_-t1,at=d=>{let k=0;while(k<P.length-2&&arc[k+1]<d)k++;const f=Math.max(0,Math.min(1,(d-arc[k])/((arc[k+1]-arc[k])||1)));return{x:lerp(P[k].x,P[k+1].x,f),z:lerp(P[k].z,P[k+1].z,f)};};
       const out=[at(t0)];for(let i=1;i<P.length-1;i++)if(arc[i]>t0+0.3&&arc[i]<s1-0.3)out.push(P[i]);out.push(at(s1));e.GP={p:out,t0,t1,v0:t0};return e.GP;};
-    let gi=0;
-    for(const e of ground){const hw=deckHW(e),G=trimmed(e);if(!G.L){const f={p:G.p};G.L=offLine(f,-hw);G.R=offLine(f,hw);}
-      const m=deckMat(e);let D_=dmap.get(m);if(!D_)dmap.set(m,D_={p:[],u:[],i:[]});const P=G.p,L=G.L,Rr=G.R,y=0.025+(gi++%3)*0.005+(e.c===0||e.c===7?0.015:0);let v=G.v0;
-      for(let k=0;k<P.length-1;k++){const a=P[k],b=P[k+1],sl=hyp(b.x-a.x,b.z-a.z),mx=(a.x+b.x)/2,mz=(a.z+b.z)/2,v0=v/12,v1=(v+sl)/12;v+=sl;if(mx<ox||mx>=ox+CW||mz<oz||mz>=oz+CW)continue;
-        const base=D_.p.length/3,i0=k*2,i1=k*2+2;
-        D_.p.push(L[i0],y,L[i0+1],Rr[i0],y,Rr[i0+1],Rr[i1],y,Rr[i1+1],L[i1],y,L[i1+1]);D_.u.push(0,v0,1,v0,1,v1,0,v1);D_.i.push(base,base+1,base+2,base,base+2,base+3);}}
-    const flatPoly=(P,y,c)=>{const [r,gg,bb]=hexRGB(c).map(v=>v/255),base=pos.length/3,n=P.length/2;for(let t=0;t<n;t++){pos.push(P[t*2],y,P[t*2+1]);nor.push(0,1,0);col.push(r,gg,bb);uv.push(0.02,0.02);}
-      for(let t=1;t<n-1;t++){const ax=P[0],az=P[1],bx=P[t*2],bz=P[t*2+1],cx=P[t*2+2],cz=P[t*2+3];if((bx-ax)*(cz-az)-(bz-az)*(cx-ax)<0)idx.push(base,base+t,base+t+1);else idx.push(base,base+t+1,base+t);}};
+    for(const e of ground){if(!e.RQ){const G=trimmed(e);e.RQ=roadPieces(e,roadLine(e,G.p,G.t0>0,G.t1>0));}lay(e.RQ);}
+    const flatPoly=(P,y,c)=>{const q=RGB(c),b=RP.length/3,n=P.length/2;for(let t=0;t<n;t++){RP.push(P[t*2],y,P[t*2+1]);RC.push(...q);}for(let t=1;t<n-1;t++)RI.push(b,b+t,b+t+1);};
     const disc=(x,z,r,y,c)=>{const P=[];for(let t=0;t<14;t++){const a=t/14*Math.PI*2;P.push(x+Math.cos(a)*r,z+Math.sin(a)*r);}flatPoly(P,y,c);};
     const hull=pts=>{pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),lo=[],up=[];
       for(const q of pts){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],q)<=0)lo.pop();lo.push(q);}
       for(let t=pts.length-1;t>=0;t--){const q=pts[t];while(up.length>=2&&cr(up[up.length-2],up[up.length-1],q)<=0)up.pop();up.push(q);}
       lo.pop();up.pop();return lo.concat(up);};
+    // forks up on a bridge: solid deck under the point where the roads part
+    for(const n of NODES){if(!((n.h||0)>0.5)||n.adj.length<3||!inTile(n.x,n.z))continue;const H=[],v=NODES.indexOf(n);for(const a of n.adj){if(!a.e.raised)continue;const d=endDir(a.e,a.e.a===v),w=deckHW(a.e)-0.9;H.push([n.x-d.z*w,n.z+d.x*w],[n.x+d.z*w,n.z-d.x*w]);}
+      if(H.length>=4){const hp=hull(H);if(hp.length>=3)flatPoly(hp.flat(),n.h-0.35,n.adj.every(a=>isFw(a.e))?KFW:KST);}}
     for(let ni=0;ni<NODES.length;ni++){const n=NODES[ni];if(n.x<ox||n.x>=ox+CW||n.z<oz||n.z>=oz+CW||(n.h||0)>0.05)continue;const A=n.adj.filter(a=>!a.e.raised);if(!A.length)continue;
       const fw=A.some(a=>a.e.c===0||a.e.c===7),mh=Math.max(...A.map(a=>deckHW(a.e))),mw=Math.max(...A.map(a=>a.e.w));
-      disc(n.x,n.z,mh,0.012,fw?'#8d9096':'#cfcabc'); // fills the outside of bends and corners
-      if(A.length<3){disc(n.x,n.z,mw/2,0.018,'#52565f');continue;}
+      disc(n.x,n.z,mh,0.012,fw?KFW:KST); // fills the outside of bends and corners
+      if(A.length<3){disc(n.x,n.z,mw/2,YA,ASPH);continue;}
       const H=[],cw=[];
       for(const a of A){const e=a.e,G=trimmed(e),atA=e.a===ni,end=atA?G.p[0]:G.p[G.p.length-1],nxt=atA?G.p[1]:G.p[G.p.length-2],l=hyp(nxt.x-end.x,nxt.z-end.z)||1,ux=(nxt.x-end.x)/l,uz=(nxt.z-end.z)/l,w=e.w/2+0.05;
         H.push([end.x-uz*w,end.z+ux*w],[end.x+uz*w,end.z-ux*w]);cw.push({e,x:end.x,z:end.z,ux,uz});}
-      H.push([n.x,n.z]);const hp=hull(H);if(hp.length>=3)flatPoly(hp.flat(),0.05,'#52565f');
+      H.push([n.x,n.z]);const hp=hull(H);if(hp.length>=3)flatPoly(hp.flat(),YA,ASPH);
       if(fw||A.some(a=>a.e.len<16))continue;
       for(const d of cw){const e=d.e,cx=d.x+d.ux*1.6,cz=d.z+d.uz*1.6;
-        for(let sv=-e.w/2+0.6;sv<e.w/2-0.4;sv+=1.2){const x=cx-d.uz*sv,z=cz+d.ux*sv,ax=d.ux*1.1,az=d.uz*1.1,bx=-d.uz*0.3,bz=d.ux*0.3;
-          flatPoly([x-ax-bx,z-az-bz,x+ax-bx,z+az-bz,x+ax+bx,z+az+bz,x-ax+bx,z-az+bz],0.055,'#ececec');}}}
+        for(let sv=-e.w/2+0.6;sv<e.w/2-0.4;sv+=1.2){const x=cx-d.uz*sv,z=cz+d.ux*sv,ax=d.ux*1.1,az=d.uz*1.1,bx=-d.uz*0.3,bz=d.ux*0.3;if(onOther(e,x-ax,z-az,0,0.2)||onOther(e,x+ax,z+az,0,0.2))continue;
+          flatPoly([x-ax-bx,z-az-bz,x+ax-bx,z+az-bz,x+ax+bx,z+az+bz,x-ax+bx,z-az+bz],YP,'#ececec');}}}
     // shadows of the overpasses (the sun is in the south-west)
     {const sp=[],si=[];
-      for(const e of deck)for(let k=0;k<e.p.length-1;k++){const a=e.p[k],b=e.p[k+1],mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;if(mx<ox||mx>=ox+CW||mz<oz||mz>=oz+CW)continue;const h0=e.ph[k],h1=e.ph[k+1];if((h0+h1)/2<1.2)continue;
-        const l=hyp(b.x-a.x,b.z-a.z)||1,nx=-(b.z-a.z)/l*(e.w/2+1),nz=(b.x-a.x)/l*(e.w/2+1),ax=a.x+h0*0.3,az=a.z-h0*0.25,bx=b.x+h1*0.3,bz=b.z-h1*0.25,base=sp.length/3;
-        sp.push(ax-nx,0.08,az-nz,ax+nx,0.08,az+nz,bx+nx,0.08,bz+nz,bx-nx,0.08,bz-nz);si.push(base,base+1,base+2,base,base+2,base+3);}
+      for(const e of deck){const {P,N,W,h}=e.RL,o=e.w/2+1;for(let k=0;k<P.length-1;k++){const a=P[k],b=P[k+1],h0=h[k],h1=h[k+1];if(!inTile((a.x+b.x)/2,(a.z+b.z)/2)||(h0+h1)/2<1.2)continue;
+        const c=(i,sd)=>sp.push(P[i].x+h[i]*0.3+N[i].x*W[i]*o*sd,0.08,P[i].z-h[i]*0.25+N[i].z*W[i]*o*sd),base=sp.length/3;c(k,-1);c(k,1);c(k+1,1);c(k+1,-1);si.push(base,base+1,base+2,base,base+2,base+3);}}
       if(si.length){const sg=new T.BufferGeometry();sg.setAttribute('position',new T.Float32BufferAttribute(sp,3));sg.setIndex(si);grp.add(new T.Mesh(sg,SHADM));}}
-    for(const [m,D_] of dmap){if(!D_.i.length)continue;const gg=new T.BufferGeometry(),n=[];for(let i=0;i<D_.p.length;i+=3)n.push(0,1,0);
-      gg.setAttribute('position',new T.Float32BufferAttribute(D_.p,3));gg.setAttribute('uv',new T.Float32BufferAttribute(D_.u,2));gg.setAttribute('normal',new T.Float32BufferAttribute(n,3));gg.setIndex(D_.i);grp.add(new T.Mesh(gg,m));}
+    if(RI.length){for(let i=0;i<RI.length;i+=3){const a=RI[i]*3,b=RI[i+1]*3,c=RI[i+2]*3;if((RP[b+2]-RP[a+2])*(RP[c]-RP[a])-(RP[b]-RP[a])*(RP[c+2]-RP[a+2])<0){const t=RI[i+1];RI[i+1]=RI[i+2];RI[i+2]=t;}} // every face looks up, or it renders black
+      const gg=new T.BufferGeometry(),n=new Float32Array(RP.length);for(let i=1;i<n.length;i+=3)n[i]=1;
+      gg.setAttribute('position',new T.Float32BufferAttribute(RP,3));gg.setAttribute('color',new T.Float32BufferAttribute(RC,3));gg.setAttribute('normal',new T.BufferAttribute(n,3));gg.setIndex(RI);grp.add(new T.Mesh(gg,ROADM));}
     for(const q of PILLARS)if(q.x>=ox&&q.x<ox+CW&&q.z>=oz&&q.z<oz+CW)box(q.x-0.8,0,q.z-0.8,q.x+0.8,q.top,q.z+0.8,'#9a9ea5');
     // things standing on the empty land: trees, benches, tents, fire barrels, carts, dumpsters, trash bags
     function rbox(x,z,a,w,l,y0,y1,c){const ux=Math.sin(a)*l/2,uz=Math.cos(a)*l/2,vx=Math.cos(a)*w/2,vz=-Math.sin(a)*w/2;prism([x-ux-vx,z-uz-vz,x+ux-vx,z+uz-vz,x+ux+vx,z+uz+vz,x-ux+vx,z-uz+vz],y0,y1,c,false);}
@@ -1241,7 +1281,7 @@ function render(dt){
   for(const c of cars){const m=c.mesh;if(!m)continue;const cy=c.y>0.01?c.y+0.06:0;m.position.set(c.x,c.T.boat?Math.sin(lightT*2.2+c.id*9)*0.08:c.sink>0?-c.sink*0.9:cy,c.z);m.rotation.y=c.a;
     if(c.T.boat)m.rotation.x=-clamp((c.vF||0)/70,0,0.12);
     const sp=carSpeed(c);m.rotation.z=clamp((c.vS||0)*0.012,-0.08,0.08);
-    if(c.blob){c.blob.position.set(c.x,cy+0.03,c.z);c.blob.rotation.y=c.a;}
+    if(c.blob){c.blob.position.set(c.x,cy+0.075,c.z);c.blob.rotation.y=c.a;}
     if((c.T.boat||c.sand)&&sp>(c.T.boat?5:7)&&isNear(c,90)){c.wt-=dt;if(c.wt<=0){const f=fwd(c),bx=c.x-f.x*c.T.l*0.5,bz=c.z-f.z*c.T.l*0.5;
       if(c.T.boat){c.wt=0.04;T3.burst(bx,0.3,bz,2,['#ffffff','#d8f0ff'],2);}else{c.wt=0.06;T3.smoke(bx,0.4,bz,pick(['#d9b26a','#c9a25a','#e6c88a']));}}}
     if(!c.T.boat&&!c.sand&&Math.abs(c.vS||0)>4.5&&sp>6&&isNear(c,80)){c.skidT-=dt;if(c.skidT<=0){c.skidT=0.03;const f=fwd(c);for(const s of [-1,1])T3.skid(c.x-f.x*c.T.l*0.35+f.z*s*c.T.w*0.4,c.z-f.z*c.T.l*0.35-f.x*s*c.T.w*0.4,c.a,cy);}}
@@ -1436,7 +1476,7 @@ let idleA=0;
 function idleCam(dt){ // title screen: slow fly over the city
   if(!G3||!G3.renderer)return;idleA+=dt*0.05;const cx=START.x+Math.sin(idleA)*150,cz=START.z+Math.cos(idleA*0.8)*150;ensureChunks(cx,cz);if(meshQ.length){const ch=meshQ.shift();if(!ch.mesh)G3.chunkMesh(ch);}
   G3.camera.position.set(cx,60,cz+50);G3.camera.lookAt(cx,0,cz);G3.stepParts(dt);
-  for(const c of cars){if(c.mesh){c.mesh.position.set(c.x,0,c.z);c.mesh.rotation.y=c.a;}if(c.blob){c.blob.position.set(c.x,0.03,c.z);c.blob.rotation.y=c.a;}}
+  for(const c of cars){if(c.mesh){c.mesh.position.set(c.x,c.y||0,c.z);c.mesh.rotation.y=c.a;}if(c.blob){c.blob.position.set(c.x,(c.y||0)+0.075,c.z);c.blob.rotation.y=c.a;}}
   G3.renderer.render(G3.scene,G3.camera);
 }
 
