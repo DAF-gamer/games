@@ -21,6 +21,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#87b6d8;color:#fff;fon
 #stars i.on{background:var(--acc)}
 #stars.flash i.on{animation:blink .4s steps(1) infinite}
 @keyframes blink{50%{background:#fff3}}
+#calm{position:fixed;right:186px;top:48px;font-family:PX;font-size:14px;color:#5be36b;text-shadow:3px 3px 0 #000}#calm.soon{color:#ff4a3d}
 #hp{position:fixed;left:14px;top:62px;width:150px;height:14px;border:3px solid #000;background:#0006}
 #hp i{display:block;height:100%;background:var(--good)}
 #hp.low i{background:var(--bad);animation:blink .4s steps(1) infinite}
@@ -60,7 +61,7 @@ button.pri{background:var(--acc);color:#000;box-shadow:4px 4px 0 #a06a00}
 #tpause{position:fixed;left:max(10px,env(safe-area-inset-left));top:96px;pointer-events:auto;width:50px;height:44px;padding:0;font-size:14px}
 body.touch #hint{display:none}
 @media (max-width:700px),(max-height:500px){
- #map{width:110px;height:110px} #stars{right:132px} #stars i{width:18px;height:18px}
+ #map{width:110px;height:110px} #stars{right:132px} #calm{right:132px;top:38px;font-size:10px} #stars i{width:18px;height:18px}
  #cash{font-size:14px} #time{top:34px;font-size:9px} #hp{top:50px;width:110px} #hplbl{top:48px;left:130px}
  #msg{font-size:16px} #msg small{font-size:20px} h1{font-size:26px} .panel{padding:12px}
 }
@@ -189,7 +190,7 @@ window.FSArcade={here:HERE,phone:PHONE,shown:shown,GAMES:GAMES,strip:strip,likeB
 <canvas id="gl"></canvas>
 <div id="hud" class="hidden">
   <div id="cash">$0</div><div id="time">0:00</div><div id="hp"><i></i></div><div id="hplbl">CAR</div>
-  <div id="stars"><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="stars"><i></i><i></i><i></i><i></i><i></i></div><div id="calm" class="hidden"></div>
   <canvas id="map" width="160" height="160"></canvas>
   <div id="msg"></div>
   <div id="bust" class="hidden"><b>GETTING BUSTED! DRIVE!</b><i></i></div>
@@ -687,6 +688,7 @@ function copSees(){ // any cop with a clear view of the player?
   return false;
 }
 function addHeat(n,needWitness,callChance){
+  if(S.calm>0)return; // nothing counts against you during the head start
   if(needWitness&&!S.seen&&!(rnd()<(callChance||0)))return;
   if(n<0.5){if(S.t-(S.smallT||-9)<2)return;S.smallT=S.t;}
   const before=stars();n/=1+0.6*before;S.heat=Math.min(5.99,before===0&&n>=0.25?Math.max(1,S.heat+n):S.heat+n);if(S.starAt&&stars()>before)S.starAt.push(stars()+'@'+Math.round(S.t));S.unseen=0;S.lkp={x:px(),z:pz()};
@@ -720,13 +722,14 @@ function newGame(){
   for(const d of DOCKS){const bt=makeCarObj('boat',d.x,d.z,d.a);bt.dock=true;} // boats waiting by the river banks
   for(let k=0;k<40;k++)spawnPed(true);
   for(let k=0;k<6;k++)spawnCash();
-  // you start with 1 star: two police cars are already on their way
-  S.heat=1;S.maxStars=1;S.lkp={x:player.x,z:player.z};
-  for(let k=0;k<2;k++)spawnCop('chase');
-  spawnCop('patrol');
+  // a head start: no cops at all until the countdown runs out (see copsCome)
+  S.calm=HEADSTART;S.lkp={x:player.x,z:player.z};
   camP.x=player.x;camP.z=player.z;camP.zoom=1;
-  msg('THE COPS ARE COMING!',TOUCH?'Steal a car and get out of here':'Steal a car (E) and get out of here','#ff4a3d',3.5);sfx('star');
+  msg('GET A HEAD START!',TOUCH?'Steal a car before the cops come':'Steal a car (E) before the cops come','#5be36b',3.5);
 }
+const HEADSTART=30; // seconds before the cops come after you
+// the head start is over: 1 star, and two police cars are on their way
+function copsCome(){S.calm=0;if(S.heat<1){S.heat=1;for(let k=0;k<2;k++)spawnCop('chase');spawnCop('patrol');}S.maxStars=Math.max(1,S.maxStars);if(S.starAt)S.starAt.push('1@'+Math.round(S.t));msg('THE COPS ARE COMING!','They will not stop looking for you','#ff4a3d',3);sfx('star');}
 const TRAFFIC=7; // how many ordinary cars drive around you
 function spawnTraffic(any){
   for(let t=0;t<8;t++){const s=pickEdgePt(any?25:90,any?170:150);if(!s)continue;const c=carOnEdge(s.e.mall?'bus':pick(CIV),s,'civ');if(!c)continue;
@@ -977,7 +980,8 @@ function update(dt){
   S.seenT-=dt;if(S.seenT<=0){S.seenT=0.2;S.seen=stars()>0?copSees():copSees();if(S.seen)S.lkp={x:px(),z:pz()};}
   // no escape: the cops always know where you are, and the heat only goes up (about one star every 3 minutes on its own)
   S.lkp={x:px(),z:pz(),y:py()};S.unseen=0;
-  const st0=stars();S.heat=Math.min(5.99,S.heat+dt*0.006);
+  if(S.calm>0){S.calm-=dt;if(S.calm<=0||S.heat>=1)copsCome();}
+  const st0=stars();if(!(S.calm>0))S.heat=Math.min(5.99,S.heat+dt*0.006);
   if(stars()>st0){const n=stars();S.maxStars=Math.max(S.maxStars,n);sfx('star');if(S.starAt)S.starAt.push(n+'@'+Math.round(S.t));
     msg(n+' STARS'+(n>=5?' MAX HEAT!':''),['','','More cops coming','Road blocks ahead!','Helicopter up!','Armored trucks!'][n],'#ffd21f',2);}
   // busting: stopped next to cops
@@ -1027,7 +1031,7 @@ function manageCrowd(dt){
   while(people.filter(p=>p.role==='ped').length<30)if(!spawnPed(false))break;
   for(let k=0;k<6&&cars.filter(c=>c.driver==='civ').length<TRAFFIC;k++)spawnTraffic(false);
   // cops: how many hunt you depends on your stars
-  const want=[2,3,5,7,8,10][st];
+  const want=S.calm>0?0:[2,3,5,7,8,10][st];
   const cops=cars.filter(c=>c.T.police&&!c.T.boat&&c.driver==='cop'&&(!c.ai||c.ai.mode!=='block')).length+people.filter(p=>p.role==='cop').length;
   S.spawnT-=0.5;
   if(cops<want&&S.spawnT<=0){spawnCop(st?'chase':'patrol');S.spawnT=st?2.2:6;}
@@ -1631,6 +1635,7 @@ function updateHUD(dt){
   msgT-=dt;if(msgT<=0)$('#msg').style.opacity=0;
   $('#cash').textContent='$'+S.cash;$('#time').textContent=fmtT(S.t);
   const st=stars(),si=$('#stars').children;for(let i=0;i<5;i++)si[i].className=i<st?'on':'';
+  const cd=$('#calm'),left=S.calm>0?Math.ceil(S.calm):0;cd.classList.toggle('hidden',!left);if(left){cd.textContent='COPS IN '+left;cd.classList.toggle('soon',left<=5);}
   $('#stars').classList.toggle('flash',st>0&&!S.seen&&S.unseen>1);
   const pc=pcar();$('#hp').classList.toggle('hidden',!pc);$('#hplbl').classList.toggle('hidden',!pc);
   if(pc){const f=pc.hp/pc.T.hp;$('#hp i').style.width=Math.max(0,f*100)+'%';$('#hp').classList.toggle('low',f<0.3);$('#hplbl').textContent=pc.fire>0?'ON FIRE!':pc.sink?'SINKING!':pc.type==='copboat'?'POLICE BOAT':pc.type.toUpperCase();}
