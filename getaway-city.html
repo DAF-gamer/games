@@ -77,7 +77,7 @@ var GAMES=[
  {id:'high-command',name:'High Command',u:'2026-12-30',genre:'Real-time strategy',c:'#5fa8e8',d:'Lead a nation to war and conquer the map.'},
  {id:'fourth-and-goal',name:'Fourth & Goal',u:'2026-12-30',genre:'Football',c:'#ffcc33',d:'Quarterback a team through a season and the playoffs.'},
  {id:'sled-rush',name:'Sled Rush',u:'2026-12-30',genre:'Sledding',c:'#7ec8f0',d:'Race down a snowy mountain, through tunnels into ever harder valleys.'},
- {id:'getaway-city',name:'Getaway City',u:'2026-12-30',genre:'Police chase',c:'#ff4a3d',d:'Steal a car and outrun the cops through downtown Minneapolis.'}];
+ {id:'getaway-city',name:'Getaway City',u:'2026-12-31',genre:'Police chase',c:'#ff4a3d',d:'Steal a car and outrun the cops through downtown Minneapolis.'}];
 function get(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v&&typeof v==='object'?v:d}catch(e){return d}}
 function put(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -1819,7 +1819,7 @@ function endRun(quit){
   if(quit){title();return;}
   setTimeout(()=>{openOv(`<div class="panel"><h2 style="color:${S.kind==='BUSTED'?'#4cc4ff':'#ff4a3d'}">${S.kind}!</h2><p>${S.why}</p>
   <p class="stats">CASH $${S.cash}<br>TIME ${fmtT(S.t)}<br>TOP HEAT ${S.maxStars} STAR${S.maxStars===1?'':'S'}<br>CARS STOLEN ${S.steals}</p>${nb?'<p style="color:#ffd21f">NEW BEST!</p>':''}
-  <div class="row"><button class="pri" id="again">Play again</button><button id="ttl">Title</button></div></div>`);
+  <div class="row"><button class="pri" id="again">Play again</button><button id="ttl">Title</button></div>${window.FSArcade?FSArcade.strip():''}</div>`);
   $('#again').onclick=()=>{hideOv();newGame();};$('#ttl').onclick=title;},1200);
 }
 

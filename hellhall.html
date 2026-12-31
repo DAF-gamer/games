@@ -116,7 +116,7 @@ var GAMES=[
  {id:'high-command',name:'High Command',u:'2026-12-30',genre:'Real-time strategy',c:'#5fa8e8',d:'Lead a nation to war and conquer the map.'},
  {id:'fourth-and-goal',name:'Fourth & Goal',u:'2026-12-30',genre:'Football',c:'#ffcc33',d:'Quarterback a team through a season and the playoffs.'},
  {id:'sled-rush',name:'Sled Rush',u:'2026-12-30',genre:'Sledding',c:'#7ec8f0',d:'Race down a snowy mountain, through tunnels into ever harder valleys.'},
- {id:'getaway-city',name:'Getaway City',u:'2026-12-30',genre:'Police chase',c:'#ff4a3d',d:'Steal a car and outrun the cops through downtown Minneapolis.'}];
+ {id:'getaway-city',name:'Getaway City',u:'2026-12-31',genre:'Police chase',c:'#ff4a3d',d:'Steal a car and outrun the cops through downtown Minneapolis.'}];
 function get(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v&&typeof v==='object'?v:d}catch(e){return d}}
 function put(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
