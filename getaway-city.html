@@ -57,7 +57,7 @@ button.pri{background:var(--acc);color:#000;box-shadow:4px 4px 0 #a06a00}
 .lb input{width:128px;font-family:PX;font-size:26px;text-align:center;text-transform:uppercase;letter-spacing:6px;padding:8px 0 8px 6px;margin:3px;border:3px solid #fff;border-radius:0;background:#000;color:var(--acc);-webkit-user-select:text;user-select:text;vertical-align:middle}
 .lb input:focus{outline:3px solid var(--acc)}.lb .bad{color:#ff8a80}.lb .me{color:var(--acc)}
 .lb ol{list-style:none;margin:8px 0 2px;padding:0;font-family:PX;font-size:11px}.lb li{display:flex;gap:12px;padding:5px 6px}.lb li:nth-child(odd){background:#ffffff0d}
-.lb li i{font-style:normal;width:28px;text-align:right;color:#a9b8cf}.lb li b{font-weight:400;flex:1;text-align:left}.lb li.me i{color:inherit}
+.lb li i{font-style:normal;width:28px;text-align:right;color:#a9b8cf}.lb li b{font-weight:400;flex:1;text-align:left}.lb li.me i{color:inherit}.lb li em{font-style:normal;font-size:8px;color:#0b111b;background:#a9b8cf;padding:2px 4px 1px;margin-left:6px}
 /* touch controls */
 #tc{position:fixed;inset:0;pointer-events:none;z-index:20}
 #stick{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border:3px dashed #fff;background:#0003;display:none;align-items:center;justify-content:center}
@@ -1918,15 +1918,29 @@ async function lbCall(body){
   }finally{clearTimeout(t);}
 }
 function lbPretend(b){
-  let o=null;try{o=JSON.parse(localStorage.getItem('gcPretend')||'null');}catch(e){}
+  let o=null;try{o=JSON.parse(localStorage.getItem('gcPretend2')||'null');}catch(e){}
   const day=new Date().toDateString();
-  o=o||{n:{a:'CPU',b:'BOT',c:'ZIP',d:'MAX'},r:[['a','all',4200],['b','all',2400],['c','all',1200],['d','all',600],['b',day,1500],['d',day,600]]};
+  o=o||{n:{},r:[]};
   if(b&&b.do==='start')return {run:'pretend'};
   if(b){o.n[b.id]=b.name;for(const d of ['all',day]){const x=o.r.find(x=>x[0]===b.id&&x[1]===d);if(!x)o.r.push([b.id,d,b.score]);else x[2]=Math.max(x[2],b.score);}
-    try{localStorage.setItem('gcPretend',JSON.stringify(o));}catch(e){}}
+    try{localStorage.setItem('gcPretend2',JSON.stringify(o));}catch(e){}}
   const bd=d=>{const L=o.r.filter(x=>x[1]===d).sort((x,y)=>y[2]-x[2]).map(x=>({n:o.n[x[0]],s:x[2],t:x[0]})),i=b?L.findIndex(x=>x.t===b.id):-1;
     return {top:L.slice(0,10),me:i<0?undefined:{rank:i+1,s:L[i].s,next:L[i-1]||null}};};
   return {name:b&&b.name,tag:b&&b.id,day:bd(day),all:bd('all')};
+}
+// Computer rivals fill the empty places so there is always someone to chase. They are always marked CPU, live only in this page (the server
+// never sees them), and leave one by one as real players join: 10 real scores = no rivals. Random times: new every day for today, fixed for all time.
+const CPUS=['RAT','DOT','GUS','KIT','ZIP','MAX','JET','REX','VIN','ACE'],CPUKEEP=[2,5,0,7,4,9,1,6,3,8];
+function lbRivals(tab,k){
+  const rnd=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);h=Math.imul(h^h>>>15,2246822507);h=Math.imul(h^h>>>13,3266489909);return ((h^h>>>16)>>>0)/4294967296;};
+  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(Date.now());
+  return CPUKEEP.slice(0,Math.max(0,k)).map(i=>{const best=600*Math.pow(10,i/9)*(.88+.24*rnd('all'+CPUS[i])); // about 1 to 10 minutes
+    return {n:CPUS[i],s:Math.max(310,Math.floor(tab==='all'?best:best*(.4+.55*rnd(day+CPUS[i])))),cpu:1};});
+}
+function lbMix(b,tab){ // real scores + rivals, with the player's rank among everyone shown
+  const real=b.top.length,top=b.top.concat(lbRivals(tab,10-real)).sort((x,y)=>y.s-x.s||(x.cpu||0)-(y.cpu||0));let me=b.me;
+  if(me&&real<10){const w=lbWho(),p=w.list[w.cur],i=top.findIndex(r=>!r.cpu&&p&&r.t===p.tag);if(i>=0)me={rank:i+1,s:me.s,next:top[i-1]||null};}
+  return {top,me};
 }
 // every run takes a ticket at the start, so the server can tell that the time claimed has really passed
 function lbStart(){
@@ -1938,10 +1952,10 @@ function lbLoad(){if(AUTO)return;Promise.resolve().then(()=>lbCall()).then(j=>{i
 function lbBoard(){
   const el=$('#lbb');if(!el)return;const d=LB.data;
   if(!d||d.off){el.innerHTML=`<h3>LEADERBOARD</h3><p class="mut">${d?'The leaderboard is offline right now.':'Loading...'}</p>`;return;}
-  const w=lbWho(),mine=w.list.map(p=>p.tag),b=d[LB.tab],me=b.me;
+  const w=lbWho(),mine=w.list.map(p=>p.tag),b=lbMix(d[LB.tab],LB.tab),me=b.me;
   el.innerHTML=`<h3>LONGEST GETAWAYS${LB.file?' (PRETEND)':''}</h3><button data-tab="day" class="${LB.tab==='day'?'on':''}">Today</button><button data-tab="all" class="${LB.tab==='all'?'on':''}">All time</button>`
-    +(b.top.length?'<ol>'+b.top.map((r,i)=>`<li class="${mine[w.cur]&&r.t===mine[w.cur]?'me':''}"><i>${i+1}</i><b>${lb3(r.n)}</b><span>${fmtD(+r.s||0)}</span></li>`).join('')+'</ol>':'<p>Nobody yet. Be the first!</p>')
-    +(me?`<p class="me">You are #${+me.rank}${me.next?`. ${fmtD(me.next.s-me.s+1)} more beats ${lb3(me.next.n)}!`:'. Nobody is ahead of you!'}</p>`:'');
+    +(b.top.length?'<ol>'+b.top.map((r,i)=>`<li class="${mine[w.cur]&&r.t===mine[w.cur]?'me':''}"><i>${i+1}</i><b>${lb3(r.n)}${r.cpu?' <em>CPU</em>':''}</b><span>${fmtD(+r.s||0)}</span></li>`).join('')+'</ol>':'<p>Nobody yet. Be the first!</p>')
+    +(me?`<p class="me">You are #${+me.rank}${me.next?`. ${fmtD(me.next.s-me.s+1)} more beats ${lb3(me.next.n)}${me.next.cpu?' (CPU)':''}!`:'. Nobody is ahead of you!'}</p>`:'');
   for(const t of el.querySelectorAll('[data-tab]'))t.onclick=()=>{LB.tab=t.dataset.tab;lbBoard();};
 }
 function lbForm(){
