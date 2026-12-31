@@ -1262,7 +1262,11 @@ function makeG3(){
   const LAMPM=new T.MeshBasicMaterial({map:lampT,side:T.DoubleSide});LAMPM.userData.keep=true;let lampK=-1;
   function lamps(){const a=lightNow(0),b=lightNow(1),k=a*3+b;if(k===lampK)return;lampK=k;[a,b].forEach((s,i)=>['#ff3b30','#ffd21f','#38f06a'].forEach((c,q)=>{lampG.fillStyle=2-q===s?c:['#3a1512','#3a3210','#10351b'][q];lampG.fillRect(i*3+q,0,1,1);}));lampT.needsUpdate=true;}
   lamps();
-  function chunkMesh(ch){
+  // A tile is built bit by bit, so driving into a new part of the city never holds up the picture: every 'yield' is a place to stop until the next frame
+  function chunkMesh(ch){const g=ch.gen||chunkGen(ch);while(!g.next().done);ch.gen=null;}
+  function buildSome(ms){const t=performance.now();while(meshQ.length){const ch=meshQ[0];if(chunks.get(ckey(ch.ci,ch.cj))!==ch||ch.mesh){ch.gen=null;meshQ.shift();continue;}
+      if(!ch.gen)ch.gen=chunkGen(ch);do{if(ch.gen.next().done){ch.gen=null;meshQ.shift();return;}}while(performance.now()-t<ms);return;}}
+  function* chunkGen(ch){
     const ox=ch.ci*CW,oz=ch.cj*CW,rr=lrng(ch.ci,ch.cj,99),grp=new T.Group(),M_=30;
     const hit=(x0,z0,x1,z1)=>x1>=ox-M_&&x0<=ox+CW+M_&&z1>=oz-M_&&z0<=oz+CW+M_;
     const polyHit=f=>{let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(let i=0;i<f.length;i+=2){x0=Math.min(x0,f[i]);x1=Math.max(x1,f[i]);z0=Math.min(z0,f[i+1]);z1=Math.max(z1,f[i+1]);}return hit(x0,z0,x1,z1);};
@@ -1273,19 +1277,20 @@ function makeG3(){
       const {u,w,h}=FILLD,FP=PX,FW=CW*FP,PAD=4,GN=CW/MR+PAD*2,i0=ox/MR-PAD,j0=oz/MR-PAD,G2=GN*GN,kd=new Uint8Array(G2),kind=v=>{if((v>>>24)<128)return 0;const r=v&255,g=v>>8&255,bl=v>>16&255;return g>r+12&&g>=bl?1:r>bl+15?2:3;};
       // for each kind of land: how much of it is around each cell, and its colour, softened over a few cells; every pixel then takes the strongest kind, so edges are smooth curves
       const F=[];for(let q=0;q<4;q++)F.push([0,1,2,3].map(()=>new Float32Array(G2)));
-      for(let j=0;j<GN;j++)for(let i=0;i<GN;i++){const x=Math.max(0,Math.min(w-1,i0+i)),z=Math.max(0,Math.min(h-1,j0+j)),v=u[z*w+x],b=j*GN+i,k=kind(v),K=F[k];kd[b]=k;K[0][b]=1;K[1][b]=v&255;K[2][b]=v>>8&255;K[3][b]=v>>16&255;}
-      const KR=[0.4,0.24,0.06],tmp=new Float32Array(G2);for(const K of F)for(const A of K){for(const st of [1,GN]){tmp.set(A);for(let j=2;j<GN-2;j++)for(let i=2;i<GN-2;i++){const b=j*GN+i;A[b]=tmp[b]*KR[0]+(tmp[b-st]+tmp[b+st])*KR[1]+(tmp[b-2*st]+tmp[b+2*st])*KR[2];}}}
+      yield;for(let j=0;j<GN;j++)for(let i=0;i<GN;i++){const x=Math.max(0,Math.min(w-1,i0+i)),z=Math.max(0,Math.min(h-1,j0+j)),v=u[z*w+x],b=j*GN+i,k=kind(v),K=F[k];kd[b]=k;K[0][b]=1;K[1][b]=v&255;K[2][b]=v>>8&255;K[3][b]=v>>16&255;}
+      const KR=[0.4,0.24,0.06],tmp=new Float32Array(G2);for(const K of F)for(const A of K){yield;for(const st of [1,GN]){tmp.set(A);for(let j=2;j<GN-2;j++)for(let i=2;i<GN-2;i++){const b=j*GN+i;A[b]=tmp[b]*KR[0]+(tmp[b-st]+tmp[b+st])*KR[1]+(tmp[b-2*st]+tmp[b+2*st])*KR[2];}}}
       const tc=document.createElement('canvas');tc.width=tc.height=FW;const tg=tc.getContext('2d'),im=tg.createImageData(FW,FW),out=new Uint32Array(im.data.buffer);
-      for(let py=0;py<FW;py++){const fy=(py+0.5)/FP/MR-0.5+PAD,jj=Math.floor(fy),ty=fy-jj;for(let px=0;px<FW;px++){const fx=(px+0.5)/FP/MR-0.5+PAD,ii=Math.floor(fx),tx=fx-ii,b=jj*GN+ii,a0=(1-tx)*(1-ty),a1=tx*(1-ty),a2=(1-tx)*ty,a3=tx*ty,S_=A=>A[b]*a0+A[b+1]*a1+A[b+GN]*a2+A[b+GN+1]*a3;
+      for(let py=0;py<FW;py++){if(!(py&15))yield;const fy=(py+0.5)/FP/MR-0.5+PAD,jj=Math.floor(fy),ty=fy-jj;for(let px=0;px<FW;px++){const fx=(px+0.5)/FP/MR-0.5+PAD,ii=Math.floor(fx),tx=fx-ii,b=jj*GN+ii,a0=(1-tx)*(1-ty),a1=tx*(1-ty),a2=(1-tx)*ty,a3=tx*ty,S_=A=>A[b]*a0+A[b+1]*a1+A[b+GN]*a2+A[b+GN+1]*a3;
         let bk=0,bw=-1,ck=0,cw=-1;for(let q=0;q<4;q++){const v=S_(F[q][0]);if(v>bw){ck=bk;cw=bw;bw=v;bk=q;}else if(v>cw){cw=v;ck=q;}}
         const mx=cw>0.02?Math.min(1,0.5+(bw-cw)*4.5):1;if(!bk&&(mx===1||!ck))continue; // right on an edge the two colours mix, so it isn't jagged
         const col=(q,c)=>S_(F[q][c])/(q===bk?bw:cw),ch_=c=>!bk?col(ck,c):!ck||mx===1?col(bk,c):col(bk,c)*mx+col(ck,c)*(1-mx),al=!bk?1-mx:!ck&&mx<1?mx:1;
         out[py*FW+px]=((al*255&255)<<24|(ch_(3)&255)<<16|(ch_(2)&255)<<8|(ch_(1)&255))>>>0;}}
       tg.putImageData(im,0,0);g.save();g.setTransform(1,0,0,1,0,0);g.drawImage(tc,0,0);g.restore();} // parks, camps and alleys
-    for(const [k,f] of MAPD.green)if(polyHit(f)){g.fillStyle=k==='pitch'?'#5fa64a':k==='stad'?'#8a8d91':'#6fae48';pathOf(g,f,true);g.fill();}
+    yield;for(const [k,f] of MAPD.green)if(polyHit(f)){g.fillStyle=k==='pitch'?'#5fa64a':k==='stad'?'#8a8d91':'#6fae48';pathOf(g,f,true);g.fill();}
     // the river
     g.fillStyle='#1d4f8a';g.beginPath();for(const r of MAPD.water)if(polyHit(r)){g.moveTo(r[0],r[1]);for(let i=2;i<r.length;i+=2)g.lineTo(r[i],r[i+1]);g.closePath();}g.fill('evenodd');
     g.fillStyle='#3d78b8';for(let k=0;k<160;k++){const x=ox+rr()*CW,z=oz+rr()*CW;if(waterRaw(x,z))g.fillRect(x,z,3,0.5);}
+    yield;
     // roads: sidewalks under everything, then asphalt, then paint; bridges go on top
     const es=EDGES.filter(e=>hit(e.x0,e.z0,e.x1,e.z1)).sort((a,b)=>(a.br-b.br)||((b.c===0||b.c===7)-(a.c===0||a.c===7)));
     const ground=es.filter(e=>!e.raised),deck=es.filter(e=>e.raised);
@@ -1300,7 +1305,7 @@ function makeG3(){
       for(const e of list){const fw=e.c===0||e.c===7;g.strokeStyle=isDeck&&e.wet?'#9a9ea4':fw?'#8d9096':'#cfcabc';g.lineWidth=e.w+(fw?2:4.4);pathOf(g,edgeLine(e));g.stroke();}
       for(const e of list){g.strokeStyle='#3b3f46';g.lineWidth=e.w;pathOf(g,edgeLine(e));g.stroke();}
       for(const e of list)paint(e);};
-    draw(ground,false);
+    yield;draw(ground,false);yield;
     // crosswalks where three or more city streets meet
     g.fillStyle='#ececec';
     for(const n of NODES){if(n.x<ox-20||n.x>ox+CW+20||n.z<oz-20||n.z>oz+CW+20||n.adj.length<3)continue;if(n.adj.some(a=>a.e.c===0||a.e.c===7||a.e.raised))continue;if(n.adj.some(a=>a.e.len<16))continue; // tangled junctions with crossings close together get no zebra stripes
@@ -1311,7 +1316,7 @@ function makeG3(){
     // (drawn later as a see-through mesh, so they also fall across the highway surfaces)
     // paint shop pads
     for(const s of SHOPS){if(Math.abs(s.x-ox-CW/2)>CW||Math.abs(s.z-oz-CW/2)>CW)continue;g.save();g.translate(s.x,s.z);g.rotate(-s.a);g.fillStyle='#7a2fd1';g.fillRect(-8,-6,16,12);g.fillStyle='#ffd21f';for(let x=-8;x<8;x+=2)g.fillRect(x,4.8,1,1.2);g.restore();}
-    const gtex=new T.CanvasTexture(gc);gtex.magFilter=T.LinearFilter;gtex.minFilter=T.LinearMipmapLinearFilter;gtex.anisotropy=4;
+    yield;const gtex=new T.CanvasTexture(gc);gtex.magFilter=T.LinearFilter;gtex.minFilter=T.LinearMipmapLinearFilter;gtex.anisotropy=4;
     const gm=new T.Mesh(new T.PlaneGeometry(CW,CW),new T.MeshLambertMaterial({map:gtex}));gm.rotation.x=-Math.PI/2;gm.position.set(ox+CW/2,0,oz+CW/2);grp.add(gm);
     // see-through water on top of the river
     const wf=[];for(const r of MAPD.water)if(polyHit(r))wf.push(r);
@@ -1322,6 +1327,7 @@ function makeG3(){
       const at=new T.CanvasTexture(wcv);at.magFilter=T.LinearFilter;
       const wm=new T.Mesh(new T.PlaneGeometry(CW,CW),new T.MeshLambertMaterial({color:'#2f86d8',transparent:true,opacity:0.55,alphaMap:at,depthWrite:false}));
       wm.rotation.x=-Math.PI/2;wm.position.set(ox+CW/2,0.15,oz+CW/2);grp.add(wm);}
+    yield;
     // buildings: real outlines pushed up into blocks, one merged mesh per tile, with a pixel window texture
     const pos=[],nor=[],uv=[],col=[],idx=[];
     function box(x0,y0,z0,x1,y1,z1,c){prism([x0,z0,x1,z0,x1,z1,x0,z1],y0,y1,c,false);}
@@ -1381,7 +1387,7 @@ function makeG3(){
         quad([x-1.1,h+0.3,z+0.55],[x+1.1,h+0.3,z+0.55],[x+1.1,h+0.9,z-0.55],[x-1.1,h+0.9,z-0.55],0,0.88,0.47,'#24406e');}}
       if(!tall&&area>200&&r()<0.35){for(let k=0,ns=1+fl(r()*3);k<ns;k++){const q=spot(1.6,1.6,2);if(q)box(q[0]-0.8,h,q[1]-0.8,q[0]+0.8,h+0.4,q[1]+0.8,'#a9c7da');}} // skylights
     }
-    for(const b of BLD){const cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;if(cx<ox||cx>=ox+CW||cz<oz||cz>=oz+CW)continue;
+    for(const b of BLD){const cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;if(cx<ox||cx>=ox+CW||cz<oz||cz>=oz+CW)continue;yield;
       const r=lrng(b.id,7,3),c=b.kind==='shop'?'#5a2aa0':b.real>60?['#6f8aa3','#8e9aa8','#9fb0bf','#5d7590'][fl(r()*4)]:pal[fl(r()*pal.length)];
       const ROOFS=['#5b5e63','#77797c','#8f8b82','#6d6a64','#a29d92','#4d5157'],rcol=b.kind==='shop'?null:ROOFS[fl(r()*ROOFS.length)];
       prism(b.p,0,b.h,c,true,rcol);
@@ -1395,16 +1401,17 @@ function makeG3(){
       pos.push(ax,a0,az,bx,b0,bz,bx,b1,bz,ax,a1,az);for(let k=0;k<4;k++){nor.push(nx,0,nz);col.push(r,gg,bb);uv.push(0.02,0.02);}idx.push(base,base+2,base+1,base,base+3,base+2);}
     const RP=[],RC=[],RI=[],inTile=(x,z)=>x>=ox&&x<ox+CW&&z>=oz&&z<oz+CW,rgb=new Map(),RGB=c=>{let v=rgb.get(c);if(!v)rgb.set(c,v=hexRGB(c).map(q=>q/255));return v;};
     if(!RSG.size){EDGES.forEach((e,i)=>e.id_=i);roadGrid();}
+    yield;
     const NAMES=[];const lay=Q_=>{for(const q of Q_.names)if(inTile(q.x,q.z))NAMES.push(q);for(const q of Q_.out){if(!inTile(q.x,q.z))continue;const b=RP.length/3,c=RGB(q.c);RP.push(...q.v);RC.push(...c,...c,...c,...c);RI.push(b,b+1,b+2,b,b+2,b+3);}
       for(const w of Q_.walls)if(inTile((w[0]+w[4])/2,(w[1]+w[5])/2))wall(...w);};
-    for(const e of deck)lay(e.RQ||(e.RQ=roadPieces(e,e.RL=roadLine(e,e.p))));
+    for(const e of deck){lay(e.RQ||(e.RQ=roadPieces(e,e.RL=roadLine(e,e.p))));yield;}
     // every street on the ground: the same sharp road surface as the overpasses (the blurry ground picture is only a backstop underneath)
     // a street stops at the kerb of the street it crosses, and the crossing itself gets its own patch, so no lines or sidewalks run across it
     const isX=n=>(n.h||0)<=0.05&&n.adj.filter(a=>!a.e.raised).length>=3;
     const trimAt=(e,v)=>{const n=NODES[v];if(!isX(n))return 0;let m=0;for(const a of n.adj)if(a.e!==e&&!a.e.raised)m=Math.max(m,a.e.w/2+0.2);return Math.min(m,e.len*0.45);};
     const trimmed=e=>{if(e.GP)return e.GP;const t0=trimAt(e,e.a),t1=trimAt(e,e.b),P=e.p,arc=[0];for(let i=1;i<P.length;i++)arc.push(arc[i-1]+hyp(P[i].x-P[i-1].x,P[i].z-P[i-1].z));const T_=arc[arc.length-1],s1=T_-t1,at=d=>{let k=0;while(k<P.length-2&&arc[k+1]<d)k++;const f=Math.max(0,Math.min(1,(d-arc[k])/((arc[k+1]-arc[k])||1)));return{x:lerp(P[k].x,P[k+1].x,f),z:lerp(P[k].z,P[k+1].z,f)};};
       const out=[at(t0)];for(let i=1;i<P.length-1;i++)if(arc[i]>t0+0.3&&arc[i]<s1-0.3)out.push(P[i]);out.push(at(s1));e.GP={p:out,t0,t1,v0:t0};return e.GP;};
-    for(const e of ground){if(!e.RQ){const G=trimmed(e);e.RQ=roadPieces(e,roadLine(e,G.p,G.t0>0,G.t1>0));}lay(e.RQ);}
+    for(const e of ground){if(!e.RQ){const G=trimmed(e);e.RQ=roadPieces(e,roadLine(e,G.p,G.t0>0,G.t1>0));}lay(e.RQ);yield;}
     const flatPoly=(P,y,c)=>{const q=RGB(c),b=RP.length/3,n=P.length/2;for(let t=0;t<n;t++){RP.push(P[t*2],y,P[t*2+1]);RC.push(...q);}for(let t=1;t<n-1;t++)RI.push(b,b+t,b+t+1);};
     const disc=(x,z,r,y,c)=>{const P=[];for(let t=0;t<14;t++){const a=t/14*Math.PI*2;P.push(x+Math.cos(a)*r,z+Math.sin(a)*r);}flatPoly(P,y,c);};
     const hull=pts=>{pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),lo=[],up=[];
@@ -1412,15 +1419,15 @@ function makeG3(){
       for(let t=pts.length-1;t>=0;t--){const q=pts[t];while(up.length>=2&&cr(up[up.length-2],up[up.length-1],q)<=0)up.pop();up.push(q);}
       lo.pop();up.pop();return lo.concat(up);};
     // alleys: a plain strip of worn asphalt behind the buildings
-    for(const r of MAPD.alley||[]){if(!polyHit(r))continue;for(let i=2;i<r.length;i+=2){const l=hyp(r[i]-r[i-2],r[i+1]-r[i-1]);if(l<0.1)continue;const m=Math.ceil(l/8),nx=-(r[i+1]-r[i-1])/l*1.8,nz=(r[i]-r[i-2])/l*1.8;
+    for(const r of MAPD.alley||[]){if(!polyHit(r))continue;yield;for(let i=2;i<r.length;i+=2){const l=hyp(r[i]-r[i-2],r[i+1]-r[i-1]);if(l<0.1)continue;const m=Math.ceil(l/8),nx=-(r[i+1]-r[i-1])/l*1.8,nz=(r[i]-r[i-2])/l*1.8;
       for(let q=0;q<m;q++){const x0=lerp(r[i-2],r[i],q/m),z0=lerp(r[i-1],r[i+1],q/m),x1=lerp(r[i-2],r[i],(q+1)/m),z1=lerp(r[i-1],r[i+1],(q+1)/m);if(inTile((x0+x1)/2,(z0+z1)/2))flatPoly([x0+nx,z0+nz,x0-nx,z0-nz,x1-nx,z1-nz,x1+nx,z1+nz],0.02,'#5a5d62');}}}
     // light rail (Blue and Green Lines): rails set flat into a concrete strip in the street, on the bridge where the line crosses the river
-    for(const [br,r] of MAPD.lrt||[]){if(!polyHit(r))continue;for(let i=2;i<r.length;i+=2){const l=hyp(r[i]-r[i-2],r[i+1]-r[i-1]);if(l<0.05)continue;const m=Math.ceil(l/6),ux=(r[i]-r[i-2])/l,uz=(r[i+1]-r[i-1])/l;
+    for(const [br,r] of MAPD.lrt||[]){if(!polyHit(r))continue;yield;for(let i=2;i<r.length;i+=2){const l=hyp(r[i]-r[i-2],r[i+1]-r[i-1]);if(l<0.05)continue;const m=Math.ceil(l/6),ux=(r[i]-r[i-2])/l,uz=(r[i+1]-r[i-1])/l;
       for(let q=0;q<m;q++){const x0=lerp(r[i-2],r[i],q/m),z0=lerp(r[i-1],r[i+1],q/m),x1=lerp(r[i-2],r[i],(q+1)/m),z1=lerp(r[i-1],r[i+1],(q+1)/m);if(!inTile((x0+x1)/2,(z0+z1)/2))continue;const h0=br?surfAt(x0,z0,99):0,h1=br?surfAt(x1,z1,99):0;if(br&&(h0<0.5||h1<0.5))continue;
         const st=(a,b,y,c)=>{const C_=RGB(c),k=RP.length/3;RP.push(x0-uz*a,h0+y,z0+ux*a,x0-uz*b,h0+y,z0+ux*b,x1-uz*b,h1+y,z1+ux*b,x1-uz*a,h1+y,z1+ux*a);RC.push(...C_,...C_,...C_,...C_);RI.push(k,k+1,k+2,k,k+2,k+3);};
         st(-1.45,1.45,0.072,'#8f8e88');for(const o of [-0.75,0.75]){st(o-0.16,o+0.16,0.082,'#55565a');st(o-0.07,o+0.07,0.092,'#c3c8ce');}}}}
     // railway tracks: gravel bed, wooden ties, two raised steel rails; planks where a street crosses, a steel deck over the river
-    for(const r of RAILS){if(!polyHit(r))continue;let R_=railLines.get(r);
+    for(const r of RAILS){if(!polyHit(r))continue;yield;let R_=railLines.get(r);
       if(!R_){const n=r.length/2,arc=[0],N=[];for(let i=1;i<n;i++)arc.push(arc[i-1]+hyp(r[i*2]-r[i*2-2],r[i*2+1]-r[i*2-1]));
         const dir=i=>{const l=arc[i+1]-arc[i]||1;return[(r[i*2+2]-r[i*2])/l,(r[i*2+3]-r[i*2+1])/l];};
         for(let i=0;i<n;i++){const u=dir(Math.max(0,i-1)),v=dir(Math.min(n-2,i)),tx=u[0]+v[0],tz=u[1]+v[1],l=hyp(tx,tz)||1,k=1/Math.max(0.75,(tx*v[0]+tz*v[1])/l);N.push(-tz/l*k,tx/l*k);}
@@ -1430,20 +1437,20 @@ function makeG3(){
       const side=(s0,s1,o,y0,y1,c)=>{const A=at(s0,o),B=at(s1,o);wall(A[0],A[1],y0,y1,B[0],B[1],y0,y1,c);};
       // cut at every bend, and at least every 3 m
       const cuts=[0];for(let i=1;i<n;i++){const a=arc[i-1],b=arc[i],m=Math.max(1,Math.ceil((b-a)/3));for(let q=1;q<=m;q++)cuts.push(lerp(a,b,q/m));}
-      for(let i=0;i<cuts.length-1;i++){const s0=cuts[i],s1=cuts[i+1],M=at((s0+s1)/2,0);if(s1-s0<0.01||!inTile(M[0],M[1]))continue;
+      for(let i=0;i<cuts.length-1;i++){const s0=cuts[i],s1=cuts[i+1],M=at((s0+s1)/2,0);if(!(i&15))yield;if(s1-s0<0.01||!inTile(M[0],M[1]))continue;
         const cross=onOther(null,M[0],M[1],0,0,false,true),wet=!cross&&waterRaw(M[0],M[1]),lift=wet?0.25:0,top=cross?0.085:lift+0.17;
         if(cross){strip(s0,s1,-1.7,1.7,0.068,'#6b5844');for(const o of [-0.8,0.8])strip(s0,s1,o-0.2,o+0.2,0.075,'#2e2a27');}
         else if(wet){strip(s0,s1,-2,2,lift,'#4a4d52');for(const o of [-2,2]){strip(s0,s1,o-0.15,o+0.15,lift+0.35,'#8a5a44');side(s0,s1,o+(o<0?-0.15:0.15),0,lift+0.35,'#6e4636');side(s0,s1,o-(o<0?-0.15:0.15),lift,lift+0.35,'#6e4636');}}
         else{strip(s0,s1,-2.3,2.3,0.016,'#8d867a');strip(s0,s1,-1.75,1.75,0.022,'#766d61');}
         for(const o of [-0.8,0.8]){strip(s0,s1,o-0.09,o+0.09,top,'#c3c8ce');if(!cross)for(const q of [-0.09,0.09])side(s0,s1,o+q,lift+0.02,top,'#6d7076');}}
       if(len<1)continue;
-      for(let s=0.4,q=0;s<len-0.2;s+=0.8,q++){const M=at(s,0);if(!inTile(M[0],M[1])||onOther(null,M[0],M[1],0,0,false,true))continue;const y=waterRaw(M[0],M[1])?0.33:0.075,h=(q*2654435761>>>0)/4294967296;
+      for(let s=0.4,q=0;s<len-0.2;s+=0.8,q++){if(!(q&31))yield;const M=at(s,0);if(!inTile(M[0],M[1])||onOther(null,M[0],M[1],0,0,false,true))continue;const y=waterRaw(M[0],M[1])?0.33:0.075,h=(q*2654435761>>>0)/4294967296;
         strip(Math.max(0,s-0.15),Math.min(len,s+0.15),-1.35,1.35,y,h<0.33?'#4b3a2c':h<0.66?'#54422f':'#433428');
         if(y<0.1)for(let t=0;t<3;t++){const g_=((q*7+t*13)*2654435761>>>0)/4294967296,o=(g_-0.5)*4,w=0.09+h*0.07;strip(s+0.25+t*0.13,Math.min(len,s+0.25+t*0.13+w),o,o+w,0.028,g_*7%1<0.5?'#a39c90':'#5e574d');}}} // loose stones
     // forks up on a bridge: solid deck under the point where the roads part
     for(const n of NODES){if(!((n.h||0)>0.5)||n.adj.length<3||!inTile(n.x,n.z))continue;const H=[],v=NODES.indexOf(n);for(const a of n.adj){if(!a.e.raised)continue;const d=endDir(a.e,a.e.a===v),w=deckHW(a.e)-0.9;H.push([n.x-d.z*w,n.z+d.x*w],[n.x+d.z*w,n.z-d.x*w]);}
       if(H.length>=4){const hp=hull(H);if(hp.length>=3)flatPoly(hp.flat(),n.h-0.35,n.adj.every(a=>isFw(a.e))?KFW:KST);}}
-    for(let ni=0;ni<NODES.length;ni++){const n=NODES[ni];if(n.x<ox||n.x>=ox+CW||n.z<oz||n.z>=oz+CW||(n.h||0)>0.05)continue;const A=n.adj.filter(a=>!a.e.raised);if(!A.length)continue;
+    for(let ni=0;ni<NODES.length;ni++){const n=NODES[ni];if(n.x<ox||n.x>=ox+CW||n.z<oz||n.z>=oz+CW||(n.h||0)>0.05)continue;yield;const A=n.adj.filter(a=>!a.e.raised);if(!A.length)continue;
       const fw=A.some(a=>a.e.c===0||a.e.c===7),mh=Math.max(...A.map(a=>deckHW(a.e))),mw=Math.max(...A.map(a=>a.e.w));
       disc(n.x,n.z,mh,0.012,fw?KFW:KST); // fills the outside of bends and corners
       if(A.length<3){disc(n.x,n.z,mw/2,YA,ASPH);continue;}
@@ -1455,6 +1462,7 @@ function makeG3(){
       for(const d of cw){const e=d.e,cx=d.x+d.ux*1.6,cz=d.z+d.uz*1.6;
         for(let sv=-e.w/2+0.6;sv<e.w/2-0.4;sv+=1.2){const x=cx-d.uz*sv,z=cz+d.ux*sv,ax=d.ux*1.1,az=d.uz*1.1,bx=-d.uz*0.3,bz=d.ux*0.3;if(onOther(e,x-ax,z-az,0,0.2)||onOther(e,x+ax,z+az,0,0.2))continue;
           flatPoly([x-ax-bx,z-az-bz,x+ax-bx,z+az-bz,x+ax+bx,z+az+bz,x-ax+bx,z-az+bz],YP,'#ececec');}}}
+    yield;
     // shadows of the overpasses (the sun is in the south-west)
     {const sp=[],si=[];
       for(const e of deck){const {P,N,W,h}=e.RL,o=e.w/2+1;for(let k=0;k<P.length-1;k++){const a=P[k],b=P[k+1],h0=h[k],h1=h[k+1];if(!inTile((a.x+b.x)/2,(a.z+b.z)/2)||(h0+h1)/2<1.2)continue;
@@ -1463,7 +1471,7 @@ function makeG3(){
     if(RI.length){for(let i=0;i<RI.length;i+=3){const a=RI[i]*3,b=RI[i+1]*3,c=RI[i+2]*3;if((RP[b+2]-RP[a+2])*(RP[c]-RP[a])-(RP[b]-RP[a])*(RP[c+2]-RP[a+2])<0){const t=RI[i+1];RI[i+1]=RI[i+2];RI[i+2]=t;}} // every face looks up, or it renders black
       const gg=new T.BufferGeometry(),n=new Float32Array(RP.length);for(let i=1;i<n.length;i+=3)n[i]=1;
       gg.setAttribute('position',new T.Float32BufferAttribute(RP,3));gg.setAttribute('color',new T.Float32BufferAttribute(RC,3));gg.setAttribute('normal',new T.BufferAttribute(n,3));gg.setIndex(RI);grp.add(new T.Mesh(gg,ROADM));}
-    if(NAMES.length){ // all the names on this tile share one picture
+    yield;if(NAMES.length){ // all the names on this tile share one picture
       const rows=[...new Set(NAMES.map(q=>q.N))],cv=document.createElement('canvas');cv.width=1024;cv.height=rows.length*64;const c=cv.getContext('2d');c.font=NMF;c.textBaseline='middle';c.lineJoin='round';
       rows.forEach((n,i)=>{const y=i*64+34;c.lineWidth=9;c.strokeStyle='#23262b';c.strokeText(n.t,8,y,984);c.fillStyle='#fff';c.fillText(n.t,8,y,984);});
       const p=[],uv_=[],ix=[];for(const q of NAMES){const b=p.length/3,i=rows.indexOf(q.N);q.P.forEach((v,k)=>{p.push(v[0],v[1]+0.08,v[2]);uv_.push((k>>1)/q.m*q.N.w/1024,1-(i+(k&1?1:0))/rows.length);});for(let k=0;k<q.m;k++){const a=b+k*2;ix.push(a,a+1,a+3,a,a+3,a+2);}}
@@ -1475,8 +1483,9 @@ function makeG3(){
     function tri(A,B,C,c){const [r,gg,bb]=hexRGB(c).map(v=>v/255),ux=B[0]-A[0],uy=B[1]-A[1],uz=B[2]-A[2],vx=C[0]-A[0],vy=C[1]-A[1],vz=C[2]-A[2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;if(ny<0){nx=-nx;ny=-ny;nz=-nz;}
       const base=pos.length/3;pos.push(...A,...B,...C);for(let k=0;k<3;k++){nor.push(nx/l,ny/l,nz/l);col.push(r,gg,bb);uv.push(0.02,0.02);}idx.push(base,base+1,base+2);}
     const shade=(c,k)=>{const [r,gg,bb]=hexRGB(c);return'#'+[r,gg,bb].map(v=>Math.round(v*k).toString(16).padStart(2,'0')).join('');};
+    yield;
     // traffic lights: a pole on the far corner with an arm over the street, facing the cars that come from that side
-    const LP_=[],LU=[],LI=[];
+    let pn=0;const LP_=[],LU=[],LI=[];
     for(const n of LIGHTS){if(n.x<ox||n.x>=ox+CW||n.z<oz||n.z>=oz+CW||(n.h||0)>0.05)continue;const mw=Math.max(...n.adj.map(a=>a.e.w));
       for(const A of n.adj){const e=A.e;if(e.o&&A.d===1||e.raised||e.len<14)continue;const d=endDir(e,e.a===n.id),fx=-d.x,fz=-d.z,rx=-fz,rz=fx,ph=n.lt.get(e.id),so=e.w/2+1.3; // f: the way the cars drive, r: their right
         let far=mw/2+3.2,X=n.x+fx*far+rx*so,Z=n.z+fz*far+rz*so;if(onOther(null,X,Z,0,0)||solidAt(X,Z)){X=n.x-fx*far+rx*so;Z=n.z-fz*far+rz*so;if(onOther(null,X,Z,0,0)||solidAt(X,Z))continue;}
@@ -1484,7 +1493,7 @@ function makeG3(){
         const head=(hx,hz,y)=>{rbox(hx,hz,ang,0.6,1.15,y,y+3,'#1b1d20');for(let q=0;q<3;q++){const cy=y+0.5+(2-q)*1.0-0+0,w=0.4,b=LP_.length/3,bx=hx-fx*0.34,bz=hz-fz*0.34;LP_.push(bx-rx*w,cy-w,bz-rz*w,bx+rx*w,cy-w,bz+rz*w,bx+rx*w,cy+w,bz+rz*w,bx-rx*w,cy+w,bz-rz*w);const u=(ph*3+q+0.5)/6;for(let t=0;t<4;t++)LU.push(u,0.5);LI.push(b,b+1,b+2,b,b+2,b+3);}};
         head(X-rx*arm,Z-rz*arm,4.6);head(X-fx*0.2,Z-fz*0.2,2.6);}}
     if(LI.length){const q=new T.BufferGeometry();q.setAttribute('position',new T.Float32BufferAttribute(LP_,3));q.setAttribute('uv',new T.Float32BufferAttribute(LU,2));q.setIndex(LI);grp.add(new T.Mesh(q,LAMPM));}
-    for(const p of PTILE.get(ckey(ch.ci,ch.cj))||EMPTY){const {x,z,a,c}=p;
+    for(const p of PTILE.get(ckey(ch.ci,ch.cj))||EMPTY){if(!(++pn&15))yield;const {x,z,a,c}=p;
       if(p.k==='tree'){box(x-0.25,0,z-0.25,x+0.25,2,z+0.25,'#6b4a2b');rbox(x,z,a,3.2,3.2,2,4.2,c);rbox(x,z,a+0.4,2.1,2.1,4.2,5.6,shade(c,1.15));}
       else if(p.k==='bench'){rbox(x,z,a,0.6,1.8,0.45,0.58,c);const ox_=Math.cos(a)*0.3,oz_=-Math.sin(a)*0.3;rbox(x+ox_,z+oz_,a,0.12,1.8,0.58,1.0,c);}
       else if(p.k==='tent'){const ux=Math.sin(a),uz=Math.cos(a),vx=Math.cos(a),vz=-Math.sin(a),L2=1.3,W2=1.1,H=1.6;
@@ -1495,7 +1504,7 @@ function makeG3(){
       else if(p.k==='dump'){rbox(x,z,a,1.3,2.2,0,1.3,c);rbox(x,z,a,1.42,2.32,1.3,1.42,shade(c,0.7));}
       else if(p.k==='bag'){rbox(x,z,a,0.6,0.6,0,0.5,c);}
       else if(p.k==='sit'){rbox(x,z,a,0.55,0.7,0,0.45,'#3a3a44');rbox(x,z,a,0.6,0.4,0.45,1.15,c);rbox(x,z,a,0.38,0.38,1.15,1.55,'#c98e62');}}
-    const bg=new T.BufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute(pos,3));bg.setAttribute('normal',new T.Float32BufferAttribute(nor,3));bg.setAttribute('uv',new T.Float32BufferAttribute(uv,2));bg.setAttribute('color',new T.Float32BufferAttribute(col,3));bg.setIndex(idx);
+    yield;const bg=new T.BufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute(pos,3));bg.setAttribute('normal',new T.Float32BufferAttribute(nor,3));bg.setAttribute('uv',new T.Float32BufferAttribute(uv,2));bg.setAttribute('color',new T.Float32BufferAttribute(col,3));bg.setIndex(idx);
     grp.add(new T.Mesh(bg,bmat));
     scene.add(grp);ch.mesh=grp;
   }
@@ -1599,13 +1608,13 @@ function makeG3(){
   for(let i=0;i<SN;i++){dm.makeScale(0,0,0);sim.setMatrixAt(i,dm);}scene.add(sim);
   const q=new T.Quaternion(),yv=new T.Vector3(0,1,0),one=new T.Vector3(1,1,1),pv=new T.Vector3();
   function skid(x,z,a,y){q.setFromAxisAngle(yv,a);dm.compose(pv.set(x,(y||0)+0.1,z),q,one);sim.setMatrixAt(sk,dm);sk=(sk+1)%SN;sim.instanceMatrix.needsUpdate=true;}
-  return{chunkMesh,dropMesh,lamps,scene,camera,renderer,carMesh,personMesh,trainMesh,cashMesh,heliMesh,recolor,burst,smoke,stepParts,skid,red,blue};
+  return{chunkMesh,buildSome,dropMesh,lamps,scene,camera,renderer,carMesh,personMesh,trainMesh,cashMesh,heliMesh,recolor,burst,smoke,stepParts,skid,red,blue};
 }
 let shakeT=0;function shake(s){shakeT=Math.max(shakeT,s);}
 const camP={x:0,z:0,y:0,zoom:1};let lightT=0,S_fireT=0;
 function render(dt){
   if(!G3||!G3.renderer)return;G3.lamps();
-  if(meshQ.length){const ch=meshQ.shift();if(chunks.get(ckey(ch.ci,ch.cj))===ch&&!ch.mesh)G3.chunkMesh(ch);} // one new chunk a frame
+  if(meshQ.length){const q=meshQ[0];G3.buildSome(Math.max(Math.abs(q.ci*CW+CW/2-px()),Math.abs(q.cj*CW+CW/2-pz()))<CW*1.4?9:3);} // a few thousandths of a second a frame; more if it is close by
   const T3=G3;lightT+=dt;const on=Math.floor(lightT*6)&1;T3.red.color.set(on?'#ff2020':'#400');T3.blue.color.set(on?'#102040':'#3070ff');
   for(const c of cars){const m=c.mesh;if(!m)continue;const cy=c.y>0.01?c.y+0.06:0;m.position.set(c.x,c.T.boat?Math.sin(lightT*2.2+c.id*9)*0.08:c.sink>0?-c.sink*0.9:cy,c.z);m.rotation.y=c.a;
     if(!c.T.boat){let pt=0;if(cy>0.01&&!(Math.abs(c.vy||0)>0.5)){const f=fwd(c),r=c.T.l*0.4;pt=-Math.atan2(clamp(surfAt(c.x+f.x*r,c.z+f.z*r,c.y)-surfAt(c.x-f.x*r,c.z-f.z*r,c.y),-0.3*r,0.3*r),2*r);}c.pt=(c.pt||0)+(pt-(c.pt||0))*Math.min(1,dt*12);m.rotation.order='YXZ';m.rotation.x=c.pt;} // sit flat on a ramp
@@ -1915,16 +1924,23 @@ function endRun(quit){
 // Main loop
 // ======================================================================
 let lastT=performance.now(),acc=0;
+// Movement runs in fixed steps, 60 a second, but the screen can refresh at any speed. So each picture shows everything part of the
+// way between the last two steps; without this, cars twitch against the smoothly moving camera.
+const movers=()=>{const L=cars.concat(people);if(player)L.push(player);if(heli)L.push(heli);return L;};
+function keepPrev(){for(const o of movers()){o.x0_=o.x;o.z0_=o.z;o.y0_=o.y||0;o.a0_=o.a;}}
+function blend(f){const L=[];for(const o of movers()){if(o.x0_===undefined||hyp(o.x-o.x0_,o.z-o.z0_)>3||Math.abs((o.y||0)-o.y0_)>2)continue;L.push([o,o.x,o.z,o.y,o.a]);
+    o.x=lerp(o.x0_,o.x,f);o.z=lerp(o.z0_,o.z,f);if(o.y!==undefined)o.y=lerp(o.y0_,o.y,f);if(o.a!==undefined)o.a=o.a0_+angDiff(o.a0_,o.a)*f;}
+  return()=>{for(const [o,x,z,y,a] of L){o.x=x;o.z=z;o.y=y;o.a=a;}};}
 function frame(now){
   requestAnimationFrame(frame);
   const raw=Math.min(0.1,(now-lastT)/1000);lastT=now;
-  if(S&&!S.over&&!paused){acc+=raw;let n=0;while(acc>=1/60&&n<6){update(1/60);acc-=1/60;n++;}if(n>=6)acc=0;}
-  if(S){updateHUD(raw);render(raw);}else{idleCam(raw);}
+  if(S&&!S.over&&!paused){acc+=raw;let n=0;while(acc>=1/60&&n<6){keepPrev();update(1/60);acc-=1/60;n++;}if(n>=6)acc=0;}
+  if(S){updateHUD(raw);const back=S.over||paused?null:blend(clamp(acc*60,0,1));render(raw);if(back)back();}else{idleCam(raw);}
   updateTouch();loops();
 }
 let idleA=0;
 function idleCam(dt){ // title screen: slow fly over the city
-  if(!G3||!G3.renderer)return;idleA+=dt*0.05;const cx=START.x+Math.sin(idleA)*150,cz=START.z+Math.cos(idleA*0.8)*150;ensureChunks(cx,cz);if(meshQ.length){const ch=meshQ.shift();if(!ch.mesh)G3.chunkMesh(ch);}
+  if(!G3||!G3.renderer)return;idleA+=dt*0.05;const cx=START.x+Math.sin(idleA)*150,cz=START.z+Math.cos(idleA*0.8)*150;ensureChunks(cx,cz);G3.buildSome(4);
   G3.camera.position.set(cx,60,cz+50);G3.camera.lookAt(cx,0,cz);G3.stepParts(dt);
   for(const c of cars){if(c.mesh){c.mesh.position.set(c.x,c.y||0,c.z);c.mesh.rotation.y=c.a;}if(c.blob){c.blob.position.set(c.x,(c.y||0)+0.075,c.z);c.blob.rotation.y=c.a;}}
   G3.renderer.render(G3.scene,G3.camera);
