@@ -1561,7 +1561,14 @@ const LOOPS={
 };
 function bufOf(k,v){if(REC[k])return REC[k][(v||0)%REC[k].length];const id=k+(v||0);if(SND[id])return SND[id];const d=RECIPE[k]?RECIPE[k]():LOOPS[k]?LOOPS[k]():engineLoop(...ENG[k]),b=AC.createBuffer(1,d.length,SR);b.copyToChannel?b.copyToChannel(d,0):b.getChannelData(0).set(d);return SND[id]=b;}
 const VARS={crash:3,bump:3,thud:2,yell:5,step:4,clack:2,boom:2};
-const pan=()=>AC.createStereoPanner?AC.createStereoPanner():null;
+// 3D sound: hear where things are without looking. The camera never turns, so right on screen = your right, up the screen = in front, down = behind.
+// A head-shaped 3D panner (best on headphones) followed by a plain left/right pan (so speakers work too)
+const spot=()=>{if(!AC.createPanner)return null;const h=AC.createPanner(),l=AC.createStereoPanner?AC.createStereoPanner():null;h.panningModel=voices>12?'equalpower':'HRTF';h.distanceModel='linear';h.rolloffFactor=0;const out=AC.createGain();out.gain.value=0.68;if(l){h.connect(l);l.connect(out);}else h.connect(out);return{h,l,out};}; // loudness by distance is set by the game; 0.68 because the 3D effect makes things louder
+const MOVING=new Set(); // one-off sounds still playing: they keep following whatever made them
+function aim(p,o,t,y){if(!p||!o)return;const dx=o.x-px(),dz=o.z-pz(),d=hyp(dx,dz)||1,m=Math.min(d,40)/d,X=dx*m,Y=y||4,Z=dz*m-3,L=clamp(dx/40,-1,1)*0.55; // close by = in the middle
+  if(!p.set){p.set=true;if(p.h.positionX){p.h.positionX.value=X;p.h.positionY.value=Y;p.h.positionZ.value=Z;}else p.h.setPosition(X,Y,Z);if(p.l)p.l.pan.value=L;return;}
+  if(p.h.positionX){p.h.positionX.setTargetAtTime(X,t,0.05);p.h.positionY.setTargetAtTime(Y,t,0.05);p.h.positionZ.setTargetAtTime(Z,t,0.05);}else p.h.setPosition(X,Y,Z);if(p.l)p.l.pan.setTargetAtTime(L,t,0.05);}
+const behind=o=>{const dz=o.z-pz(),d=hyp(o.x-px(),dz)||1;return 1-0.8*clamp(dz/d,0,1)*Math.min(1,d/12);}; // sounds behind you are muffled, so you can tell them from ones in front
 function startLoops(){
   const g=AC.createGain(),c=AC.createDynamicsCompressor(),rv=AC.createConvolver(),rs=AC.createGain();
   c.threshold.value=-16;c.ratio.value=5;c.attack.value=0.004;c.release.value=0.2;g.gain.value=muted?0:1.05;g.connect(c);c.connect(AC.destination);
@@ -1569,18 +1576,17 @@ function startLoops(){
   rv.buffer=ir;rs.gain.value=0.5;rv.connect(rs);rs.connect(g);
   MIX={out:g,echo:rv};
   // a looping voice: source -> filter -> volume -> left/right
-  const v=(k,send)=>{const s=AC.createBufferSource(),f=AC.createBiquadFilter(),a=AC.createGain(),p=pan();s.buffer=bufOf(k);s.loop=true;if(s.buffer.len_){s.loopStart=0.15;s.loopEnd=0.15+s.buffer.len_;}f.type='lowpass';f.frequency.value=6000;a.gain.value=0;s.connect(f);f.connect(a);if(p){a.connect(p);p.connect(g);}else a.connect(g);if(send){const e=AC.createGain();e.gain.value=send;a.connect(e);e.connect(rv);}s.start(0,0.15+Math.random()*(s.buffer.len_||s.buffer.duration-0.2));return{s,f,a,p,k};};
-  const siren=()=>{const o=AC.createOscillator(),o2=AC.createOscillator(),w=AC.createWaveShaper(),f=AC.createBiquadFilter(),a=AC.createGain(),p=pan(),e=AC.createGain(),cv=new Float32Array(257);for(let i=0;i<257;i++)cv[i]=Math.tanh((i/128-1)*2.5);w.curve=cv;o.type='triangle';o2.type='triangle';o2.detune.value=9;f.type='bandpass';f.frequency.value=1500;f.Q.value=0.5;a.gain.value=0;e.gain.value=0.35;o.connect(w);o2.connect(w);w.connect(f);f.connect(a);if(p){a.connect(p);p.connect(g);}else a.connect(g);a.connect(e);e.connect(rv);o.start();o2.start();return{o,o2,f,a,p,ph:Math.random(),d:999};};
-  const recSiren=()=>({w:v('wail',0.35),y:v('yelp',0.35)});
+  const v=(k,send,at)=>{const s=AC.createBufferSource(),f=AC.createBiquadFilter(),a=AC.createGain(),p=at?spot():null;s.buffer=bufOf(k);s.loop=true;if(s.buffer.len_){s.loopStart=0.15;s.loopEnd=0.15+s.buffer.len_;}f.type='lowpass';f.frequency.value=6000;a.gain.value=0;s.connect(f);f.connect(a);if(p){a.connect(p.h);p.out.connect(g);}else a.connect(g);if(send){const e=AC.createGain();e.gain.value=send;a.connect(e);e.connect(rv);}s.start(0,0.15+Math.random()*(s.buffer.len_||s.buffer.duration-0.2));return{s,f,a,p,k};};
+  const siren=()=>{const o=AC.createOscillator(),o2=AC.createOscillator(),w=AC.createWaveShaper(),f=AC.createBiquadFilter(),a=AC.createGain(),p=spot(),e=AC.createGain(),cv=new Float32Array(257);for(let i=0;i<257;i++)cv[i]=Math.tanh((i/128-1)*2.5);w.curve=cv;o.type='triangle';o2.type='triangle';o2.detune.value=9;f.type='bandpass';f.frequency.value=1500;f.Q.value=0.5;a.gain.value=0;e.gain.value=0.35;o.connect(w);o2.connect(w);w.connect(f);f.connect(a);if(p){a.connect(p.h);p.out.connect(g);}else a.connect(g);a.connect(e);e.connect(rv);o.start();o2.start();return{o,o2,f,a,p,ph:Math.random(),d:999};};
+  const recSiren=()=>({w:v('wail',0.35,1),y:v('yelp',0.35,1)});
   const mkEng=()=>{const e={};for(const k in ENG)e[k]=null;return e;};
-  LP={v,eng:mkEng(),me:null,rpm:900,gear:0,shift:0,other:null,sir:REC.wail&&REC.yelp?[recSiren(),recSiren()]:[siren(),siren()],squeal:v('squeal',0.2),rotor:v('rotor',0.25),fire:v('fire'),wind:v('wind'),city:v('city'),rumble:v('rumble',0.15),stepT:0,lt:0};
+  LP={v,eng:mkEng(),me:null,rpm:900,gear:0,shift:0,other:null,sir:REC.wail&&REC.yelp?[recSiren(),recSiren()]:[siren(),siren()],squeal:v('squeal',0.2),rotor:v('rotor',0.25,1),fire:v('fire',0,1),wind:v('wind'),city:v('city'),rumble:v('rumble',0.15,1),stepT:0,lt:0};
   // make the rest of the sounds a few at a time so nothing stutters
   const todo=[];for(const k in ENG)if(!REC.c1)todo.push([k]);for(const k in RECIPE)if(!REC[k])for(let i=0;i<(VARS[k]||1);i++)todo.push([k,i]);const next=()=>{const q=todo.shift();if(!q)return;try{bufOf(q[0],q[1]);}catch(e){}setTimeout(next,25);};setTimeout(next,50);
 }
-const panTo=(n,x,t)=>{if(n.p)n.p.pan.setTargetAtTime(clamp((x-px())/45,-0.85,0.85),t,0.05);};
 function loops(){
   if(!AC||!LP)return;const t=AC.currentTime,dt=Math.min(0.1,Math.max(0.001,t-LP.lt)),pc=pcar(),live=!!(S&&!S.over&&!paused),L=LP,to=(p,v,k)=>p.setTargetAtTime(v,t,k||0.06);LP.lt=t;
-  to(MIX.out.gain,muted?0:1.05,0.02);
+  to(MIX.out.gain,muted?0:1.05,0.02);for(const m of MOVING)aim(m.p,m.o,t);
   // your engine: gears, revs and throttle
   const want=live&&pc&&!pc.sink?(ENGOF[pc.type]||'four'):null;
   for(const k in L.eng){const e=L.eng[k];if(e&&k!==want)for(const q of e.layers?Object.values(e.layers):[e])to(q.a.gain,0,0.06);}
@@ -1597,21 +1603,21 @@ function loops(){
   else L.me=null;
   // the nearest other car, passing by
   let oc=null,od=45;if(live)for(const c of cars){if(c===pc||c.sink||c.parked||!c.driver)continue;const d=hyp(c.x-px(),c.z-pz());if(d<od&&carSpeed(c)>2){od=d;oc=c;}}
-  if(!L.other)L.other=L.v(REC.c1?'c1':'four');if(oc){const k=Math.max(0,1-od/45);to(L.other.s.playbackRate,0.45+carSpeed(oc)/oc.T.top*0.75,0.1);to(L.other.f.frequency,300+900*k,0.1);panTo(L.other,oc.x,t);to(L.other.a.gain,0.035*k*k,0.12);}else to(L.other.a.gain,0,0.2);
+  if(!L.other)L.other=L.v(REC.c1?'c1':'four',0,1);if(oc){const k=Math.max(0,1-od/45);to(L.other.s.playbackRate,0.45+carSpeed(oc)/oc.T.top*0.75,0.1);to(L.other.f.frequency,(300+900*k)*behind(oc),0.1);aim(L.other.p,oc,t);to(L.other.a.gain,0.035*k*k,0.12);}else to(L.other.a.gain,0,0.2);
   // sirens on the two nearest police cars: a long wail, or a fast yelp when they are on top of you
   const cops=live&&stars()>0?cars.filter(c=>c.T.police&&c.driver==='cop').map(c=>({c,d:hyp(c.x-px(),c.z-pz())})).sort((a,b)=>a.d-b.d).slice(0,2):[];
   L.sir.forEach((s,i)=>{const q=cops[i],r=130;
     if(s.w){const on=q&&q.d<=r;if(!on){to(s.w.a.gain,0,0.2);to(s.y.a.gain,0,0.2);return;}const nx=(q.c.x-px())/(q.d||1),nz=(q.c.z-pz())/(q.d||1),rv=(q.c.vx-(pc?pc.vx:0))*nx+(q.c.vz-(pc?pc.vz:0))*nz,k=1-q.d/r,g=0.55*k*k*(i?0.6:1),close=q.d<(s.close?38:26),rate=(1-clamp(rv,-60,60)/343)*(i?0.955:1);s.close=close; // pitch bends as they come and go
-      for(const [e,m] of [[s.w,close?0:1],[s.y,close?1:0]]){to(e.s.playbackRate,rate,0.08);to(e.f.frequency,1500+7000*k,0.1);panTo(e,q.c.x,t);to(e.a.gain,g*m,0.12);}return;}
+      for(const [e,m] of [[s.w,close?0:1],[s.y,close?1:0]]){to(e.s.playbackRate,rate,0.08);to(e.f.frequency,(1500+7000*k)*behind(q.c),0.1);aim(e.p,q.c,t);to(e.a.gain,g*m,0.12);}return;}
     if(!q||q.d>r){to(s.a.gain,0,0.2);return;}const yelp=q.d<28;s.ph=(s.ph+dt*(yelp?3.1:0.24+i*0.03))%1;const u=yelp?1-s.ph:(s.ph<0.42?s.ph/0.42:1-(s.ph-0.42)/0.58),nx=(q.c.x-px())/(q.d||1),nz=(q.c.z-pz())/(q.d||1),rv=(q.c.vx-(pc?pc.vx:0))*nx+(q.c.vz-(pc?pc.vz:0))*nz; // pitch bends as they come and go
-    const f=(yelp?700:620)*Math.pow(yelp?2:2.25,u)*(1-clamp(rv,-60,60)/343)*(i?0.94:1),k=1-q.d/r;to(s.o.frequency,f,0.012);to(s.o2.frequency,f,0.012);to(s.f.frequency,700+1500*k,0.1);panTo(s,q.c.x,t);to(s.a.gain,0.1*k*k*(i?0.6:1),0.12);});
+    const f=(yelp?700:620)*Math.pow(yelp?2:2.25,u)*(1-clamp(rv,-60,60)/343)*(i?0.94:1),k=1-q.d/r;to(s.o.frequency,f,0.012);to(s.o2.frequency,f,0.012);to(s.f.frequency,(700+1500*k)*behind(q.c),0.1);aim(s.p,q.c,t);to(s.a.gain,0.1*k*k*(i?0.6:1),0.12);});
   // tyres
   const sl=live&&pc&&!pc.T.boat&&!pc.sink&&!pc.sand?Math.max(clamp((Math.abs(pc.vS||0)-3)/9,0,1),pc.thr<0&&(pc.vF||0)>9?0.45:0):0;to(L.squeal.a.gain,0.2*sl,0.04);to(L.squeal.s.playbackRate,0.8+0.3*sl,0.08);to(L.squeal.f.frequency,1800+3000*sl);
   const v=pc?carSpeed(pc):0;to(L.wind.a.gain,live?clamp((v-10)/30,0,1)*(pc&&pc.T.boat?0.28:0.02):0,0.2);to(L.wind.f.frequency,pc&&pc.T.boat?2600:900+v*30,0.2);
   to(L.city.a.gain,live?0.012:0,0.5);to(L.city.f.frequency,700);
-  const hd=live&&typeof heli!=='undefined'&&heli?hyp(heli.x-px(),heli.z-pz()):999;if(hd<140)panTo(L.rotor,heli.x,t);to(L.rotor.a.gain,hd<140?0.3*Math.pow(1-hd/140,1.4):0,0.2);
-  let fc=null,fd=40;if(live)for(const c of cars)if(c.fire>0){const d=hyp(c.x-px(),c.z-pz());if(d<fd){fd=d;fc=c;}}if(fc)panTo(L.fire,fc.x,t);to(L.fire.a.gain,fc?0.4*(1-fd/40):0,0.15);
-  let td=999,tx=0;if(live&&train)for(const w of train.cars)if(w.on){const d=hyp(w.x-px(),w.z-pz());if(d<td){td=d;tx=w.x;}}if(td<150)panTo(L.rumble,tx,t);to(L.rumble.a.gain,td<150?0.55*Math.pow(1-td/150,1.5):0,0.2);to(L.rumble.f.frequency,REC.rumble?700+9000*Math.max(0,1-td/110):250+1400*Math.max(0,1-td/90),0.2);
+  const hd=live&&typeof heli!=='undefined'&&heli?hyp(heli.x-px(),heli.z-pz()):999;if(hd<140){aim(L.rotor.p,heli,t,20);to(L.rotor.f.frequency,6000*behind(heli),0.1);}to(L.rotor.a.gain,hd<140?0.3*Math.pow(1-hd/140,1.4):0,0.2);
+  let fc=null,fd=40;if(live)for(const c of cars)if(c.fire>0){const d=hyp(c.x-px(),c.z-pz());if(d<fd){fd=d;fc=c;}}if(fc){aim(L.fire.p,fc,t);to(L.fire.f.frequency,6000*behind(fc),0.1);}to(L.fire.a.gain,fc?0.4*(1-fd/40):0,0.15);
+  let td=999,tw=null;if(live&&train)for(const w of train.cars)if(w.on){const d=hyp(w.x-px(),w.z-pz());if(d<td){td=d;tw=w;}}if(td<150)aim(L.rumble.p,tw,t);to(L.rumble.a.gain,td<150?0.55*Math.pow(1-td/150,1.5):0,0.2);to(L.rumble.f.frequency,REC.rumble?(700+9000*Math.max(0,1-td/110))*(tw?behind(tw):1):250+1400*Math.max(0,1-td/90),0.2);
   // your feet
   if(live&&!pc&&!(player.down>0)){const w=hyp(player.vx||0,player.vz||0);if(w>1){L.stepT-=dt;if(L.stepT<=0){L.stepT=player.swim?0.75:w>7?0.25:0.36;sfx(player.swim?'stroke':'step',player.swim?0.6:w>7?0.5:0.35);}}else L.stepT=0.05;}
 }
@@ -1621,10 +1627,10 @@ const LOUD={crash:0.75,bump:0.45,thud:0.6,boom:1,cash:0.5,star:0.5,door:0.6,star
 function sfx(n,v,o){
   if(muted||!AC||AC.state!=='running'||!MIX||!RECIPE[n])return;v=v==null?1:v;
   try{const t=AC.currentTime;if(GAP[n]&&t-(lastS[n]||-9)<GAP[n]||voices>22)return;lastS[n]=t;
-    const s=AC.createBufferSource(),g=AC.createGain(),f=AC.createBiquadFilter(),p=o?pan():null,e=AC.createGain(),far=o?clamp(hyp(o.x-px(),o.z-pz())/(n==='train'?360:90),0,1):0;
+    const s=AC.createBufferSource(),g=AC.createGain(),f=AC.createBiquadFilter(),p=o?spot():null,e=AC.createGain(),far=o?clamp(hyp(o.x-px(),o.z-pz())/(n==='train'?360:90),0,1):0;
     s.buffer=bufOf(n,fl(Math.random()*(REC[n]?REC[n].length:VARS[n]||1)));s.playbackRate.value=n==='train'||n==='star'||n==='bust'||n==='bad'||n==='starter'?1:n==='yell'?0.84+Math.random()*0.3:0.92+Math.random()*0.16;
-    f.type='lowpass';f.frequency.value=14000*Math.pow(0.09,far);g.gain.value=v*LOUD[n]*(n==='train'?1:1-far*0.75);e.gain.value=n==='click'||n==='cash'||n==='star'?0.05:n==='step'?0.08:0.22+far*0.4;
-    s.connect(f);f.connect(g);if(p){p.pan.value=clamp((o.x-px())/45,-0.85,0.85);g.connect(p);p.connect(MIX.out);}else g.connect(MIX.out);g.connect(e);e.connect(MIX.echo);voices++;s.onended=()=>{voices--;};s.start(t);
+    f.type='lowpass';f.frequency.value=14000*Math.pow(0.09,far)*(o?behind(o):1);g.gain.value=v*LOUD[n]*(n==='train'?1:1-far*0.75);e.gain.value=n==='click'||n==='cash'||n==='star'?0.05:n==='step'?0.08:0.22+far*0.4;
+    s.connect(f);f.connect(g);const mv=p?{p,o}:null;if(p){aim(p,o,t);MOVING.add(mv);g.connect(p.h);p.out.connect(MIX.out);}else g.connect(MIX.out);g.connect(e);e.connect(MIX.echo);voices++;s.onended=()=>{voices--;if(mv)MOVING.delete(mv);};s.start(t);
   }catch(e){}
 }
 function toggleMute(){muted=!muted;try{localStorage.setItem('gcMute',muted?'1':'0');}catch(e){}msg(muted?'SOUND OFF':'SOUND ON','','#fff',0.8);const b=$('#snd');if(b)b.textContent='Sound: '+(muted?'off':'on');}
