@@ -1235,7 +1235,7 @@ document.addEventListener('keydown',function(e){if(e.code==='Escape'&&autoT)auto
 // LK: is the captured mouse really sending movement? If it never does, the game lets it go and uses the plain pointer,
 // and holding the pointer near the left or right edge keeps turning.
 var LK={ok:false,got:false,zero:0,t:0,bad:0,fail:0,n:0,dx:0};
-function lockFail(){if(!LK.ok&&++LK.fail>=2)LK.bad=2}
+function lockFail(){if(LK.ok||LK.bad>=2)return;LK.bad=++LK.fail;if(state==='play'&&mouseUser())HM={t:'HOLD THE MOUSE NEAR A SIDE TO KEEP TURNING',tm:4}}
 function lockBroken(){LK.bad++;LK.zero=0;LK.t=0;if(document.pointerLockElement)document.exitPointerLock();HM={t:'HOLD THE MOUSE NEAR A SIDE TO KEEP TURNING',tm:4}}
 function mouseUser(){return !TC.on||document.body.classList.contains('mousing')}
 function lookTick(dt){var locked=document.pointerLockElement===cv;
