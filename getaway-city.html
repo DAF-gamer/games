@@ -49,6 +49,15 @@ button.pri{background:var(--acc);color:#000;box-shadow:4px 4px 0 #a06a00}
 .keys b{font-family:PX;font-size:9px;color:var(--acc);padding-top:3px;font-weight:400}
 .stats{font-family:PX;font-size:12px;line-height:2}
 #err{position:fixed;left:10px;bottom:10px;z-index:99;background:#400;color:#fff;padding:8px;font:12px monospace;max-width:60%;white-space:pre-wrap}
+/* leaderboard */
+.lb{border:3px solid #000;background:#0b111b;padding:10px 12px;margin:12px auto;max-width:460px}
+.lb h3{font-family:PX;font-size:12px;font-weight:400;margin:2px 0 10px;color:var(--acc)}
+.lb button{font-size:10px;padding:9px 11px;margin:3px}.lb button.on{background:#fff;color:#000}
+.lb button.lnk{background:none;border:0;box-shadow:none;color:#a9b8cf;text-decoration:underline;font-size:9px}
+.lb input{width:128px;font-family:PX;font-size:26px;text-align:center;text-transform:uppercase;letter-spacing:6px;padding:8px 0 8px 6px;margin:3px;border:3px solid #fff;border-radius:0;background:#000;color:var(--acc);-webkit-user-select:text;user-select:text;vertical-align:middle}
+.lb input:focus{outline:3px solid var(--acc)}.lb .bad{color:#ff8a80}.lb .me{color:var(--acc)}
+.lb ol{list-style:none;margin:8px 0 2px;padding:0;font-family:PX;font-size:11px}.lb li{display:flex;gap:12px;padding:5px 6px}.lb li:nth-child(odd){background:#ffffff0d}
+.lb li i{font-style:normal;width:28px;text-align:right;color:#a9b8cf}.lb li b{font-weight:400;flex:1;text-align:left}.lb li.me i{color:inherit}
 /* touch controls */
 #tc{position:fixed;inset:0;pointer-events:none;z-index:20}
 #stick{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border:3px dashed #fff;background:#0003;display:none;align-items:center;justify-content:center}
@@ -182,7 +191,7 @@ if(HERE!=='home'&&PHONE)(function(){
 })();
 
 if(HERE!=='home'){var p=get('fsPlayed',{});p[HERE]=Date.now();put('fsPlayed',p);try{localStorage.setItem('fsLast',HERE)}catch(e){}}
-window.FSArcade={here:HERE,phone:PHONE,shown:shown,GAMES:GAMES,strip:strip,likeBtn:likeBtn,href:href,game:game,played:function(){return get('fsPlayed',{})},countdown:countdown,cancelCountdown:cancelCountdown};
+window.FSArcade={here:HERE,id:myId,phone:PHONE,shown:shown,GAMES:GAMES,strip:strip,likeBtn:likeBtn,href:href,game:game,played:function(){return get('fsPlayed',{})},countdown:countdown,cancelCountdown:cancelCountdown};
 })();
 </script><!--/fsa-->
 </head>
@@ -723,7 +732,7 @@ function newGame(){
   for(let k=0;k<40;k++)spawnPed(true);
   for(let k=0;k<6;k++)spawnCash();
   // a head start: no cops at all until the countdown runs out (see copsCome)
-  S.calm=HEADSTART;S.lkp={x:player.x,z:player.z};
+  S.calm=HEADSTART;S.lkp={x:player.x,z:player.z};lbStart();
   camP.x=player.x;camP.z=player.z;camP.zoom=1;
   msg('GET A HEAD START!',TOUCH?'Steal a car before the cops come':'Steal a car (E) before the cops come','#5be36b',3.5);
 }
@@ -1892,16 +1901,92 @@ function updateTouch(){
 // ======================================================================
 function openOv(h){const o=$('#ov');o.innerHTML=h;o.classList.remove('hidden');}
 function hideOv(){$('#ov').classList.add('hidden');}
+// ---------- leaderboard: longest time survived, today and all time (server: src/scores-worker.js)
+// Players are 3 letters plus this browser's random ID (FSArcade.id). Several people can share a browser: fsWho = {cur, list:[{id,n,tag}]}.
+// A copy opened from a file never talks to the site: it uses a pretend board kept in this browser (lbPretend).
+const LB={tab:'day',data:null,run:null,file:location.protocol==='file:'};
+const fmtD=d=>{d=Math.floor(d);return fl(d/600)+':'+String(fl(d/10)%60).padStart(2,'0')+'.'+d%10;}; // tenths of a second
+const lb3=n=>String(n||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,3);
+function lbWho(w){try{if(w)localStorage.setItem('fsWho',JSON.stringify(w));w=JSON.parse(localStorage.getItem('fsWho')||'null');}catch(e){w=null;}
+  return w&&Array.isArray(w.list)?w:{cur:0,list:[]};}
+async function lbCall(body){
+  if(LB.file)return lbPretend(body);
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);
+  try{
+    const r=await fetch('/api/scores'+(body?'':'?game=getaway-city'),body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({game:'getaway-city',...body}),signal:c.signal}:{signal:c.signal});
+    const j=await r.json().catch(()=>null);if(!r.ok||!j)throw {error:j&&j.error};return j;
+  }finally{clearTimeout(t);}
+}
+function lbPretend(b){
+  let o=null;try{o=JSON.parse(localStorage.getItem('gcPretend')||'null');}catch(e){}
+  const day=new Date().toDateString();
+  o=o||{n:{a:'CPU',b:'BOT',c:'ZIP',d:'MAX'},r:[['a','all',4200],['b','all',2400],['c','all',1200],['d','all',600],['b',day,1500],['d',day,600]]};
+  if(b&&b.do==='start')return {run:'pretend'};
+  if(b){o.n[b.id]=b.name;for(const d of ['all',day]){const x=o.r.find(x=>x[0]===b.id&&x[1]===d);if(!x)o.r.push([b.id,d,b.score]);else x[2]=Math.max(x[2],b.score);}
+    try{localStorage.setItem('gcPretend',JSON.stringify(o));}catch(e){}}
+  const bd=d=>{const L=o.r.filter(x=>x[1]===d).sort((x,y)=>y[2]-x[2]).map(x=>({n:o.n[x[0]],s:x[2],t:x[0]})),i=b?L.findIndex(x=>x.t===b.id):-1;
+    return {top:L.slice(0,10),me:i<0?undefined:{rank:i+1,s:L[i].s,next:L[i-1]||null}};};
+  return {name:b&&b.name,tag:b&&b.id,day:bd(day),all:bd('all')};
+}
+// every run takes a ticket at the start, so the server can tell that the time claimed has really passed
+function lbStart(){
+  const run=LB.run={tok:null,score:0,saved:false,busy:false,err:'',pick:false,fresh:null,typed:''};if(AUTO)return;
+  const go=n=>lbCall({do:'start'}).then(j=>{run.tok=j.run;},()=>{if(n)setTimeout(()=>{if(LB.run===run)go(n-1);},1500);});
+  go(2);
+}
+function lbLoad(){if(AUTO)return;Promise.resolve().then(()=>lbCall()).then(j=>{if(!(LB.run&&LB.run.saved))LB.data=j;lbBoard();},()=>{if(!LB.data)LB.data={off:true};lbBoard();});}
+function lbBoard(){
+  const el=$('#lbb');if(!el)return;const d=LB.data;
+  if(!d||d.off){el.innerHTML=`<h3>LEADERBOARD</h3><p class="mut">${d?'The leaderboard is offline right now.':'Loading...'}</p>`;return;}
+  const w=lbWho(),mine=w.list.map(p=>p.tag),b=d[LB.tab],me=b.me;
+  el.innerHTML=`<h3>LONGEST GETAWAYS${LB.file?' (PRETEND)':''}</h3><button data-tab="day" class="${LB.tab==='day'?'on':''}">Today</button><button data-tab="all" class="${LB.tab==='all'?'on':''}">All time</button>`
+    +(b.top.length?'<ol>'+b.top.map((r,i)=>`<li class="${mine[w.cur]&&r.t===mine[w.cur]?'me':''}"><i>${i+1}</i><b>${lb3(r.n)}</b><span>${fmtD(+r.s||0)}</span></li>`).join('')+'</ol>':'<p>Nobody yet. Be the first!</p>')
+    +(me?`<p class="me">You are #${+me.rank}${me.next?`. ${fmtD(me.next.s-me.s+1)} more beats ${lb3(me.next.n)}!`:'. Nobody is ahead of you!'}</p>`:'');
+  for(const t of el.querySelectorAll('[data-tab]'))t.onclick=()=>{LB.tab=t.dataset.tab;lbBoard();};
+}
+function lbForm(){
+  const el=$('#lbf'),run=LB.run;if(!el||!run)return;const w=lbWho(),p=run.fresh?null:w.list[w.cur];
+  if(run.score<300){el.innerHTML='<p class="mut">Last at least 30 seconds to get on the leaderboard.</p>';return;}
+  if(run.saved){el.innerHTML=`<p class="me">SAVED AS ${p?lb3(p.n):''}!</p>`;return;}
+  const err=run.err?`<p class="bad">${run.err.replace(/[<&]/g,'')}</p>`:'';
+  if(run.pick){
+    el.innerHTML='<h3>WHO IS PLAYING?</h3>'+w.list.map((q,i)=>`<button data-p="${i}">${lb3(q.n)}</button>`).join('')+(w.list.length<8?'<button data-p="new">+ New player</button>':'');
+    for(const b of el.querySelectorAll('[data-p]'))b.onclick=()=>{run.pick=false;run.err='';if(b.dataset.p==='new')run.fresh=lbNewId();else{run.fresh=null;w.cur=+b.dataset.p;lbWho(w);}lbForm();lbBoard();};
+    return;
+  }
+  el.innerHTML=(p?`<button class="pri" id="lbs">${run.busy?'Saving...':'Save score as '+lb3(p.n)}</button>`
+    :`<h3>ENTER 3 LETTERS</h3><input id="lbn" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Your 3 letters" placeholder="AAA"><button class="pri" id="lbs">${run.busy?'Saving...':'Save score'}</button>`)
+    +(w.list.length&&!run.busy?`<br><button class="lnk" id="lbw">${p?'Not '+lb3(p.n)+'? Switch player':'Back'}</button>`:'')+err;
+  const i=$('#lbn');if(i){i.value=run.typed;i.oninput=()=>{run.typed=i.value=lb3(i.value);};
+    i.onkeydown=i.onkeyup=e=>{e.stopPropagation();if(e.type==='keydown'&&e.key==='Enter')lbSave();};}
+  $('#lbs').onclick=lbSave;if($('#lbw'))$('#lbw').onclick=()=>{run.pick=true;run.fresh=null;run.err='';lbForm();};
+}
+function lbNewId(){const a=new Uint8Array(12);crypto.getRandomValues(a);return Array.from(a,x=>'ABCDEFGHJKMNPQRSTVWXYZ0123456789'[x&31]).join('');}
+async function lbSave(){
+  const run=LB.run,w=lbWho();if(run.busy||run.saved)return;
+  const p=run.fresh?null:w.list[w.cur],name=p?p.n:lb3(run.typed),id=p?p.id:run.fresh||(window.FSArcade?FSArcade.id():'');
+  run.err=name.length<3?'Type 3 letters first.':!id?'This browser will not save, so your score can\'t go on the board.':!run.tok?'The leaderboard was offline when this game started, so this score can\'t be saved.':'';
+  if(run.err){lbForm();return;}
+  run.busy=true;lbForm();
+  try{
+    const j=await lbCall({do:'save',run:run.tok,id,name,score:run.score});
+    run.saved=true;LB.data=j;
+    if(p)p.tag=j.tag;else{w.cur=w.list.push({id,n:j.name,tag:j.tag})-1;run.fresh=null;}lbWho(w);
+  }catch(e){run.err=(e&&e.error)||'Could not reach the leaderboard. Try again.';}
+  run.busy=false;if(LB.run===run){lbForm();lbBoard();}
+}
 function title(){
   S=null;$('#hud').classList.add('hidden');
   openOv(`<div class="panel"><h1>GETAWAY<br>CITY</h1><p class="mut">Steal cars. Grab the cash. Don't get busted.</p>
   <div class="row"><button class="pri" id="play">Play</button><button id="snd">Sound: ${muted?'off':'on'}</button></div>
   ${best.cash!=null?`<p class="stats">BEST: $${best.cash} · ${fmtT(best.t||0)} · ${best.stars||0} STARS</p>`:''}
+  <div class="lb" id="lbb"></div>
   ${TOUCH?`<div class="keys"><b>Move</b><span>Drag on the left side. In a car, point where you want to go.</span><b>Buttons</b><span><b>STEAL CAR</b> / <b>GET OUT</b>, <b>BRAKE</b>, <b>DRIFT</b>, <b>RUN</b>.</span>`
    :`<div class="keys"><b>WASD</b><span>Drive or walk (arrow keys work too)</span><b>E</b><span>Steal a car / get out</span><b>SPACE</b><span>Handbrake drift</span><b>SHIFT</b><span>Run when on foot</span><b>ESC</b><span>Pause · <b>M</b> sound</span>`}
   <b>Cash</b><span>Every $ bag pays more the hotter you are, but raises your heat.</span><b>Stars</b><span>1-2 police cars · 3 road blocks + SWAT · 4 helicopter · 5 armored trucks.</span><b>No escape</b><span>The cops never stop and the stars only go up. Stay free as long as you can. Purple PAINT SHOPS fix your car.</span><b>Map</b><span>Downtown Minneapolis: real streets, freeways and bridges over the Mississippi. Steal a boat by the river bank: police cars can't follow you out there, but police boats can. Cars sink!</span><b>Busted</b><span>Stopped next to cops too long, tackled on foot, or fished out of the water.</span></div><p class="mut" style="font-size:11px">Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap contributors</a></p></div>`);
   $('#play').onclick=()=>{hideOv();$('#hud').classList.remove('hidden');newGame();};
   $('#snd').onclick=toggleMute;
+  if(LB.data)LB.data={day:{top:(LB.data.day||{top:[]}).top},all:{top:(LB.data.all||{top:[]}).top},off:LB.data.off};lbBoard();lbLoad();
 }
 function togglePause(){
   if(!S||S.over)return;paused=!paused;
@@ -1914,10 +1999,12 @@ function endRun(quit){
   const nb=!quit&&(best.cash==null||S.cash>best.cash);
   if(nb){best.cash=S.cash;best.t=S.t;best.stars=S.maxStars;try{localStorage.setItem('gcBest',JSON.stringify(best));}catch(e){}}
   if(quit){title();return;}
+  if(LB.run)LB.run.score=Math.floor(S.t*10);
   setTimeout(()=>{openOv(`<div class="panel"><h2 style="color:${S.kind==='BUSTED'?'#4cc4ff':'#ff4a3d'}">${S.kind}!</h2><p>${S.why}</p>
   <p class="stats">CASH $${S.cash}<br>TIME ${fmtT(S.t)}<br>TOP HEAT ${S.maxStars} STAR${S.maxStars===1?'':'S'}<br>CARS STOLEN ${S.steals}</p>${nb?'<p style="color:#ffd21f">NEW BEST!</p>':''}
-  <div class="row"><button class="pri" id="again">Play again</button><button id="ttl">Title</button></div>${window.FSArcade?FSArcade.strip():''}</div>`);
-  $('#again').onclick=()=>{hideOv();newGame();};$('#ttl').onclick=title;},1200);
+  <div class="lb" id="lbf"></div>
+  <div class="row"><button class="pri" id="again">Play again</button><button id="ttl">Title</button></div><div class="lb" id="lbb"></div>${window.FSArcade?FSArcade.strip():''}</div>`);
+  $('#again').onclick=()=>{hideOv();newGame();};$('#ttl').onclick=title;lbForm();lbBoard();lbLoad();},1200);
 }
 
 // ======================================================================

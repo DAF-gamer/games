@@ -3,6 +3,7 @@
 // keep-playing.pl copies it inline into the <head> of every game and the home page (so a downloaded game still works).
 // It gives each page window.FSArcade:
 //   FSArcade.strip()      HTML for the "keep playing" box on end screens: other games to try + home link
+//   FSArcade.id()         this browser's random player ID (made on first use; '' if the browser cannot save). Never show it: it works like a password
 //   FSArcade.likeBtn(id)  HTML for a thumbs-up button for a game; clicks on any element with data-like="<game id>" are handled here
 // Pages also record which games were played ('fsPlayed') and the last one ('fsLast') for the home page.
 (function(){
@@ -143,5 +144,5 @@ if(HERE!=='home'&&PHONE)(function(){
 })();
 
 if(HERE!=='home'){var p=get('fsPlayed',{});p[HERE]=Date.now();put('fsPlayed',p);try{localStorage.setItem('fsLast',HERE)}catch(e){}}
-window.FSArcade={here:HERE,phone:PHONE,shown:shown,GAMES:GAMES,strip:strip,likeBtn:likeBtn,href:href,game:game,played:function(){return get('fsPlayed',{})},countdown:countdown,cancelCountdown:cancelCountdown};
+window.FSArcade={here:HERE,id:myId,phone:PHONE,shown:shown,GAMES:GAMES,strip:strip,likeBtn:likeBtn,href:href,game:game,played:function(){return get('fsPlayed',{})},countdown:countdown,cancelCountdown:cancelCountdown};
 })();
