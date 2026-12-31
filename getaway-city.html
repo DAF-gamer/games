@@ -1483,6 +1483,7 @@ function drawMap(){
 // ======================================================================
 let AC=null,muted=(()=>{try{return localStorage.getItem('gcMute')==='1';}catch(e){return false;}})(),MIX=null,LP=null;
 function audioOn(){if(AUTO)return;try{if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();startLoops();}if(AC.state==='suspended')AC.resume();}catch(e){}}
+addEventListener('pointerdown',audioOn,true);addEventListener('keydown',audioOn,true);
 // Every sound is made here, sample by sample, the first time it is needed (no sound files). SR = samples a second.
 const SR=32000,SND={};
 const env=(t,a,d)=>t<0?0:t<a?t/a:Math.exp(-(t-a)/d),sat=x=>Math.tanh(x);
