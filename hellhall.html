@@ -74,6 +74,7 @@ body.touch #msg b{font-size:1.6rem}body.touch #msg span{font-size:.9rem;line-hei
 #tc{display:none;position:absolute;inset:0;z-index:5;touch-action:none}
 body.touch.game-active #tc{display:block}
 #tcZone{position:absolute;inset:0;touch-action:none}
+body.mousing #tc{display:none!important}
 #tcStick{position:absolute;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;border:3px solid rgba(255,255,255,.5);background:rgba(255,255,255,.08);pointer-events:none;display:none}
 #tcStick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,255,255,.45)}
 #tcStick.run{border-color:#ffd54a}#tcStick.run i{background:rgba(255,213,74,.7)}
@@ -110,7 +111,7 @@ var HERE=(document.currentScript&&document.currentScript.getAttribute('data-game
 var PHONE=/[?&]touch/.test(location.search)||matchMedia('(pointer:coarse)').matches;
 function shown(id){var g=game(id);return!(PHONE&&g&&g.pc)}
 var GAMES=[
- {id:'hellhall',name:'Hellhall',u:'2026-12-30',genre:'Zombie shooter',c:'#d8452a',d:'Survive ten waves of zombies in a sealed-off town.'},
+ {id:'hellhall',name:'Hellhall',u:'2026-12-31',genre:'Zombie shooter',c:'#d8452a',d:'Survive ten waves of zombies in a sealed-off town.'},
  {id:'lookalikes',pc:1,name:'Watchers',u:'2026-12-30',genre:'Night shift horror',c:'#7fd6b0',d:'Work the midnight shift and refuse the customers who only look human.'},
  {id:'prop-pilot',pc:1,name:'Prop Pilot',u:'2026-12-30',genre:'Flight combat',c:'#e8a33d',d:'Defend your runway and unlock the F-16 and F-22.'},
  {id:'high-command',name:'High Command',u:'2026-12-30',genre:'Real-time strategy',c:'#5fa8e8',d:'Lead a nation to war and conquer the map.'},
@@ -239,7 +240,7 @@ window.FSArcade={here:HERE,phone:PHONE,shown:shown,GAMES:GAMES,strip:strip,likeB
 <div id="msg"><b>Survive the waves</b><span>Fight through ten waves of demons: 12 in wave 1, 18 in wave 2, then 24 in every wave after that. From wave 4 on they hit harder every wave, so each new wave patches you up with 40 health. Clear each wave to bring on the next. Fight through an abandoned mountain town: western shops, crashed cars, back alleys, parking lots and the big town square, all sealed inside a quarantine fence. WASD to move, mouse or arrow keys to turn, hold click to fire · Space to jump. M mutes all sound, N turns the music on or off. Ammo is short: grab the glowing ammo crates on car hoods and out in the open (yellow on the minimap). Choose your weapon:</span><div class="pick"><button data-w="rifle"><strong>Assault rifle</strong>Full auto · 32-round magazine · 96 total rounds</button><button data-w="shotgun"><strong>Shotgun</strong>15-pellet blast · 5-shell tube · 15 total shells</button></div><small id="cred">Sound effects from OpenGameArt.org: gunshots by Tabasco / Vincent Sevedge (CC-BY 3.0), reloads by SpringySpringo, zombies by artisticdude and ianzazz (CC0). Music: "rocky musicloop" by johndekale (CC0).</small></div>
 </div>
 <div id="hud"><div id="kl">Wave 1/10 · 12 left</div></div>
-<p class="help">W/A/S/D move · double-tap W to sprint (3 s, then 5 s rest) · mouse, trackpad or arrow keys look · hold click to fire · Space to jump · press R to reload. Escape releases the cursor. On a phone or tablet: touch controls, play sideways.</p>
+<p class="help">W/A/S/D move · double-tap W to sprint (3 s, then 5 s rest) · mouse, trackpad, arrow keys or Q/E look · hold click to fire · Space to jump · press R to reload. Escape releases the cursor. On a phone or tablet: touch controls, play sideways.</p>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 <script>
 // Hellhall sound effects (AAC, mono 22 kHz), embedded so the game stays one file. Sources and licences: see the SOUND CREDITS comment in the game script.
@@ -1109,7 +1110,7 @@ function shoot(ox,oy){var dir=new THREE.Vector3(Math.tan(ox),Math.tan(oy),-1).no
  if(best)dmg(best.object.userData.e,best.object.userData.zone)}
 function update(dt){touchTick(dt);var fw=clamp1((keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-TC.y),st=clamp1((keys.KeyD?1:0)-(keys.KeyA?1:0)+TC.x),run=(sprint||TC.run)&&fw>0&&!sprLock,s=3.9*dt*(run?1.6:1);sprTick(run,dt);// double-tap W (or Up) and hold to sprint
 var tf=run?66:58;if(Math.abs(camera.fov-tf)>.05){camera.fov+=(tf-camera.fov)*Math.min(1,dt*8);camera.updateProjectionMatrix()}
-if(keys.ArrowLeft)P.a-=2.2*dt;if(keys.ArrowRight)P.a+=2.2*dt;
+if(keys.ArrowLeft||keys.KeyQ)P.a-=2.2*dt;if(keys.ArrowRight||keys.KeyE)P.a+=2.2*dt;lookTick(dt);
 var ca=Math.cos(P.a),sa=Math.sin(P.a);if(fw||st){move((ca*fw-sa*st)*s,(sa*fw+ca*st)*s);bob+=dt*(run?15:11)}
 if(md)fire();if(jumpQ&&!(P.z>0)){P.vz=2.6;jumpQ=false}if(P.z>0||P.vz>0){P.vz-=9*dt;P.z=(P.z||0)+P.vz*dt;if(P.z<=0){P.z=0;P.vz=0}}// Space jumps
 cool-=dt;if(wp==='shotgun'&&P.mag<=0&&P.reserve>0&&!reloadActive&&cool<=0)beginReload();advanceReload(dt);updateAmmo(dt,performance.now()/1000);flash-=dt;hurt-=dt;if(HM)HM.tm-=dt;
@@ -1217,7 +1218,7 @@ function autoQ(ts){var fd=ts-(AQ.l||ts);AQ.l=ts;if(GFX!=="auto"||document.hidden
  else{AQ.bad=0;if(fps>=(pot?29:57)&&QL>0){if(++AQ.good>=8*(1+2*AQ.fails[QL-1])){AQ.good=0;AQ.hold=2;setQ(QL-1)}}else AQ.good=0}}
 var FPS={on:0,n:0,t0:0,v:0,cpu:0,c:0,lo:999,lw:999,l:0};
 function fpsTick(ts,cpu){FPS.c+=cpu;if(FPS.t0){FPS.n++;var fd=ts-(FPS.l||ts);if(fd>0)FPS.lw=Math.min(FPS.lw,1000/fd);if(ts-FPS.t0>=500){FPS.v=Math.round(FPS.n*1000/(ts-FPS.t0));FPS.lo=Math.round(FPS.lw);FPS.lw=999;FPS.cpu=FPS.c/FPS.n;FPS.n=0;FPS.c=0;FPS.t0=ts;
-  fpsEl.textContent=FPS.v+" FPS · "+FPS.cpu.toFixed(1)+" ms · low "+FPS.lo+" · GFX "+QN[QL]+(GFX==="auto"?" (auto)":"");fpsEl.style.color=FPS.v>=55?"#5cff6a":FPS.v>=30?"#ffd23a":"#ff4a3d"}}else FPS.t0=ts;FPS.l=ts;fpsEl.style.display=FPS.on?"block":"none"}
+  fpsEl.textContent=FPS.v+" FPS · "+FPS.cpu.toFixed(1)+" ms · low "+FPS.lo+" · GFX "+QN[QL]+(GFX==="auto"?" (auto)":"")+" · MOUSE "+(document.pointerLockElement===cv?"captured":LK.bad?"plain":"free")+(TC.on?" touch":"")+" "+LK.n+" moves";fpsEl.style.color=FPS.v>=55?"#5cff6a":FPS.v>=30?"#ffd23a":"#ff4a3d"}}else FPS.t0=ts;FPS.l=ts;fpsEl.style.display=FPS.on?"block":"none"}
 var lastDraw=0;
 function loop(t){if(QL===QMAX&&lastDraw&&t-lastDraw<28){requestAnimationFrame(loop);return}lastDraw=t;var pT=performance.now();autoQ(t);var dt=Math.min(.05,(t-last)/1000||0);last=t;if(state==="play"){if(!TC.paused)update(dt)}else P.a+=dt*.06;render(dt);fpsTick(t,performance.now()-pT);requestAnimationFrame(loop)}
 
@@ -1231,14 +1232,26 @@ function autoStart(t,s){lastEnd=[t,s.replace(/\s*Click to (try|play) again\./,''
  autoT=setInterval(function(){if(document.hidden||state!=='over')return;autoLeft--;var n=document.getElementById('hhAutoN');if(n)n.textContent=autoLeft;if(autoLeft<=0){autoCancel();start();setTimeout(function(){if(state==='play'&&!document.pointerLockElement&&!TC.on)HM={t:'CLICK TO AIM WITH THE MOUSE',tm:3}},400)}},1000)}
 function autoStop(){autoCancel();if(state!=='over'||!lastEnd)return;msg.innerHTML='<b>'+lastEnd[0]+'</b><span>'+lastEnd[1]+' Pick a weapon to go again.</span>'+PICK+gfxHTML()+(window.FSArcade?FSArcade.strip():"")+CRED}
 document.addEventListener('keydown',function(e){if(e.code==='Escape'&&autoT)autoStop()});
-function lockMouse(){try{if(cv.requestPointerLock){var r=cv.requestPointerLock();if(r&&r.catch)r.catch(function(){});}}catch(e){}}
+// LK: is the captured mouse really sending movement? If it never does, the game lets it go and uses the plain pointer,
+// and holding the pointer near the left or right edge keeps turning.
+var LK={ok:false,got:false,zero:0,t:0,bad:0,fail:0,n:0,dx:0};
+function lockFail(){if(!LK.ok&&++LK.fail>=2)LK.bad=2}
+function lockBroken(){LK.bad++;LK.zero=0;LK.t=0;if(document.pointerLockElement)document.exitPointerLock();HM={t:'HOLD THE MOUSE NEAR A SIDE TO KEEP TURNING',tm:4}}
+function mouseUser(){return !TC.on||document.body.classList.contains('mousing')}
+function lookTick(dt){var locked=document.pointerLockElement===cv;
+ if(locked){if(!LK.got&&(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD)&&(LK.t+=dt)>4)lockBroken();return}
+ if(!mouseUser())return;
+ if(!LK.bad){if(LK.ok&&(!HM||HM.tm<=0||HM.t==='CLICK TO LOOK AROUND'))HM={t:'CLICK TO LOOK AROUND',tm:.3};return}
+ if(lastMouseX===null)return;var b=cv.getBoundingClientRect(),x=(lastMouseX-b.left)/b.width,m=.14,k=x<m?(x-m)/m:x>1-m?(x-1+m)/m:0;P.a+=Math.max(-1,Math.min(1,k))*2.4*dt}
+document.documentElement.addEventListener('mouseleave',function(){lastMouseX=null;lastMouseY=null});
+function lockMouse(){if(LK.bad>=2)return;try{if(cv.requestPointerLock){var r=cv.requestPointerLock();if(r&&r.catch)r.catch(lockFail);}else LK.bad=2}catch(e){LK.bad=2}}
 function start(){autoCancel();sndInit();musicStart();if(state==='over'||state==='menu'){reset();}state='play';document.body.classList.add('game-active');msg.style.display='none';cv.focus();lockMouse()}
 msg.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button');if(!b)return;if(b.id==='hhStop'){autoStop();return}if(b.hasAttribute('data-g')){pickGfx(b.getAttribute('data-g'));return}wp=b.getAttribute('data-w');start()});
 cv.addEventListener('click',function(){if(state==='play'&&!document.pointerLockElement)lockMouse()});
 cv.addEventListener('mousedown',function(){if(state==='play'){if(!document.pointerLockElement)lockMouse();md=true}});
 document.addEventListener('mouseup',function(){md=false});
 var lastMouseX=null,lastMouseY=null;
-document.addEventListener('pointerlockchange',function(){var locked=document.pointerLockElement===cv;document.body.classList.toggle('pointer-locked',locked);lastMouseX=null;lastMouseY=null;cv.style.cursor=locked?'none':'crosshair';if(state==='play')document.body.classList.add('game-active');});
+document.addEventListener('pointerlockchange',function(){var locked=document.pointerLockElement===cv;if(locked)LK.ok=true;document.body.classList.toggle('pointer-locked',locked);lastMouseX=null;lastMouseY=null;cv.style.cursor=locked?'none':'crosshair';if(state==='play')document.body.classList.add('game-active');});
 document.addEventListener('pointerlockerror',function(){document.body.classList.remove('pointer-locked');lastMouseX=null;lastMouseY=null;});
 window.addEventListener('blur',function(){lastMouseX=null;lastMouseY=null;md=false;keys={};});
 window.addEventListener('focus',function(){lastMouseX=null;lastMouseY=null;});
@@ -1249,6 +1262,7 @@ document.addEventListener('mousemove',function(e){
  var locked=document.pointerLockElement===cv;
  var dx=typeof e.movementX==='number'?e.movementX:0;
  var dy=typeof e.movementY==='number'?e.movementY:0;
+ LK.n++;LK.dx=dx;if(locked){if(dx||dy)LK.got=true;else if(!LK.got&&++LK.zero>=8){lockBroken();return}}
  if(!locked){
    if(lastMouseX!==null){if(!dx)dx=e.clientX-lastMouseX;if(!dy)dy=e.clientY-lastMouseY;}
    lastMouseX=e.clientX;lastMouseY=e.clientY;
@@ -1299,11 +1313,11 @@ function tcStickEnd(){TC.stick=null;TC.x=TC.y=0;TC.run=false;tcEl.Stick.style.di
 function tcRelease(){md=false;if(TC.stick)tcStickEnd();TC.look=null;TC.fire=null;tcEl.Fire.classList.remove('on')}
 function tcWire(){var Z=tcEl.Zone;
  function cap(el,e){try{el.setPointerCapture(e.pointerId)}catch(_){}}
- Z.addEventListener('pointerdown',function(e){TC.lastTouch=performance.now();if(state!=='play'||TC.paused)return;e.preventDefault();var p=tcPos(e),moveSide=TC.left?p.x>p.w/2:p.x<p.w/2;
+ Z.addEventListener('pointerdown',function(e){if(e.pointerType==='mouse')return;TC.lastTouch=performance.now();if(state!=='play'||TC.paused)return;e.preventDefault();var p=tcPos(e),moveSide=TC.left?p.x>p.w/2:p.x<p.w/2;
   if(moveSide&&!TC.stick){var cx=Math.max(TC.R+10,Math.min(p.w-TC.R-10,p.x)),cy=Math.max(TC.R+10,Math.min(p.h-TC.R-10,p.y)),r=cv.getBoundingClientRect();
    TC.stick={id:e.pointerId,cx:cx+r.left,cy:cy+r.top};var S=tcEl.Stick;S.style.left=cx+'px';S.style.top=cy+'px';S.style.display='block';tcEl.Hint.style.display='none';tcStickMove(e);cap(Z,e)}
   else if(!TC.look){TC.look={id:e.pointerId,lx:e.clientX,ly:e.clientY};cap(Z,e)}});
- Z.addEventListener('pointermove',function(e){TC.lastTouch=performance.now();if(TC.stick&&e.pointerId===TC.stick.id)tcStickMove(e);else if(TC.look&&e.pointerId===TC.look.id)tcLook(e,TC.look)});
+ Z.addEventListener('pointermove',function(e){if(e.pointerType==='mouse')return;TC.lastTouch=performance.now();if(TC.stick&&e.pointerId===TC.stick.id)tcStickMove(e);else if(TC.look&&e.pointerId===TC.look.id)tcLook(e,TC.look)});
  function zEnd(e){if(TC.stick&&e.pointerId===TC.stick.id)tcStickEnd();if(TC.look&&e.pointerId===TC.look.id)TC.look=null}
  Z.addEventListener('pointerup',zEnd);Z.addEventListener('pointercancel',zEnd);
  var F=tcEl.Fire;
@@ -1357,7 +1371,9 @@ function touchTick(dt){if(!TC.on)return;
   if(err<be&&cast(ya).d>d-.4){be=err;best={dya:dya,dp:dp}}}
  if(best&&be>.004){var k=Math.min(1,dt*(TC.fire?5:3))*.55;P.a+=best.dya*k;pitch+=best.dp*k}}
 if(matchMedia('(pointer:coarse)').matches||/[?&]touch\b/.test(location.search))tcEnable();
-addEventListener('pointerdown',function(e){if(e.pointerType==='touch')tcEnable()},true);
+addEventListener('pointerdown',function(e){if(e.pointerType==='touch'){tcEnable();TC.lastTouch=performance.now();document.body.classList.remove('mousing')}},true);
+// a computer with a touchscreen: moving the mouse puts the touch controls away, so the mouse can look and shoot
+addEventListener('pointermove',function(e){if(e.pointerType==='mouse'&&TC.on&&!TC.paused&&(e.movementX||e.movementY)&&!document.body.classList.contains('mousing')){tcRelease();document.body.classList.add('mousing')}},true);
 
 reset();
 requestAnimationFrame(loop);
