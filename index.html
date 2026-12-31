@@ -298,7 +298,7 @@ function fill(){const k=K[now];ps=Array.from({length:k.n},()=>({x:Math.random()*
 function size(){const d=Math.min(2,devicePixelRatio||1);W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let seen=true;new IntersectionObserver(e=>{seen=e[e.length-1].isIntersecting}).observe(c);
-function tick(t){if(!seen){last=t;requestAnimationFrame(tick);return}const dt=Math.min(.05,(t-last)/1000);last=t;if(c.clientWidth!==W||c.clientHeight!==H){size();now=''}
+function tick(t){if(!seen){last=t;requestAnimationFrame(tick);return}const dt=Math.min(.05,(t-last)/1000);last=t;if(c.clientWidth!==W||c.clientHeight!==H){size();if(K[now])fill()}
  const id=document.querySelector('.bg.on').id.slice(2);if(id!==now){now=id;since=t;dark=0;ps=[];if(K[id])fill()}const k=K[now];x.globalAlpha=1;x.clearRect(0,0,W,H);if(F[now]){measure();F[now](t,t-since,dt)}
  for(const p of ps){p.x+=(k.vx+(k.len?0:Math.sin(t/900+p.p)*28))*p.z*dt;p.y+=k.vy*p.z*dt;const m=60;p.x=((p.x+m)%(W+2*m)+W+2*m)%(W+2*m)-m;p.y=((p.y+m)%(H+2*m)+H+2*m)%(H+2*m)-m;
   x.globalAlpha=(k.a||.85)*p.z;x.fillStyle=x.strokeStyle=p.c;
