@@ -226,48 +226,75 @@ function pilot(t,on,dt){
  {const q=duel;if(q.ey<800)plane(q.ex,q.ey,q.k*.9,q.d,q.t<q.hit?Math.cos(q.t*2.1)*.1:Math.min(.95,q.v/520),'#59616b','#b3261e');plane(q.x,q.y+Math.sin(q.t*2.1-.5)*38,q.k,q.d,Math.cos(q.t*2.1-.5)*.1,'#eab02c','#fff');if(q.x<-1100||q.x>3700)duel=null}
  for(const q of bangs){q.t+=dt;const f=q.t/(q.air===1?1.5:1.1),k=q.k*100;if(q.air===1){for(const[a,b,r]of q.b)dot(q.x+a*k*.6,q.y+b*k*.45,k*r*(.45+Math.min(.35,f)),'#211d1c',.8*(1-f));if(f<.09)dot(q.x,q.y,k*.55,'#ffb347',.95)}
   else{const g=Math.min(1,f*3.2);for(const[a,b,r]of q.b){dot(q.x+a*k*g*1.1,q.y+b*k*g*1.5-f*k*.7,k*r*(.4+f*.7),'#2a211c',.75*(1-f));dot(q.x+a*k*g*.75,q.y+b*k*g*.95,k*r*.62*(1-f*1.7),f<.18?'#ffe07a':'#ff7a1f',1-f*1.6)}if(f<.1)dot(q.x,q.y-k*.2,k*1.05,'#fff0b8',.9)}}bangs=bangs.filter(q=>q.t<(q.air===1?1.5:1.1));x.globalAlpha=1}
-// Getaway City: a police chase at night. The street, lit windows and cars were photographed inside the game.
+// Getaway City: a police chase at night. The street and lit windows were photographed inside the game; the cars and helicopter are the game's box models, drawn in 3D here.
 // P turns a spot on the street (metres ahead, metres to the right, metres up) into a pixel in the 2560x1440 picture.
-const CAM=[[5.90164,-8.56282,0.3143],[0.18033,0.08833,-0.97963],[0.98361,-0.01619,0.1796],[0,0.99596,0.0898]],CARS={copF:[[12,0,462,560,440,397.9,485.1,1053,827],[14,564,0,560,448,314.5,398.2,797,637],[17,0,0,560,458,235.6,313.1,572,467],[21,0,1719,406,340,173.7,243.1,406,340],[26,1620,1719,294,250,129.8,189.5,294,250],[33,882,2063,209,184,95.6,147,209,184],[42,1726,2063,151,137,70.8,114.8,151,137],[55,668,2309,107,100,51.3,86.9,107,100],[75,1110,2309,74,71,35.3,63.5,74,71],[105,1420,2309,51,49,24.9,44.9,51,49],[150,1636,2309,34,33,16.2,31.1,34,33],[220,1786,2309,22,22,10.7,21.2,22,22]],copB:[[12,1128,462,560,423,397.9,452.1,1053,794],[14,564,462,560,431,314.5,373.2,797,612],[17,1128,0,560,441,235.6,296.1,572,450],[21,410,1719,406,328,173.7,231.1,406,328],[26,0,2063,294,242,129.8,181.5,294,242],[33,1095,2063,209,180,95.6,143,209,180],[42,1881,2063,151,134,70.8,111.8,151,134],[55,779,2309,107,98,51.3,84.9,107,98],[75,1188,2309,74,70,35.3,62.5,74,70],[105,1475,2309,51,49,24.9,44.9,51,49],[150,1674,2309,34,33,16.2,31.1,34,33],[220,1812,2309,22,22,10.7,21.2,22,22]],redF:[[12,0,906,560,403,390.9,409.1,1017,731],[14,1128,906,560,402,308.5,327.2,771,553],[17,0,1313,555,402,231.6,256.1,555,402],[21,820,1719,396,289,170.7,197.1,396,289],[26,298,2063,288,210,128.8,152.5,288,210],[33,1308,2063,205,151,94.6,116,205,151],[42,364,2309,148,109,69.8,87.8,148,109],[55,890,2309,106,77,50.3,64.9,106,77],[75,1266,2309,73,53,35.3,46.5,73,53],[105,1530,2309,49,36,23.9,32.9,49,36],[150,1712,2309,33,25,16.2,23.1,33,25],[220,1838,2309,22,16,10.7,15.2,22,16]],redB:[[12,564,906,560,403,390.9,409.1,1017,731],[14,559,1313,560,399,308.5,323.2,771,549],[17,1123,1313,555,388,231.6,242.1,555,388],[21,1220,1719,396,271,170.7,179.1,396,271],[26,590,2063,288,198,128.8,140.5,288,198],[33,1517,2063,205,143,94.6,108,205,143],[42,516,2309,148,105,69.8,83.8,148,105],[55,1000,2309,106,75,50.3,62.9,106,75],[75,1343,2309,73,52,35.3,45.5,73,52],[105,1583,2309,49,35,23.9,31.9,49,35],[150,1749,2309,33,24,16.2,22.1,33,24],[220,1864,2309,22,16,10.7,15.2,22,16]],heli:[[0,0,2309,360,129,0,0,360,129]]};
+const CAM=[[5.90164,-8.56282,0.3143],[0.18033,0.08833,-0.97963],[0.98361,-0.01619,0.1796],[0,0.99596,0.0898]];
 const P=(D,l,y)=>{const q=k=>CAM[0][k]+CAM[1][k]*D+CAM[2][k]*l+CAM[3][k]*(y||0),z=-q(2);return z<1?null:[1280+1978.18*q(0)/z,720-1978.18*q(1)/z,1978.18/z]};
-let art=null,night=null,ng=null,hunt=null,wait=.4,way=1,spot={D:70,l:0};
+let art=null,night=null,ng=null,hunt=null,wait=.4,way=1,spot={D:70,l:0},yaw=0;
 const pic=u=>{const i=new Image();i.src='media/'+u;return i},ready=i=>i.complete&&i.naturalWidth>0;
 const path=(g,L,sc)=>{g.beginPath();for(const p of L){if(!p)return false;const[u,v]=at(p[0],p[1]);g.lineTo(u*sc,v*sc)}g.closePath();return true};
 const ring=(D,l,r)=>Array.from({length:22},(_,i)=>P(D+Math.cos(i*.2856)*r,l+Math.sin(i*.2856)*r)); // a circle lying on the road
 const glow=(p,r,col,a)=>{if(!p||a<=0)return;const[u,v,k]=at(p[0],p[1]),q=r*k;x.globalAlpha=Math.min(1,a);x.drawImage(sprite(col),u-q,v-q,q*2,q*2)};
-function car(kind,D,l,dir){const L=CARS[kind+(dir>0?'F':'B')];let b=L[0];for(const q of L)if(Math.abs(Math.log(q[0]/D))<Math.abs(Math.log(b[0]/D)))b=q;const p=P(D,l),p0=P(b[0],2);if(!p||!p0)return;const m=p[2]/p0[2],[u,v,k]=at(p[0]-b[5]*m,p[1]-b[6]*m);x.globalAlpha=1;x.drawImage(art.cars,b[1],b[2],b[3],b[4],u,v,b[7]*m*k,b[8]*m*k)}
+// 3D boxes. A frame is a position plus forward, right and up directions, all in (metres ahead, metres right, metres up); the camera stands at EYE.
+const EYE=[0,-6,8.5],tints={},tint=(c,k)=>tints[c+k]||(tints[c+k]='rgb('+[1,3,5].map(i=>Math.round(parseInt(c.substr(i,2),16)*k))+')');
+const local=(f,a,b,c)=>[0,1,2].map(i=>f.o[i]+f.r[i]*a+f.u[i]*b+f.f[i]*c),dotP=(f,a,b,c)=>P(...local(f,a,b,c));
+// sides: F front, B back, S both sides (R or L for one), T top, U underneath. Only the ones facing the camera are painted.
+function block(f,cx,cy,cz,w,h,l,col,sides){const face=(n,sg,k,q)=>{const m=local(f,...q[4]);if(sg*(n[0]*(EYE[0]-m[0])+n[1]*(EYE[1]-m[1])+n[2]*(EYE[2]-m[2]))<=0)return;if(!path(x,q.slice(0,4).map(p=>dotP(f,...p)),1))return;x.fillStyle=x.strokeStyle=tint(col,k);x.lineWidth=.6;x.fill();x.stroke()};
+ const a=cx-w/2,A=cx+w/2,b=cy-h/2,B=cy+h/2,c=cz-l/2,C=cz+l/2;
+ if(sides.includes('F'))face(f.f,1,.86,[[a,b,C],[A,b,C],[A,B,C],[a,B,C],[cx,cy,C]]);
+ if(sides.includes('B'))face(f.f,-1,.86,[[a,b,c],[A,b,c],[A,B,c],[a,B,c],[cx,cy,c]]);
+ if(/[SR]/.test(sides))face(f.r,1,.62,[[A,b,c],[A,b,C],[A,B,C],[A,B,c],[A,cy,cz]]);
+ if(/[SL]/.test(sides))face(f.r,-1,.62,[[a,b,c],[a,b,C],[a,B,C],[a,B,c],[a,cy,cz]]);
+ if(sides.includes('T'))face(f.u,1,1,[[a,B,c],[A,B,c],[A,B,C],[a,B,C],[cx,B,cz]]);
+ if(sides.includes('U'))face(f.u,-1,.45,[[a,b,c],[A,b,c],[A,b,C],[a,b,C],[cx,b,cz]])}
+const RIDE={red:{w:2,l:4.3,h:.6,cab:[1.6,.55,1.7,-.3],c:'#ff2d2d',top:'#ff2d2d'},cop:{w:2,l:4.5,h:.85,cab:[1.75,.75,2.2,-.2],c:'#2b3038',top:'#f2f2f2'}};
+function car(c,r){const t=RIDE[c.k],f=c.f,[cw,ch,cl,co]=t.cab,y=.45,top=y+t.h,wz=t.l/2-.85,wheels=s=>{for(const a of[-1,1])for(const b of[-1,1])block(f,a*(t.w/2-.135),.45,b*wz,.45,.9,.95,'#151515',s||(a>0?'R':'L'))};
+ x.globalAlpha=c.a*.5;x.fillStyle='#000';if(path(x,[[-1.3,2.6],[1.3,2.6],[1.3,-2.6],[-1.3,-2.6]].map(p=>dotP(f,p[0],.02,p[1])),1))x.fill();
+ x.globalAlpha=c.a;wheels('FBS');block(f,0,y+t.h/2,0,t.w,t.h,t.l,t.c,'FBST');if(c.k==='cop')block(f,0,y+t.h*.62,0,t.w+.02,t.h*.55,t.l*.42,'#f2f2f2','S');wheels('');
+ for(const a of[-.64,.64]){block(f,a,y+t.h*.6,t.l/2,.4,.25,.12,'#fff6c0','F');block(f,a,y+t.h*.6,-t.l/2,.4,.22,.12,'#e01818','B')}
+ block(f,0,top+ch/2,co,cw,ch,cl,t.top,'FBST');block(f,0,top+ch*.52,co+cl*.36,cw+.04,ch*.62,cl*.3,'#24364a','FS');block(f,0,top+ch*.52,co-cl*.4,cw+.04,ch*.62,cl*.22,'#24364a','BS');
+ if(c.k==='cop'){const far=f.r[0]>0?1:-1;for(const a of[far,-far])block(f,a*.4,top+ch+.12,co,.72,.22,.4,a<0?(r>.5?'#ff2020':'#701010'):(r>.5?'#102a70':'#2060ff'),'FBST')}}
 function chase(t,on,dt){
- if(!art)art={cars:pic('fx-getaway-cars.webp'),win:pic('fx-getaway-windows.webp')};
+ if(!art)art={win:pic('fx-getaway-windows.webp')};
  if(!night){night=document.createElement('canvas');ng=night.getContext('2d')}
  const s=t/1000,nw=Math.ceil(W/2),nh=Math.ceil(H/2);if(night.width!==nw||night.height!==nh){night.width=nw;night.height=nh}
  // the chase: toward you, then the next one away from you
- if(!hunt&&(wait-=dt)<0){hunt={dir:way,D:way>0?235:6,v:way>0?33:30,seed:R(0,9),cops:[[15,-2.6],[25,2.8],[36,-.6]]};way=-way}
- let L=[];if(hunt){const q=hunt;q.D-=q.dir*q.v*dt;const weave=(D,z)=>Math.sin(D*.045+q.seed+z)*3.1;L=[{k:'red',D:q.D,l:weave(q.D,0)}];q.cops.forEach(([g,o],i)=>L.push({k:'cop',D:q.D+q.dir*g,l:weave(q.D+q.dir*g,-.25)*.7+o*.8,i}));
-  if(q.dir>0?q.D<-32:q.D>300){hunt=null;wait=R(1,1.8)}L=L.filter(c=>c.D>10.5&&c.D<240).sort((a,b)=>b.D-a.D)}
+ // far away the cars speed up and melt into the haze, so nothing pops in or out
+ if(!hunt&&(wait-=dt)<0){hunt={dir:way,D:way>0?440:6,v:way>0?33:30,seed:R(0,9),cops:[[15,-2.6],[25,2.8],[36,-.6]]};way=-way}
+ let L=[];if(hunt){const q=hunt;q.D-=q.dir*q.v*(1+Math.max(0,q.D-60)/170)*dt;const weave=(D,z)=>Math.sin(D*.062+q.seed+z)*3;
+  const put=(k,D,lane,i)=>{if(D<10.5||D>440)return;const l=lane(D),sl=(lane(D+.5)-lane(D-.5)),n=Math.hypot(1,sl),F=[-q.dir/n,-q.dir*sl/n,0];L.push({k,i,D,l,a:Math.min(1,(440-D)/200),f:{o:[D,l,0],f:F,r:[-F[1],F[0],0],u:[0,0,1]}})}; // the nose points along the path it is driving
+  put('red',q.D,D=>weave(D,0));q.cops.forEach(([g,o],i)=>put('cop',q.D+q.dir*g,D=>weave(D,-.25)*.7+o*.8,i));
+  if(q.dir>0?q.D<-32:q.D>480){hunt=null;wait=R(.6,1.4)}L.sort((a,b)=>b.D-a.D)}
  const dir=hunt?hunt.dir:1,red=L.find(c=>c.k==='red'),flash=i=>.5+.5*Math.sin(s*9+i*2.1);
  // the helicopter's light follows the red car, or searches the street when there is nobody to chase
- {const g=red&&red.D>20&&red.D<150?{D:red.D,l:red.l}:{D:62+Math.sin(s*.7)*26,l:Math.sin(s*1.1)*7},k=1-Math.exp(-dt*(red?5:1.6));spot.D+=(g.D-spot.D)*k;spot.l+=(g.l-spot.l)*k}
- if(ready(art.cars))for(const c of L)car(c.k,c.D,c.l,dir);
+ {const g=red&&red.D>20&&red.D<190?{D:red.D,l:red.l}:{D:62+Math.sin(s*.7)*26,l:Math.sin(s*1.1)*7},k=1-Math.exp(-dt*(red?5:1.6));spot.D+=(g.D-spot.D)*k;spot.l+=(g.l-spot.l)*k}
+ for(const c of L)car(c,flash(c.i||0));
  // night falls over everything, with holes cut where lights hit the ground
  const g=ng;g.globalCompositeOperation='source-over';g.globalAlpha=1;g.clearRect(0,0,nw,nh);{const[,b,k]=at(0,0),f=g.createLinearGradient(0,b/2,0,(b+1440*k)/2);f.addColorStop(0,'#080f2acc');f.addColorStop(.42,'#0e1c42b4');f.addColorStop(1,'#0a1228b0');g.fillStyle=f;g.fillRect(0,0,nw,nh)}
  g.globalCompositeOperation='destination-out';g.fillStyle='#000';
  for(let i=0;i<5;i++){g.globalAlpha=.27;if(path(g,ring(spot.D,spot.l,8.6-i*.6),.5))g.fill()}
- for(const c of L){const e=c.D-dir*2.2;for(let i=0;i<12;i++){const a=e-dir*(24-i*1.6);if(a<9)continue;g.globalAlpha=.06;if(path(g,[P(e,c.l-.8),P(a,c.l-3.6+i*.16),P(a,c.l+3.6-i*.16),P(e,c.l+.8)],.5))g.fill()}
-  const p=P(c.D,c.l,.9);if(p){const[u,v,k]=at(p[0],p[1]),r=p[2]*k*2.1/2,f=g.createRadialGradient(u/2,v/2,r*.3,u/2,v/2,r);f.addColorStop(0,'#000c');f.addColorStop(1,'#0000');g.globalAlpha=c.k==='red'?.85:.6;g.fillStyle=f;g.fillRect(u/2-r,v/2-r,r*2,r*2);g.fillStyle='#000'}}
+ for(const c of L){for(let i=0;i<12;i++){const a=24-i*1.6,w=3.6-i*.16;if(c.D+c.f.f[0]*a<9)continue;g.globalAlpha=.06*c.a;if(path(g,[[-.8,2.2],[-w,a],[w,a],[.8,2.2]].map(p=>dotP(c.f,p[0],0,p[1])),.5))g.fill()}
+  const p=P(c.D,c.l,.9);if(p){const[u,v,k]=at(p[0],p[1]),r=p[2]*k*2.1/2,f=g.createRadialGradient(u/2,v/2,r*.3,u/2,v/2,r);f.addColorStop(0,'#000c');f.addColorStop(1,'#0000');g.globalAlpha=(c.k==='red'?.85:.6)*c.a;g.fillStyle=f;g.fillRect(u/2-r,v/2-r,r*2,r*2);g.fillStyle='#000'}}
  x.globalAlpha=1;x.drawImage(night,0,0,W,H);
  // lights: windows, headlights, tail lights and the police flashers on the walls and road
  x.globalCompositeOperation='lighter';
  if(ready(art.win)){const[a,b,k]=at(0,0);x.globalAlpha=.8;x.drawImage(art.win,a,b,2560*k,1440*k)}
  x.fillStyle='#ffedb8';for(let i=0;i<10;i++){x.globalAlpha=.03;if(path(x,ring(spot.D,spot.l,8.5-i*.22),1))x.fill()}
- if(dir>0)for(const c of L)for(let i=0;i<14;i++){const e=c.D-2.3,a=e-(23-i*1.5);if(e<9.5)continue;x.globalAlpha=.017;if(path(x,[P(e,c.l-.8),P(Math.max(a,8),c.l-3.4+i*.14),P(Math.max(a,8),c.l+3.4-i*.14),P(e,c.l+.8)],1))x.fill()}
- for(const c of L){const m=P(c.D,c.l,1)[2];
-  if(c.k==='cop'){const r=flash(c.i),top=P(c.D,c.l,2.3),rd=c.D<60?Math.min(1,.35+c.D/60):60/c.D;glow(P(c.D,c.l-7,3),m*10,'#ff1525',.2*r*rd);glow(P(c.D,c.l+7,3),m*10,'#1c4bff',.24*(1-r)*rd);glow(P(c.D,c.l,.1),m*4.5,r>.5?'#ff1525':'#1c4bff',.16);if(top){glow([top[0]-m*.45,top[1]],m*1.1,'#ff2a35',r*.9);glow([top[0]+m*.45,top[1]],m*1.1,'#3a6bff',(1-r)*.9);glow([top[0]+(r>.5?-1:1)*m*.45,top[1]],m*.28,'#ffffff',.8)}}
-  for(const o of[-.62,.62]){const p=P(c.D-(dir>0?2.2:2.2),c.l+o,.95);if(dir>0){glow(p,m*.8,'#fff0c0',.4);glow(p,m*.26,'#ffffff',.9)}else glow(p,m*.5,'#ff1a1a',.6)}}
- // helicopter with its beam
- const hx=Math.min(2130,(W-box.x)/box.s-190)+Math.sin(s*.5)*70,hy=250+Math.sin(s*.9)*22,rim=ring(spot.D,spot.l,7.4);if(rim.every(Boolean)){const lo=rim.reduce((a,p)=>p[0]<a[0]?p:a),hi=rim.reduce((a,p)=>p[0]>a[0]?p:a),A=at(hx-30,hy+48),B=at((lo[0]+hi[0])/2,lo[1]),f=x.createLinearGradient(A[0],A[1],B[0],B[1]);f.addColorStop(0,'#fff6d06a');f.addColorStop(1,'#fff6d012');x.globalAlpha=1;x.fillStyle=f;if(path(x,[[hx-38,hy+46],lo,hi,[hx-22,hy+46]],1))x.fill();glow([hx-30,hy+46],70,'#fff3c4',.9)}
+ if(dir>0)for(const c of L)for(let i=0;i<14;i++){const a=Math.min(23-i*1.5,c.D-8),w=3.4-i*.14;if(a<3)continue;x.globalAlpha=.017*c.a;if(path(x,[[-.8,2.3],[-w,a],[w,a],[.8,2.3]].map(p=>dotP(c.f,p[0],0,p[1])),1))x.fill()}
+ for(const c of L){const m=P(c.D,c.l,1)[2],n=c.a;
+  if(c.k==='cop'){const r=flash(c.i),rd=(c.D<60?Math.min(1,.35+c.D/60):60/c.D)*n,A=dotP(c.f,-.4,2.25,-.2),B=dotP(c.f,.4,2.25,-.2);glow(P(c.D,c.l-7,3),m*10,'#ff1525',.2*r*rd);glow(P(c.D,c.l+7,3),m*10,'#1c4bff',.24*(1-r)*rd);glow(P(c.D,c.l,.1),m*4.5,r>.5?'#ff1525':'#1c4bff',.16*n);glow(A,m*1.1,'#ff2a35',r*.9*n);glow(B,m*1.1,'#3a6bff',(1-r)*.9*n);glow(r>.5?A:B,m*.28,'#ffffff',.8*n)}
+  const z=RIDE[c.k].l/2+.05,h=c.k==='cop'?.96:.81;for(const o of[-.64,.64]){if(dir>0){const p=dotP(c.f,o,h,z);glow(p,m*.8,'#fff0c0',.4*n);glow(p,m*.26,'#ffffff',.9*n)}else glow(dotP(c.f,o,h,-z),m*.5,'#ff1a1a',.6*n)}}
+ // helicopter: hangs over the street, turns its nose toward the light, and the rotor spins level with its body; lv cancels the lens tilt so it looks flat
+ const hD=58,hz=54,hx=Math.min(2070,(W-box.x)/box.s-250)+Math.sin(s*.5)*50,hl=((hx-1280)/1978.18*hz-16.4)/.984,hy=13.7+Math.sin(s*.9)*.5;
+ const want=Math.max(-1,Math.min(1,(spot.D-hD)/45))*.75;yaw+=(want-yaw)*(1-Math.exp(-dt*1.5));const lv=.027,Fh=[Math.sin(yaw),-Math.cos(yaw)],h={o:[hD,hl,hy],f:[...Fh,-Fh[1]*lv],r:[-Fh[1],Fh[0],-Fh[0]*lv],u:[0,lv,1]};
+ const lamp=dotP(h,0,-1.05,1.3),rim=ring(spot.D,spot.l,7.4);if(rim.every(Boolean)){const lo=rim.reduce((a,p)=>p[0]<a[0]?p:a),hi=rim.reduce((a,p)=>p[0]>a[0]?p:a),A=at(lamp[0],lamp[1]),B=at((lo[0]+hi[0])/2,lo[1]),f=x.createLinearGradient(A[0],A[1],B[0],B[1]);f.addColorStop(0,'#fff6d06a');f.addColorStop(1,'#fff6d012');x.globalAlpha=1;x.fillStyle=f;if(path(x,[[lamp[0]-8,lamp[1]],lo,hi,[lamp[0]+8,lamp[1]]],1))x.fill()}
  x.globalCompositeOperation='source-over';
- if(ready(art.cars)){const b=CARS.heli[0],w=300,h=w*b[4]/b[3],[u,v,k]=at(hx-w/2,hy-h/2);x.globalAlpha=1;x.drawImage(art.cars,b[1],b[2],b[3],b[4],u,v,w*k,h*k);const[a,c]=at(hx+8,hy-h*.36);x.fillStyle='#aebbd0';x.globalAlpha=.2;x.beginPath();x.ellipse(a,c,215*k,25*k,0,0,6.3);x.fill();x.globalAlpha=.55;x.strokeStyle='#0b0f18';x.lineWidth=5*k;const n=Math.cos(s*31)*205*k;x.beginPath();x.moveTo(a-n,c-6*k);x.lineTo(a+n,c+6*k);x.stroke();
-  x.globalCompositeOperation='lighter';glow([hx-60,hy+30],26,'#ff2030',s%1.2<.6?.9:.1);glow([hx+70,hy+10],22,'#3060ff',s%1.2<.6?.1:.9);x.globalCompositeOperation='source-over'}
+ const disc=Array.from({length:40},(_,i)=>dotP(h,Math.cos(i*.15708)*5.5,1.35,Math.sin(i*.15708)*5.5));x.globalAlpha=.16;x.fillStyle='#aebbd0';if(path(x,disc,1))x.fill();
+ x.globalAlpha=.75;x.fillStyle='#0b0f18';for(const o of[0,Math.PI/2]){const a=s*23+o,c=Math.cos(a),d=Math.sin(a);if(path(x,[[c*5.5-d*.2,d*5.5+c*.2],[c*5.5+d*.2,d*5.5-c*.2],[-c*5.5+d*.2,-d*5.5-c*.2],[-c*5.5-d*.2,-d*5.5+c*.2]].map(p=>dotP(h,p[0],1.35,p[1])),1))x.fill()}
+ x.globalAlpha=1;block(h,0,1.1,0,.3,.5,.3,'#1a2028','FBSTU');
+ const parts=[[0,.8,-5.4,.15,1.2,.6,'#46586e'],[0,.3,-3.6,.5,.5,4,'#3c4d62'],[0,0,0,2.2,1.8,4,'#46586e'],[0,.15,1.75,1.9,1,1.2,'#7fa6c8']],away=h.f[0]*(EYE[0]-hD)+h.f[1]*(EYE[1]-hl)<0;for(const p of away?parts.reverse():parts)block(h,...p,'FBSTU');
+ for(const a of[-.9,.9])block(h,a,-1.1,0,.2,.2,3.6,'#10141a','FBSTU');
+ x.globalCompositeOperation='lighter';glow(lamp,60,'#fff3c4',.9);glow(dotP(h,0,1.4,-5.4),20,'#ff2030',s%1.2<.6?.9:.1);glow(dotP(h,0,-.95,-1.6),20,'#3060ff',s%1.2<.6?.1:.9);x.globalCompositeOperation='source-over';
  x.globalAlpha=1}
 const F={lookalikes:watchers,'prop-pilot':pilot,'getaway-city':chase},SIDE={'getaway-city':.75};let box,since=0;
 // picture pixels -> screen, following the slow zoom and the crop
