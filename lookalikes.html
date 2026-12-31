@@ -170,7 +170,7 @@ var PHONE=/[?&]touch/.test(location.search)||matchMedia('(pointer:coarse)').matc
 function shown(id){var g=game(id);return!(PHONE&&g&&g.pc)}
 var GAMES=[
  {id:'hellhall',name:'Hellhall',u:'2026-12-31',genre:'Zombie shooter',c:'#d8452a',d:'Survive ten waves of zombies in a sealed-off town.'},
- {id:'lookalikes',pc:1,name:'Watchers',u:'2026-12-30',genre:'Night shift horror',c:'#7fd6b0',d:'Work the midnight shift and refuse the customers who only look human.'},
+ {id:'lookalikes',pc:1,name:'Watchers',u:'2026-12-31',genre:'Night shift horror',c:'#7fd6b0',d:'Work the midnight shift and refuse the customers who only look human.'},
  {id:'prop-pilot',pc:1,name:'Prop Pilot',u:'2026-12-30',genre:'Flight combat',c:'#e8a33d',d:'Defend your runway and unlock the F-16 and F-22.'},
  {id:'high-command',name:'High Command',u:'2026-12-30',genre:'Real-time strategy',c:'#5fa8e8',d:'Lead a nation to war and conquer the map.'},
  {id:'fourth-and-goal',name:'Fourth & Goal',u:'2026-12-30',genre:'Football',c:'#ffcc33',d:'Quarterback a team through a season and the playoffs.'},
@@ -312,7 +312,7 @@ window.FSArcade={here:HERE,phone:PHONE,shown:shown,GAMES:GAMES,strip:strip,likeB
     </div>
     <div id="vid" class="hide">
       <div class="vbar"><span id="vidT"></span><button id="vidFull">Full screen</button><button id="vidNext">Random video</button><button id="vidBack">Back to orders</button></div>
-      <div class="vscr"><canvas id="vidC" class="hide" width="320" height="180"></canvas><video id="vidV" class="hide" controls controlslist="nofullscreen" disablepictureinpicture playsinline></video><iframe id="vidF" class="hide" title="Video" allow="autoplay; encrypted-media"></iframe><button id="vidExit">Zoom out (Esc)</button></div>
+      <div class="vscr"><canvas id="vidC" class="hide" width="320" height="180"></canvas><video id="vidV" class="hide" controls controlslist="nofullscreen nodownload" disablepictureinpicture playsinline></video><iframe id="vidF" class="hide" title="Video" allow="autoplay; encrypted-media"></iframe><button id="vidExit">Zoom out (Esc)</button></div>
     </div>
   </div>
 </div>
