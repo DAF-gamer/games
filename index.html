@@ -205,7 +205,7 @@ function load(id){var b=document.getElementById('b-'+id);if(b.getAttribute('src'
 function show(k){if(k===at)return;at=k;var g=G[k],u=esc(A.href(g.id));load(g.id);
  document.querySelectorAll('.bg').forEach(function(b){b.classList.toggle('on',b.dataset.id===g.id)});
  btn.forEach(function(b,j){b.classList.toggle('on',j===k);b.setAttribute('aria-pressed',j===k)});
- info.innerHTML='<h2>'+g.name+'</h2><p>'+esc(g.genre)+'. '+esc(g.d)+'</p><div class="btns"><a class="play" href="'+u+'">'+(g.id===last?'Continue playing':'Play')+'</a>'+A.likeBtn(g.id)+'</div>'}
+ info.innerHTML='<h2>'+g.name+'</h2><p>'+esc(g.genre)+'. '+esc(g.d)+'</p><div class="btns"><a class="play" href="'+u+'">Play</a>'+A.likeBtn(g.id)+'</div>'}
 btn.forEach(function(b,k){b.addEventListener('click',function(){show(k)});b.addEventListener('dblclick',function(){show(k);info.querySelector('.play').click()})});
 addEventListener('keydown',function(e){var s=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!s||e.metaKey||e.ctrlKey||e.altKey)return;e.preventDefault();var k=(at+s+G.length)%G.length;show(k);btn[k].scrollIntoView({block:'nearest',inline:'nearest'});if(nav.contains(document.activeElement))btn[k].focus()});
 var first=G.findIndex(function(g){return g.id===last});show(first<0?G.findIndex(function(g){return g.id==="sled-rush"}):first);
