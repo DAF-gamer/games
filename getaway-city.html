@@ -1187,6 +1187,25 @@ function makeG3(){
       u=u||v||{x:1,z:0};v=v||u;let tx=u.x+v.x,tz=u.z+v.z;const l=hyp(tx,tz);if(l<0.3){tx=v.x;tz=v.z;}else{tx/=l;tz/=l;}
       const k=1/Math.max(0.75,tx*v.x+tz*v.z);N.push({x:-tz*k,z:tx*k});}
     return{P,arc,N,W,len:arc[n-1],h:H||P.map(()=>0),z0:cutA?3.6:0,z1:cutB?3.6:0};}
+  // ---- street names, painted along the lanes. Short like on a real sign, and turned so they read left to right (or upwards) on the screen
+  const NMF='800 50px "Trebuchet MS",Arial,sans-serif',NMG=document.createElement('canvas').getContext('2d'),NMAT=new Map(),NMW=new Map();NMG.font=NMF;
+  const NSH={street:'St',avenue:'Ave',boulevard:'Blvd',parkway:'Pkwy',place:'Pl',drive:'Dr',lane:'Ln',road:'Rd',court:'Ct',north:'N',south:'S',east:'E',west:'W',northeast:'NE',southeast:'SE',northwest:'NW',southwest:'SW'};
+  const shortName=n=>{let v=NMW.get(n);if(!v){const t=n.split(' ').map((w,i,a)=>a.length>1?NSH[w.toLowerCase()]||w:w).join(' ').toUpperCase();NMW.set(n,v={t,w:Math.min(1000,NMG.measureText(t).width+16)});}return v;};
+  function nameOn(e,L,at,z0,z1){if(!e.nm||isFw(e)||e.c===8)return[];const N_=shortName(e.nm),lw=e.w/e.ln,h=e.mall?3.2:Math.min(3.1,lw*0.86),len=N_.w*h/64,res=[],taken=NMAT.get(e.nm)||[];NMAT.set(e.nm,taken);
+    const lo=z0+3.5+len/2,hi=L.len-z1-3.5-len/2;if(hi<lo)return[];
+    // the lanes it could go in: near the middle of the street first, not in a bus lane if there is another
+    const opt=[];if(e.mall)opt.push([0,0]);else{const n=e.ln;for(let i=0;i<n;i++){const o=-e.w/2+(i+0.5)*lw,fw=e.o||(e.F+e.B===n&&e.F>0?i>=e.B:i>=n/2),k=e.o?i:fw?i-e.B:e.B-1-i,bus=(fw?e.bf:e.bb)>>k&1,tl=fw?e.tf:e.tb;opt.push([o,tl&&tl[k]?(fw?1:-1):0,Math.abs(o)+(bus?20:0)+(tl&&tl[k]?6:0)]);}opt.sort((a,b)=>a[2]-b[2]);}
+    const cnt=Math.max(1,Math.floor((hi-lo)/130)+1);
+    for(let c=0;c<cnt;c++){const want=lerp(lo,hi,(c+0.5)/cnt);
+      find:for(const [o,ar] of opt)for(const ds of [0,-12,12,-26,26]){const s=want+ds;if(s<lo||s>hi)continue;
+        if(ar>0&&s+len/2>L.len-z1-31||ar<0&&s-len/2<z0+31)continue; // leave room for the turn arrows
+        const M=at(s,o);if(taken.some(q=>hyp(q[0]-M[0],q[1]-M[2])<75))continue;
+        const A=at(s-len/2,o),B=at(s+len/2,o),dx=B[0]-A[0],dz=B[2]-A[2];if(hyp(dx,dz)<len*0.93)continue; // too sharp a bend
+        let bad=false;for(let i=0;i<=8&&!bad;i++){const q=at(s-len/2+len*i/8,o);bad=onOther(e,q[0],q[2],q[1],-0.3)||surfAt(q[0],q[2],99)>q[1]+1.5;}if(bad)continue; // not across another road, nor hidden under a bridge
+        const sg=dx>Math.abs(dz)*0.15||dx>-Math.abs(dz)*0.15&&dz<0?1:-1,m=Math.max(1,Math.ceil(len/2)),P_=[];
+        for(let i=0;i<=m;i++){const ss=s+sg*(i/m-0.5)*len;P_.push(at(ss,o-sg*h/2),at(ss,o+sg*h/2));}
+        taken.push([M[0],M[2]]);res.push({N:N_,P:P_,m,x:M[0],z:M[2]});break find;}}
+    return res;}
   // all the pieces of one road, worked out once: each is 4 corners, a colour, and its middle (which tile it belongs to)
   function roadPieces(e,L){
     const out=[],walls=[],{P,arc,N,W,h,z0,z1}=L,n=P.length,w2=e.w/2,hw=deckHW(e),fw=isFw(e);
@@ -1233,7 +1252,7 @@ function makeG3(){
     if(e.ph)for(const sd of [-1,1]){
       const wal=(o,rail,open)=>runs(s=>{const q=at(s,o);if(!rail&&(q[1]>=HEAD&&q[1]<CLEAR&&onStreet(q[0],q[2]))!==!!open)return true;return q[1]<(rail?0.9:0.12)||onOther(e,q[0],q[2],q[1],0.4,false,true);},rail?1.5:0,(a,b)=>bits(a,b,(s,t)=>{const A=at(s,o),B=at(t,o),lo=v=>rail?v+YA:v<CLEAR&&!open?0:v-Math.min(1.1,v*0.3),hi=v=>rail?v+1:v+YK;walls.push([A[0],A[2],lo(A[1]),hi(A[1]),B[0],B[2],lo(B[1]),hi(B[1]),rail?'#d5d8dc':'#a3a7ad']);}));
       wal(sd*hw,false);wal(sd*hw,false,true);wal(sd*(hw-0.25),true);}
-    return{out,walls};}
+    return{out,walls,names:nameOn(e,L,at,z0,z1)};}
   const pathOf=(g,f,close)=>{g.beginPath();g.moveTo(f[0],f[1]);for(let i=2;i<f.length;i+=2)g.lineTo(f[i],f[i+1]);if(close)g.closePath();};
   const offLine=(e,o)=>{const p=e.p,r=[];for(let i=0;i<p.length;i++){const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],l=hyp(b.x-a.x,b.z-a.z)||1;r.push(p[i].x-(b.z-a.z)/l*o,p[i].z+(b.x-a.x)/l*o);}return r;};
   const edgeLine=e=>{const r=[];for(const q of e.p)r.push(q.x,q.z);return r;};
@@ -1376,7 +1395,7 @@ function makeG3(){
       pos.push(ax,a0,az,bx,b0,bz,bx,b1,bz,ax,a1,az);for(let k=0;k<4;k++){nor.push(nx,0,nz);col.push(r,gg,bb);uv.push(0.02,0.02);}idx.push(base,base+2,base+1,base,base+3,base+2);}
     const RP=[],RC=[],RI=[],inTile=(x,z)=>x>=ox&&x<ox+CW&&z>=oz&&z<oz+CW,rgb=new Map(),RGB=c=>{let v=rgb.get(c);if(!v)rgb.set(c,v=hexRGB(c).map(q=>q/255));return v;};
     if(!RSG.size){EDGES.forEach((e,i)=>e.id_=i);roadGrid();}
-    const lay=Q_=>{for(const q of Q_.out){if(!inTile(q.x,q.z))continue;const b=RP.length/3,c=RGB(q.c);RP.push(...q.v);RC.push(...c,...c,...c,...c);RI.push(b,b+1,b+2,b,b+2,b+3);}
+    const NAMES=[];const lay=Q_=>{for(const q of Q_.names)if(inTile(q.x,q.z))NAMES.push(q);for(const q of Q_.out){if(!inTile(q.x,q.z))continue;const b=RP.length/3,c=RGB(q.c);RP.push(...q.v);RC.push(...c,...c,...c,...c);RI.push(b,b+1,b+2,b,b+2,b+3);}
       for(const w of Q_.walls)if(inTile((w[0]+w[4])/2,(w[1]+w[5])/2))wall(...w);};
     for(const e of deck)lay(e.RQ||(e.RQ=roadPieces(e,e.RL=roadLine(e,e.p))));
     // every street on the ground: the same sharp road surface as the overpasses (the blurry ground picture is only a backstop underneath)
@@ -1444,6 +1463,12 @@ function makeG3(){
     if(RI.length){for(let i=0;i<RI.length;i+=3){const a=RI[i]*3,b=RI[i+1]*3,c=RI[i+2]*3;if((RP[b+2]-RP[a+2])*(RP[c]-RP[a])-(RP[b]-RP[a])*(RP[c+2]-RP[a+2])<0){const t=RI[i+1];RI[i+1]=RI[i+2];RI[i+2]=t;}} // every face looks up, or it renders black
       const gg=new T.BufferGeometry(),n=new Float32Array(RP.length);for(let i=1;i<n.length;i+=3)n[i]=1;
       gg.setAttribute('position',new T.Float32BufferAttribute(RP,3));gg.setAttribute('color',new T.Float32BufferAttribute(RC,3));gg.setAttribute('normal',new T.BufferAttribute(n,3));gg.setIndex(RI);grp.add(new T.Mesh(gg,ROADM));}
+    if(NAMES.length){ // all the names on this tile share one picture
+      const rows=[...new Set(NAMES.map(q=>q.N))],cv=document.createElement('canvas');cv.width=1024;cv.height=rows.length*64;const c=cv.getContext('2d');c.font=NMF;c.textBaseline='middle';c.lineJoin='round';
+      rows.forEach((n,i)=>{const y=i*64+34;c.lineWidth=9;c.strokeStyle='#23262b';c.strokeText(n.t,8,y,984);c.fillStyle='#fff';c.fillText(n.t,8,y,984);});
+      const p=[],uv_=[],ix=[];for(const q of NAMES){const b=p.length/3,i=rows.indexOf(q.N);q.P.forEach((v,k)=>{p.push(v[0],v[1]+0.08,v[2]);uv_.push((k>>1)/q.m*q.N.w/1024,1-(i+(k&1?1:0))/rows.length);});for(let k=0;k<q.m;k++){const a=b+k*2;ix.push(a,a+1,a+3,a,a+3,a+2);}}
+      const nt=new T.CanvasTexture(cv);nt.anisotropy=4;const ng=new T.BufferGeometry();ng.setAttribute('position',new T.Float32BufferAttribute(p,3));ng.setAttribute('uv',new T.Float32BufferAttribute(uv_,2));ng.setIndex(ix);
+      grp.add(new T.Mesh(ng,new T.MeshBasicMaterial({map:nt,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})));}
     for(const q of PILLARS)if(q.x>=ox&&q.x<ox+CW&&q.z>=oz&&q.z<oz+CW)box(q.x-0.8,0,q.z-0.8,q.x+0.8,q.top,q.z+0.8,'#9a9ea5');
     // things standing on the empty land: trees, benches, tents, fire barrels, carts, dumpsters, trash bags
     function rbox(x,z,a,w,l,y0,y1,c){const ux=Math.sin(a)*l/2,uz=Math.cos(a)*l/2,vx=Math.cos(a)*w/2,vz=-Math.sin(a)*w/2;prism([x-ux-vx,z-uz-vz,x+ux-vx,z+uz-vz,x+ux+vx,z+uz+vz,x-ux+vx,z-uz+vz],y0,y1,c,false);}
