@@ -97,12 +97,12 @@ function myId(){var v='';try{v=localStorage.getItem('fsId')||'';if(!/^[A-Z0-9]{1
 function setKey(k,id,v){var o=get(k,{});if(v==null)delete o[id];else o[id]=v;put(k,o)}
 function failed(id){var t=get('fsLikeTry',{})[id],g=game(id);return!!(t&&t.f&&g&&t.u===g.u)}
 function word(id){return failed(id)?'Try again':noSave?'Can\'t save likes':['Like the update','Like','Liked'][likeState(id)+1]}
-function setCount(id,v){cnum[id]=v;var bs=document.querySelectorAll('[data-like="'+id+'"] b');for(var i=0;i<bs.length;i++)bs[i].textContent=v==null?'':v}
+function setCount(id,v){cnum[id]=v;var bs=document.querySelectorAll('[data-like="'+id+'"] b');for(var i=0;i<bs.length;i++)bs[i].textContent=v||''}
 function fetchCount(id){if(cnum[id]!=null||pend[id]||!window.fetch)return;pend[id]=1;
- fetch(AB+'get/'+LKEY+id).then(function(r){return r.json()}).then(function(j){pend[id]=0;var v=j&&(j.value>=0?j.value:/not found/i.test(j.error)?0:null);if(cnum[id]==null&&v!=null)setCount(id,v)}).catch(function(){pend[id]=0})}
+ fetch(AB+'get/'+LKEY+id).then(function(r){return r.json()}).then(function(j){pend[id]=0;if(cnum[id]==null)setCount(id,j&&j.value||0)}).catch(function(){pend[id]=0})}
 function paint(b){var id=b.getAttribute('data-like'),on=likeState(id)===1,t=b.querySelector('span');
  b.classList.toggle('on',on);b.title=on?'You liked '+lname(id)+'. You can like it again after its next update.':'Like '+lname(id);
- if(t)t.textContent=word(id);var n=b.querySelector('b');if(n&&cnum[id]!=null)n.textContent=cnum[id];fetchCount(id)}
+ if(t)t.textContent=word(id);var n=b.querySelector('b');if(n&&cnum[id]!=null)n.textContent=cnum[id]||'';fetchCount(id)}
 function paintAll(){var bs=document.querySelectorAll('[data-like]');for(var i=0;i<bs.length;i++)paint(bs[i])}
 function hit(key){var c=window.AbortController?new AbortController():null,t=setTimeout(function(){if(c)c.abort()},8000);
  return fetch(AB+'hit/fightscramble-arcade/'+key,{keepalive:true,signal:c?c.signal:undefined}).then(function(r){return r.json()}).then(function(j){clearTimeout(t);if(!j||!(j.value>0))throw 0;return j.value},function(e){clearTimeout(t);throw e})}
@@ -121,7 +121,7 @@ function like(id){var g=game(id);if(!g||busy[id]||likeState(id)===1)return false
 function resume(){if(!LIVE||!window.fetch)return;var o=get('fsLikeTry',{});for(var id in o){var g=game(id),t=o[id];if(!g||t.u!==g.u||(t.t&&!t.f))setKey('fsLikeTry',id,null);else if(!t.f)send(id)}}
 var THUMB='<i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="10" width="4.5" height="11" rx="1"/><path d="M9 11 12.4 3.6C12.8 2.6 15.4 2.9 15.4 5.2 15.4 6.5 15 7.8 14.6 9H19.6C21.2 9 22.2 10.4 21.8 11.9L19.9 19C19.6 20.2 18.6 21 17.4 21H11.5C10.1 21 9 19.9 9 18.5Z"/></svg></i>';
 function likeBtn(id){id=id||HERE;fetchCount(id);var on=likeState(id)===1;
- return '<button type="button" class="fsa-like'+(on?' on':'')+'" data-like="'+esc(id)+'" aria-pressed="'+on+'">'+THUMB+'<span>'+word(id)+'</span><b>'+(cnum[id]==null?'':cnum[id])+'</b></button>'}
+ return '<button type="button" class="fsa-like'+(on?' on':'')+'" data-like="'+esc(id)+'" aria-pressed="'+on+'">'+THUMB+'<span>'+word(id)+'</span><b>'+(cnum[id]||'')+'</b></button>'}
 function onLike(e){var b=e.target&&e.target.closest&&e.target.closest('[data-like]');if(!b)return;e.preventDefault();e.stopPropagation();if(e.type==='click')like(b.getAttribute('data-like'))}
 window.addEventListener('click',onLike,true);window.addEventListener('mousedown',onLike,true);window.addEventListener('pointerdown',function(e){if(e.target&&e.target.closest&&e.target.closest('[data-like]'))e.stopPropagation()},true);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){paintAll();resume()});else{paintAll();resume()}
