@@ -1521,6 +1521,7 @@ function engMix(er,rpm,load){const g={};for(const [L,w] of [[er.on,Math.sqrt(loa
     const k=clamp(Math.log(rpm/L[i][0])/Math.log(L[i+1][0]/L[i][0]),0,1);
     for(const [b,q] of [[L[i],Math.cos(k*Math.PI/2)],[L[i+1],Math.sin(k*Math.PI/2)]])for(const n in b[1]){const o=g[n]||(g[n]={g:0,r:rpm/b[0]});o.g=Math.hypot(o.g,b[1][n]*w*q);}}
   return g;}
+const ENGVOL=0.5; // how loud your own engine is
 const ENGTONE={four:0.55,sport:0.5,v8:0.5,diesel:0.6,boat:0.65}; // lower = duller, less hiss
 const RPMS={four:[900,4300],v8:[700,3900],sport:[1050,6200],diesel:[760,2700],boat:[2100,5200]};
 const RECIPE={
@@ -1596,10 +1597,10 @@ function loops(){
     else{const top=g=>Math.pow((g+1)/ng,0.8);if(sp>top(L.gear)*0.98&&L.gear<ng-1){L.gear++;L.shift=0.16;}else if(L.gear>0&&sp<top(L.gear-1)*0.78){L.gear--;L.shift=0.08;}r=lo+(hi-lo)*clamp(sp/top(L.gear)*0.9,0,1)+(sp<0.12?thr*(hi-lo)*0.22:0);}
     L.shift=Math.max(0,L.shift-dt);if(L.shift>0)r*=0.82;if(Math.abs(pc.vS||0)>5)r=Math.min(hi,r*1.12);
     L.rpm+=(r-L.rpm)*(1-Math.exp(-dt*(L.shift>0?16:9)));const n=(L.rpm-lo)/(hi-lo),load=L.shift>0?0.25:0.35+0.65*thr;
-    if(e.layers){e.load+=((L.shift>0?0.05:clamp(0.12+0.95*thr,0,1))-e.load)*(1-Math.exp(-dt*12));const g=engMix(er,L.rpm,e.load),vol=(0.3+0.2*n)*(0.62+0.38*e.load);
+    if(e.layers){e.load+=((L.shift>0?0.05:clamp(0.12+0.95*thr,0,1))-e.load)*(1-Math.exp(-dt*12));const g=engMix(er,L.rpm,e.load),vol=ENGVOL*(0.3+0.2*n)*(0.62+0.38*e.load);
       for(const k in g)if(!e.layers[k])e.layers[k]=L.v(k,0.08);
       for(const k in e.layers){const q=e.layers[k],o=g[k];if(o){to(q.s.playbackRate,o.r,0.03);to(q.f.frequency,(900+(1300+3600*n)*(0.35+0.65*e.load))*ENGTONE[want],0.05);}to(q.a.gain,o?o.g*vol:0,0.04);}}
-    else{to(e.s.playbackRate,L.rpm/ENG[want][1],0.03);to(e.f.frequency,260+(700+3600*n)*load,0.05);to(e.a.gain,(0.2+0.13*n)*(0.55+0.45*load),0.05);}}
+    else{to(e.s.playbackRate,L.rpm/ENG[want][1],0.03);to(e.f.frequency,260+(700+3600*n)*load,0.05);to(e.a.gain,ENGVOL*(0.2+0.13*n)*(0.55+0.45*load),0.05);}}
   else L.me=null;
   // the nearest other car, passing by
   let oc=null,od=45;if(live)for(const c of cars){if(c===pc||c.sink||c.parked||!c.driver)continue;const d=hyp(c.x-px(),c.z-pz());if(d<od&&carSpeed(c)>2){od=d;oc=c;}}
