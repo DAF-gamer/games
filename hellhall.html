@@ -75,6 +75,15 @@ body.touch #msg b{font-size:1.6rem}body.touch #msg span{font-size:.9rem;line-hei
 body.touch.game-active #tc{display:block}
 #tcZone{position:absolute;inset:0;touch-action:none}
 body.mousing #tc{display:none!important}
+/* no-mouse controls: key pictures on the start screen, and the big tip for a touchpad that stops while keys are held */
+kbd{display:inline-flex;align-items:center;justify-content:center;min-width:1.9em;height:1.9em;padding:0 .4em;border-radius:.3em;background:#fff;color:#1a1210;border:0;border-bottom:.2em solid #b9a48c;font:700 1em "Arial Black",Impact,sans-serif}
+.nmKeys{margin-top:14px;display:flex;gap:8px 14px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:1rem;color:#fff}.nmKeys b{color:#ffd23a;font:700 1.05rem "Impact","Arial Black",sans-serif;letter-spacing:.04em}
+body.touch:not(.mousing) .nmKeys,body.touch:not(.mousing) #nmTip{display:none!important}
+#nmTip{position:absolute;left:50%;top:15%;transform:translateX(-50%);z-index:5;display:none;box-sizing:border-box;width:max-content;max-width:92%;padding:16px 26px 18px;border:4px solid #ffd23a;border-radius:12px;background:rgba(12,7,5,.94);color:#fff;text-align:center;pointer-events:none;box-shadow:0 6px 30px #000a;font:700 clamp(16px,2vw,24px) "Trebuchet MS",Verdana,sans-serif}
+#nmTip.on{display:block;animation:nmPop .35s ease-out}#nmTip strong{display:block;margin-bottom:12px;color:#ffd23a;font:700 clamp(26px,3.6vw,44px)/1 "Impact","Arial Black",sans-serif;letter-spacing:.04em}
+#nmTip div{display:flex;gap:10px 26px;justify-content:center;flex-wrap:wrap}#nmTip span{display:inline-flex;gap:8px;align-items:center;white-space:nowrap}
+@keyframes nmPop{0%{transform:translateX(-50%) scale(.7);opacity:0}70%{transform:translateX(-50%) scale(1.06)}100%{transform:translateX(-50%) scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){#nmTip.on{animation:none}}
 #tcStick{position:absolute;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;border:3px solid rgba(255,255,255,.5);background:rgba(255,255,255,.08);pointer-events:none;display:none}
 #tcStick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,255,255,.45)}
 #tcStick.run{border-color:#ffd54a}#tcStick.run i{background:rgba(255,213,74,.7)}
@@ -237,10 +246,11 @@ window.FSArcade={here:HERE,phone:PHONE,shown:shown,GAMES:GAMES,strip:strip,likeB
 <div id="stat"><div class="row"><span class="ic">&#10010;</span><div id="hpBar"><i id="hpTrail"></i><i id="hpFill"></i></div><span class="n" id="hpN">100</span></div><div class="row"><span class="ic" id="wpN">&#9646;</span><div id="mag"></div><span class="n" id="amN"></span></div><div id="spare"></div></div>
 <div id="fps"></div>
 <div id="waveBanner" aria-live="polite"></div>
-<div id="msg"><b>Survive the waves</b><span>Fight through ten waves of demons: 12 in wave 1, 18 in wave 2, then 24 in every wave after that. From wave 4 on they hit harder every wave, so each new wave patches you up with 40 health. Clear each wave to bring on the next. Fight through an abandoned mountain town: western shops, crashed cars, back alleys, parking lots and the big town square, all sealed inside a quarantine fence. WASD to move, mouse or arrow keys to turn, hold click to fire · Space to jump. M mutes all sound, N turns the music on or off. Ammo is short: grab the glowing ammo crates on car hoods and out in the open (yellow on the minimap). Choose your weapon:</span><div class="pick"><button data-w="rifle"><strong>Assault rifle</strong>Full auto · 32-round magazine · 96 total rounds</button><button data-w="shotgun"><strong>Shotgun</strong>15-pellet blast · 5-shell tube · 15 total shells</button></div><small id="cred">Sound effects from OpenGameArt.org: gunshots by Tabasco / Vincent Sevedge (CC-BY 3.0), reloads by SpringySpringo, zombies by artisticdude and ianzazz (CC0). Music: "rocky musicloop" by johndekale (CC0).</small></div>
+<div id="nmTip" role="status"><strong>TOUCHPAD STUCK?</strong><div><span><kbd>Q</kbd><kbd>E</kbd> turn</span><span><kbd>F</kbd> shoot</span></div></div>
+<div id="msg"><b>Survive the waves</b><span>Fight through ten waves of demons: 12 in wave 1, 18 in wave 2, then 24 in every wave after that. From wave 4 on they hit harder every wave, so each new wave patches you up with 40 health. Clear each wave to bring on the next. Fight through an abandoned mountain town: western shops, crashed cars, back alleys, parking lots and the big town square, all sealed inside a quarantine fence. WASD to move, mouse or Q/E to turn, hold click or F to fire · Space to jump. M mutes all sound, N turns the music on or off. Ammo is short: grab the glowing ammo crates on car hoods and out in the open (yellow on the minimap). Choose your weapon:</span><div class="pick"><button data-w="rifle"><strong>Assault rifle</strong>Full auto · 32-round magazine · 96 total rounds</button><button data-w="shotgun"><strong>Shotgun</strong>15-pellet blast · 5-shell tube · 15 total shells</button></div><div class="nmKeys"><b>NO MOUSE?</b><span><kbd>Q</kbd> <kbd>E</kbd> turn</span><span><kbd>F</kbd> shoot</span><span>The game helps you aim</span></div><small id="cred">Sound effects from OpenGameArt.org: gunshots by Tabasco / Vincent Sevedge (CC-BY 3.0), reloads by SpringySpringo, zombies by artisticdude and ianzazz (CC0). Music: "rocky musicloop" by johndekale (CC0).</small></div>
 </div>
 <div id="hud"><div id="kl">Wave 1/10 · 12 left</div></div>
-<p class="help">W/A/S/D move · double-tap W to sprint (3 s, then 5 s rest) · mouse, trackpad, arrow keys or Q/E look · hold click to fire · Space to jump · press R to reload. Escape releases the cursor. On a phone or tablet: touch controls, play sideways.</p>
+<p class="help">W/A/S/D move · double-tap W to sprint (3 s, then 5 s rest) · mouse, trackpad, arrow keys or Q/E look · hold click or F to fire · Space to jump · press R to reload. Escape releases the cursor. On a phone or tablet: touch controls, play sideways.</p>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
 <script>
 // Hellhall sound effects (AAC, mono 22 kHz), embedded so the game stays one file. Sources and licences: see the SOUND CREDITS comment in the game script.
@@ -359,7 +369,7 @@ var wave=1,waveDelay=-1,waveNotice=0,waveBanner=document.getElementById('waveBan
 // ten waves: the horde stops growing after wave 3; instead every wave from 4 on hits harder (see hitDmg) and each new wave heals 40
 function hitDmg(){return Math.round(8*(1+.25*Math.max(0,wave-3)))}
 var reloadActive=false,reloadElapsed=0,reloadDuration=0,reloadTarget=0,reloadLoaded=0,reloadCommitted=false;
-var msg=document.getElementById('msg');var PICK=msg.querySelector('.pick').outerHTML;var CRED=document.getElementById("cred").outerHTML;
+var msg=document.getElementById('msg');var PICK=msg.querySelector('.pick').outerHTML+msg.querySelector('.nmKeys').outerHTML;var CRED=document.getElementById("cred").outerHTML;
 // ---------- sound ----------
 // SOUND CREDITS (all from OpenGameArt.org):
 //  rifle + shotgun shots: "gunshot sounds" by Tabasco (CC0; the archive's own note says CC-BY 3.0, Vincent Sevedge, so he is credited on the start screen)
@@ -1110,9 +1120,9 @@ function shoot(ox,oy){var dir=new THREE.Vector3(Math.tan(ox),Math.tan(oy),-1).no
  if(best)dmg(best.object.userData.e,best.object.userData.zone)}
 function update(dt){touchTick(dt);var fw=clamp1((keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-TC.y),st=clamp1((keys.KeyD?1:0)-(keys.KeyA?1:0)+TC.x),run=(sprint||TC.run)&&fw>0&&!sprLock,s=3.9*dt*(run?1.6:1);sprTick(run,dt);// double-tap W (or Up) and hold to sprint
 var tf=run?66:58;if(Math.abs(camera.fov-tf)>.05){camera.fov+=(tf-camera.fov)*Math.min(1,dt*8);camera.updateProjectionMatrix()}
-if(keys.ArrowLeft||keys.KeyQ)P.a-=2.2*dt;if(keys.ArrowRight||keys.KeyE)P.a+=2.2*dt;lookTick(dt);
+noMouse(dt);lookTick(dt);
 var ca=Math.cos(P.a),sa=Math.sin(P.a);if(fw||st){move((ca*fw-sa*st)*s,(sa*fw+ca*st)*s);bob+=dt*(run?15:11)}
-if(md)fire();if(jumpQ&&!(P.z>0)){P.vz=2.6;jumpQ=false}if(P.z>0||P.vz>0){P.vz-=9*dt;P.z=(P.z||0)+P.vz*dt;if(P.z<=0){P.z=0;P.vz=0}}// Space jumps
+if(md||keys.KeyF)fire();if(jumpQ&&!(P.z>0)){P.vz=2.6;jumpQ=false}if(P.z>0||P.vz>0){P.vz-=9*dt;P.z=(P.z||0)+P.vz*dt;if(P.z<=0){P.z=0;P.vz=0}}// Space jumps
 cool-=dt;if(wp==='shotgun'&&P.mag<=0&&P.reserve>0&&!reloadActive&&cool<=0)beginReload();advanceReload(dt);updateAmmo(dt,performance.now()/1000);flash-=dt;hurt-=dt;if(HM)HM.tm-=dt;
 PEL.forEach(function(p){p.tr+=p.v*dt;if(p.tr>=p.dist){var hp=p.o.clone().addScaledVector(p.d,p.dist);if(p.kind==='flesh')blood.emit(hp,9,2.2);else dust.emit(hp,6,1.6,1.4)}});PEL=PEL.filter(function(p){return p.tr<p.dist});
 GB.forEach(function(b){if(b.rest)return;b.vz-=14*dt;b.z+=b.vz*dt;var nx=b.x+b.vx*dt,ny=b.y+b.vy*dt;if(wall(nx,b.y))b.vx*=-.4;else b.x=nx;if(wall(b.x,ny))b.vy*=-.4;else b.y=ny;b.mesh.rotation.x+=b.sx*dt;b.mesh.rotation.z+=b.sz*dt;if(b.z<.04){b.z=.04;if(Math.abs(b.vz)>1.5){b.vz*=-.35;b.vx*=.6;b.vy*=.6}else{b.rest=true;b.mesh.rotation.set(Math.PI/2,b.mesh.rotation.y,b.mesh.rotation.z)}}b.mesh.position.set(b.x,b.z,b.y)});
@@ -1131,7 +1141,7 @@ document.getElementById('kl').textContent='Wave '+wave+'/'+WAVE_COUNTS.length+' 
 if(P.hp<=0)end('You died','You were overwhelmed. Click to play again.');
 // Out of ammo is not game over: the gun stays empty until you walk over an ammo crate.
 else if(P.mag<=0&&P.reserve<=0&&!reloadActive&&(!HM||HM.tm<=0||HM.t===NOAMMO))HM={t:NOAMMO,tm:.3};}
-function end(t,s){state='over';if(sprBar)sprBar.style.display='none';musicStop();waveBanner.style.display='none';document.body.classList.remove('game-active');md=false;autoStart(t,s);msg.style.display='flex';if(document.pointerLockElement)document.exitPointerLock()}
+function end(t,s){state='over';if(sprBar)sprBar.style.display='none';musicStop();nmTip(false);waveBanner.style.display='none';document.body.classList.remove('game-active');md=false;autoStart(t,s);msg.style.display='flex';if(document.pointerLockElement)document.exitPointerLock()}
 
 // ---------- drawing ----------
 var gv=new THREE.Vector3(),gv2=new THREE.Vector3(),gv3=new THREE.Vector3();
@@ -1234,12 +1244,29 @@ function autoStop(){autoCancel();if(state!=='over'||!lastEnd)return;msg.innerHTM
 document.addEventListener('keydown',function(e){if(e.code==='Escape'&&autoT)autoStop()});
 // LK: is the captured mouse really sending movement? If it never does, the game lets it go and uses the plain pointer,
 // and holding the pointer near the left or right edge keeps turning.
+// Playing without a mouse. Many laptops switch the touchpad off while a key is held, so nothing arrives while you walk.
+// Q/E (or the arrows) turn: slow at first for aiming, then fast. F shoots. While they are in use the game aims up and down
+// for you and pulls gently toward the zombie nearest the crosshair. Moving the mouse switches all of that off.
+var NM={on:false,turn:0,hold:0,walk:0,mv:0,shown:0,left:0,used:false},nmEl=document.getElementById('nmTip');
+function nmTip(on){if(on){if(NM.used||NM.shown>=3)return;NM.shown++;NM.left=9;NM.walk=-12}else NM.left=0;nmEl.classList.toggle('on',on)}
+function noMouse(dt){var dir=(keys.ArrowRight||keys.KeyE?1:0)-(keys.ArrowLeft||keys.KeyQ?1:0),wasd=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD;
+ if(dir||keys.KeyF)NM.on=true;
+ if(dir&&!NM.used&&mouseUser()){NM.used=true;NM.left=Math.min(NM.left,1.5)}
+ var best=null;if(NM.on){var by=.2,eye=EYE+(P.z||0);
+  for(var i=0;i<E.length;i++){var e=E[i];if(!e.alive)continue;var dx=e.x-P.x,dy=e.y-P.y,d=Math.hypot(dx,dy);if(d<.4||d>30)continue;
+   var ya=Math.atan2(dy,dx),dya=Math.atan2(Math.sin(ya-P.a),Math.cos(ya-P.a));if(Math.abs(dya)<by&&cast(ya).d>d-.4){by=Math.abs(dya);best={dya:dya,dp:Math.atan2(.62+(e.z||0)-eye,d)-pitch}}}
+  pitch+=(best?best.dp:-pitch)*Math.min(1,dt*(best?8:2));
+  if(best&&!dir)P.a+=best.dya*Math.min(1,dt*(keys.KeyF?6:3))}
+ NM.turn=dir?Math.min(1,NM.turn+dt/.55):0;if(dir)P.a+=dir*(.7+2.1*NM.turn*NM.turn)*(best?.6:1)*dt;
+ // the tip: walking for 5 seconds without one mouse movement getting through
+ if(wasd){NM.hold+=dt;NM.walk+=dt;if(NM.walk>5&&NM.mv<4&&!NM.left&&mouseUser())nmTip(true)}else NM.hold=0;
+ if(NM.left>0&&(NM.left-=dt)<=0)nmTip(false)}
 var LK={ok:false,got:false,zero:0,t:0,bad:0,fail:0,n:0,dx:0};
 function lockFail(){if(LK.ok||LK.bad>=2)return;LK.bad=++LK.fail;if(state==='play'&&mouseUser())HM={t:'HOLD THE MOUSE NEAR A SIDE TO KEEP TURNING',tm:4}}
 function lockBroken(){LK.bad++;LK.zero=0;LK.t=0;if(document.pointerLockElement)document.exitPointerLock();HM={t:'HOLD THE MOUSE NEAR A SIDE TO KEEP TURNING',tm:4}}
 function mouseUser(){return !TC.on||document.body.classList.contains('mousing')}
 function lookTick(dt){var locked=document.pointerLockElement===cv;
- if(locked){if(!LK.got&&(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD)&&(LK.t+=dt)>4)lockBroken();return}
+ if(locked){if(!LK.got&&(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD)&&(LK.t+=dt)>4){lockBroken();HM=null;nmTip(true)}return}
  if(!mouseUser())return;
  if(!LK.bad){if(LK.ok&&(!HM||HM.tm<=0||HM.t==='CLICK TO LOOK AROUND'))HM={t:'CLICK TO LOOK AROUND',tm:.3};return}
  if(lastMouseX===null)return;var b=cv.getBoundingClientRect(),x=(lastMouseX-b.left)/b.width,m=.14,k=x<m?(x-m)/m:x>1-m?(x-1+m)/m:0;P.a+=Math.max(-1,Math.min(1,k))*2.4*dt}
@@ -1262,7 +1289,7 @@ document.addEventListener('mousemove',function(e){
  var locked=document.pointerLockElement===cv;
  var dx=typeof e.movementX==='number'?e.movementX:0;
  var dy=typeof e.movementY==='number'?e.movementY:0;
- LK.n++;LK.dx=dx;if(locked){if(dx||dy)LK.got=true;else if(!LK.got&&++LK.zero>=8){lockBroken();return}}
+ LK.n++;LK.dx=dx;if(Math.abs(dx)+Math.abs(dy)>2)NM.on=false;if((dx||dy)&&NM.hold>.5&&++NM.mv===4&&NM.left)nmTip(false);if(locked){if(dx||dy)LK.got=true;else if(!LK.got&&++LK.zero>=8){lockBroken();return}}
  if(!locked){
    if(lastMouseX!==null){if(!dx)dx=e.clientX-lastMouseX;if(!dy)dy=e.clientY-lastMouseY;}
    lastMouseX=e.clientX;lastMouseY=e.clientY;
