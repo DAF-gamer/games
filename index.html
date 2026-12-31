@@ -7,94 +7,48 @@
 <meta name="description" content="Free browser games: Prop Pilot, High Command, Fourth &amp; Goal, Hellhall and Sled Rush.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e8a33d'/%3E%3Cpath d='M32 10l5 18h17l-14 9 5 17-13-10-13 10 5-17-14-9h17z' fill='%23111'/%3E%3C/svg%3E">
 <style>
-:root{--bg:#0e1116;--panel:#171b22;--line:#2a313c;--text:#e8ebf0;--dim:#9aa4b2;--accent:#e8a33d;--accent2:#5fa8e8}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
-  background-image:radial-gradient(1200px 500px at 50% -10%,#1d2633 0%,transparent 70%)}
-main{max-width:960px;margin:0 auto;padding:56px 16px 40px}
-header{position:relative;text-align:center;margin-bottom:44px;min-height:clamp(240px,46vw,440px);display:flex;flex-direction:column;justify-content:center;
-  padding:32px 16px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#000}
-/* highlights reel plays behind the title; the dark layer keeps the title readable */
-.reel{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-header::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,17,22,.35),rgba(14,17,22,.6) 60%,rgba(14,17,22,.85))}
-header>h1,header>.tag{position:relative;text-shadow:0 2px 14px rgba(0,0,0,.85)}
-header>.tag{color:#d4dae3}
-h1{margin:0;font-size:clamp(40px,8vw,72px);letter-spacing:.06em;text-transform:uppercase;font-weight:900;line-height:1}
-h1 span{color:var(--accent)}
-.tag{margin:12px 0 0;color:var(--dim);font-size:18px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:20px}
-.card{position:relative;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;
-  transition:transform .15s,border-color .15s}
-.card:hover,.card:focus-within{transform:translateY(-3px);border-color:var(--c)}
-.art{aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,var(--c1),var(--c2));overflow:hidden}
-/* gameplay still from the highlights reel; zooms in a little on hover */
-.art.shot{position:relative;background:#000}.art.shot img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s}
-.art.shot::after{content:"";position:absolute;inset:auto 0 0;height:30%;background:linear-gradient(transparent,var(--panel))}
-.card:hover .art.shot img,.card:focus-within .art.shot img{transform:scale(1.05)}
-.art svg{width:120px;height:120px;filter:drop-shadow(0 6px 12px rgba(0,0,0,.4))}
-.body{padding:20px 22px 22px;display:flex;flex-direction:column;flex:1}
-h2{margin:0 0 6px;font-size:24px}
-.genre{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--c);font-weight:700}
-.body p{color:var(--dim);margin:10px 0 18px;flex:1}
-.btns{display:flex;flex-wrap:wrap;gap:10px}
-.play,.dl{font-weight:800;padding:10px 22px;border-radius:999px;letter-spacing:.04em;text-decoration:none;font-size:15px}
-.play{background:var(--c);color:#111;outline:none}
-.play::after{content:"";position:absolute;inset:0}/* the whole card is the PLAY link */
-.dl{position:relative;z-index:1;color:var(--text);border:1px solid var(--line);background:transparent}
-.dl:hover,.dl:focus-visible{border-color:var(--c);color:var(--c);outline:none}
+/* Spotlight home page: the chosen game fills the screen, with its own moving effect (canvas #fx), and the rest wait in a row below */
+:root{--panel:#171b22;--line:#2a313c;--dim:#a3adba}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#000;color:#fff;font:17px/1.5 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;overflow-x:hidden}
+a{text-decoration:none;color:inherit}button{font:inherit;color:inherit;cursor:pointer}img{display:block;max-width:100%}h1,h2,h3,p{margin:0}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#stage{position:relative;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;overflow:hidden}
+.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s;animation:drift 16s ease-in-out infinite alternate}.bg.on{opacity:1}
+@keyframes drift{to{transform:scale(1.09)}}
+#stage::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(0deg,#000 4%,#000a 38%,#0000 70%),linear-gradient(90deg,#000b,#0000 65%)}
+#fx{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+#stage>header,.info,nav{position:relative;z-index:2;padding-inline:5vw}
+#stage>header{padding-top:28px;display:flex;justify-content:space-between;align-items:baseline;gap:16px;text-shadow:0 1px 8px #000}
+h1{font-size:24px;font-weight:800;line-height:1.2}#stage>header a{font-weight:600;font-size:15px}#stage>header a:hover{text-decoration:underline}
+.info{margin-top:auto;padding-top:120px}.info h2{font-size:clamp(48px,9vw,120px);line-height:1;font-weight:800;letter-spacing:-.03em}
+.info h2,.info p{text-shadow:0 2px 14px #000c,0 0 3px #0009}.info p{max-width:34em;margin:12px 0 22px;font-size:19px}
+.btns{display:flex;flex-wrap:wrap;gap:12px}.play{padding:13px 32px;border-radius:6px;font-weight:700;background:#fff;color:#000}.play:hover{background:#dcdcdc}
+.btns .fsa-like{font:inherit;font-weight:700;gap:8px;padding:11px 22px;border-radius:6px;border-color:#0000;background:#fff3;color:#fff}.btns .fsa-like:hover{background:#fff5;border-color:#0000;transform:none}.btns .fsa-like:focus-visible{border-color:#fff}.btns .fsa-like.on{background:#ffd54a33;border-color:#ffd54a}
+nav{display:grid;grid-template-columns:repeat(6,minmax(150px,1fr));gap:14px;padding-block:36px 32px;overflow-x:auto}
+nav button{position:relative;background:none;border:0;padding:0;text-align:left;font-weight:600;font-size:15px;opacity:.7}nav button.on,nav button:hover{opacity:1}
+nav img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:6px;margin-bottom:8px;outline:3px solid #0000;outline-offset:-3px}nav .on img{outline-color:#fff}
+.newb{position:absolute;top:8px;left:8px;background:var(--c);color:#111;font-weight:800;font-size:12px;padding:1px 8px;border-radius:5px}
+#more{max-width:1120px;margin:0 auto;padding:16px 20px 48px}
 footer{text-align:center;color:var(--dim);font-size:14px;margin-top:48px}
-.cont{display:flex;justify-content:center;margin:-24px 0 32px}
-.cont a{display:inline-flex;align-items:center;gap:10px;padding:10px 22px;border-radius:999px;background:var(--panel);border:1px solid var(--c);color:var(--text);text-decoration:none;font-weight:700}
-.cont a:hover,.cont a:focus-visible{background:#1d232c;outline:none}.cont a b{color:var(--c)}
-.newb{position:absolute;top:12px;left:12px;background:var(--c);color:#111;font-weight:900;font-size:12px;letter-spacing:.08em;padding:2px 8px;border-radius:6px}
-#medals{margin-top:48px}#medals h2{text-align:center;font-size:28px;margin:0}
-#medals .msub{text-align:center;color:var(--dim);margin:6px 0 22px}
-.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px}
-.mg{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
-.mg h3{margin:0 0 8px;font-size:16px;color:var(--c)}
-.md{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line)}
-.md i{font-style:normal;font-size:20px;line-height:1.2;filter:grayscale(1);opacity:.35}
-.md.got i{filter:none;opacity:1}.md div{font-size:14px}.md small{display:block;color:var(--dim)}
-.md.got strong{color:#ffd54a}
-.rw{margin-top:8px;font-size:13px;color:var(--dim)}.rw.on{color:#7fd67f}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <!--fsa--><script data-game="home">
 (function(){
 var HERE=(document.currentScript&&document.currentScript.getAttribute('data-game'))||'home';
 var GAMES=[
- {id:'hellhall',name:'Hellhall',genre:'Zombie shooter',c:'#d8452a',d:'Survive ten waves of zombies in a sealed-off town.'},
- {id:'lookalikes',name:'Watchers',genre:'Night shift horror',c:'#7fd6b0',d:'Work the midnight shift and refuse the customers who only look human.'},
- {id:'prop-pilot',name:'Prop Pilot',genre:'Flight combat',c:'#e8a33d',d:'Defend your runway and unlock the F-16 and F-22.'},
- {id:'high-command',name:'High Command',genre:'Real-time strategy',c:'#5fa8e8',d:'Lead a nation to war and conquer the map.'},
- {id:'fourth-and-goal',name:'Fourth & Goal',genre:'Football',c:'#ffcc33',d:'Quarterback a team through a season and the playoffs.'},
- {id:'sled-rush',name:'Sled Rush',genre:'Sledding',c:'#7ec8f0',d:'Race down a snowy mountain, through tunnels into ever harder valleys.'}];
-var MEDALS=[
- {id:'hh-wave5',g:'hellhall',n:'Still Standing',h:'Reach wave 5'},
- {id:'hh-clear',g:'hellhall',n:'Quarantine Lifted',h:'Clear all ten waves'},
- {id:'hh-shotgun',g:'hellhall',n:'Boomstick',h:'Clear all ten waves with the shotgun'},
- {id:'wl-home',g:'lookalikes',n:'Morning Bus',h:'Survive the night and ride the bus home'},
- {id:'wl-catch5',g:'lookalikes',n:'Sharp Eyes',h:'Catch 5 lookalikes at the register in one night'},
- {id:'wl-a',g:'lookalikes',n:'Employee of the Month',h:'Make it home with a store rating of A or better'},
- {id:'pp-wave1',g:'prop-pilot',n:'First Sortie',h:'Clear a wave'},
- {id:'pp-wave5',g:'prop-pilot',n:'Ace',h:'Clear 5 waves in one flight'},
- {id:'pp-jet',g:'prop-pilot',n:'Jet Age',h:'Buy a jet in the hangar'},
- {id:'hc-win',g:'high-command',n:'Conqueror',h:'Win a war'},
- {id:'hc-hard',g:'high-command',n:'Iron Will',h:'Win a war on Hard'},
- {id:'fg-win',g:'fourth-and-goal',n:'In the Win Column',h:'Win a game you play'},
- {id:'fg-playoff',g:'fourth-and-goal',n:'Playoff Football',h:'Win a playoff game you play'},
- {id:'fg-champ',g:'fourth-and-goal',n:'Grand Bowl Champions',h:'Win the Grand Bowl'}];
-var REWARDS=[
- {g:'prop-pilot',need:1,t:'+500 hangar points for every medal you earn in another game'},
- {g:'hellhall',need:3,t:'Start every run with an extra magazine'},
- {g:'high-command',need:3,t:'Start every war with +250 funds'}];
+ {id:'hellhall',name:'Hellhall',u:'2026-12-30',genre:'Zombie shooter',c:'#d8452a',d:'Survive ten waves of zombies in a sealed-off town.'},
+ {id:'lookalikes',name:'Watchers',u:'2026-12-30',genre:'Night shift horror',c:'#7fd6b0',d:'Work the midnight shift and refuse the customers who only look human.'},
+ {id:'prop-pilot',name:'Prop Pilot',u:'2026-12-30',genre:'Flight combat',c:'#e8a33d',d:'Defend your runway and unlock the F-16 and F-22.'},
+ {id:'high-command',name:'High Command',u:'2026-12-30',genre:'Real-time strategy',c:'#5fa8e8',d:'Lead a nation to war and conquer the map.'},
+ {id:'fourth-and-goal',name:'Fourth & Goal',u:'2026-12-30',genre:'Football',c:'#ffcc33',d:'Quarterback a team through a season and the playoffs.'},
+ {id:'sled-rush',name:'Sled Rush',u:'2026-12-30',genre:'Sledding',c:'#7ec8f0',d:'Race down a snowy mountain, through tunnels into ever harder valleys.'}];
 function get(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v&&typeof v==='object'?v:d}catch(e){return d}}
 function put(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 var FILE=location.protocol==='file:';
 function href(id){return id==='home'?(FILE?'index.html':'/'):(FILE?id+'.html':'/'+id)}
 function game(id){for(var i=0;i<GAMES.length;i++)if(GAMES[i].id===id)return GAMES[i];return null}
-function medals(){return get('fsMedals',{})}
-function bonus(g){g=g||HERE;var m=medals(),n=0;MEDALS.forEach(function(x){if(m[x.id]&&x.g!==g)n++});return n}
 
 var css='.fsa-strip{box-sizing:border-box;width:100%;max-width:600px;margin:16px auto 0;padding:14px 16px 12px;border-radius:14px;background:#11151c;border:1px solid #2a313c;color:#e8ebf0;text-align:left;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;cursor:default}'
 +'.fsa-strip .fsa-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 10px;font-weight:800;letter-spacing:.08em;font-size:12px;color:#9aa4b2;text-transform:uppercase}'
@@ -104,40 +58,60 @@ var css='.fsa-strip{box-sizing:border-box;width:100%;max-width:600px;margin:16px
 +'.fsa-strip a.fsa-c:hover,.fsa-strip a.fsa-c:focus-visible{transform:translateY(-2px);border-color:var(--fc);outline:none}'
 +'.fsa-strip .fsa-n{font-weight:800;font-size:15px;color:#fff}.fsa-strip .fsa-k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--fc);font-weight:700}'
 +'.fsa-strip .fsa-d{font-size:12.5px;color:#9aa4b2;margin-top:3px}.fsa-strip .fsa-new{font-size:10px;font-weight:800;color:#111;background:var(--fc);border-radius:4px;padding:0 4px;margin-left:6px;vertical-align:2px}'
-+'.fsa-strip .fsa-m{margin-top:10px;font-size:12.5px;color:#9aa4b2}.fsa-strip .fsa-m em{font-style:normal;color:#ffd54a;font-weight:700}'
-+'#fsa-toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-140%);z-index:2147483000;background:#11151c;color:#e8ebf0;border:1px solid #ffd54a;border-radius:12px;padding:10px 16px;box-shadow:0 8px 30px rgba(0,0,0,.5);font:14px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;transition:transform .35s;pointer-events:none;max-width:92vw;text-align:center}'
++'.fsa-like{display:inline-flex;align-items:center;gap:6px;font:800 14px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:#e8ebf0;background:#171b22;border:2px solid #3a4250;border-radius:999px;padding:8px 14px;cursor:pointer;transition:transform .12s,border-color .12s,background .12s}'
++'.fsa-like:hover,.fsa-like:focus-visible{border-color:#ffd54a;outline:none;transform:translateY(-1px)}.fsa-like i{display:inline-block;width:20px;height:20px;flex:none;transition:transform .2s}.fsa-like svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}.fsa-like.on i{color:#ffd54a}.fsa-like.on svg{fill:currentColor}'
++'.fsa-like b{font:inherit!important;color:#ffd54a!important;margin:0 0 0 2px!important;padding:0 0 0 9px!important;border-left:1px solid #fff5!important;letter-spacing:0!important;text-shadow:none!important}.fsa-like b:empty{display:none!important}.fsa-like.on{background:#3a3214;border-color:#ffd54a;cursor:default}.fsa-like.on i{transform:rotate(-12deg) scale(1.15)}'
++'.fsa-like.pop i{animation:fsapop .5s}@keyframes fsapop{40%{transform:rotate(-20deg) scale(1.7)}}'
++'.fsa-strip .fsa-lk{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:0 0 12px;border-bottom:1px solid #2a313c;font-weight:700}'
 +'.fsa-cd{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;margin:14px auto 0;padding:10px 14px;border-radius:12px;background:#11151c;border:1px solid #2a313c;color:#e8ebf0;font:700 16px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;max-width:600px}'
 +'.fsa-cd em{font-style:normal;color:#ffd54a;font-size:24px;display:inline-block;min-width:1.1em;text-align:center}'
-+'.fsa-cd button{font:800 14px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;letter-spacing:.06em;color:#fff;background:#c0392b;border:0;border-radius:999px;padding:10px 18px;cursor:pointer}.fsa-cd button:hover,.fsa-cd button:focus-visible{background:#e04a3a;outline:none}.fsa-cd small{color:#9aa4b2;font-weight:400;font-size:12px}'
-+'#fsa-toast.on{transform:translate(-50%,0)}#fsa-toast div{font-weight:800;color:#ffd54a;font-size:15px}';
++'.fsa-cd button{font:800 14px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;letter-spacing:.06em;color:#fff;background:#c0392b;border:0;border-radius:999px;padding:10px 18px;cursor:pointer}.fsa-cd button:hover,.fsa-cd button:focus-visible{background:#e04a3a;outline:none}.fsa-cd small{color:#9aa4b2;font-weight:400;font-size:12px}';
 function addCss(){if(document.getElementById('fsa-css'))return;var s=document.createElement('style');s.id='fsa-css';s.textContent=css;(document.head||document.documentElement).appendChild(s)}
 addCss();
 
-var tq=[],tOn=false;
-function toast(title,sub){tq.push([title,sub]);if(!tOn)nextToast()}
-function nextToast(){var x=tq.shift();if(!x){tOn=false;return}tOn=true;
- var t=document.getElementById('fsa-toast');if(!t){if(!document.body){tq.unshift(x);tOn=false;return}t=document.createElement('div');t.id='fsa-toast';document.body.appendChild(t)}
- t.innerHTML='<div>'+esc(x[0])+'</div>'+esc(x[1]);void t.offsetWidth;t.className='on';
- setTimeout(function(){t.className='';setTimeout(nextToast,400)},3600)}
-
-function award(id){var m=medals();if(m[id])return false;var x=null;MEDALS.forEach(function(q){if(q.id===id)x=q});if(!x)return false;
- m[id]=new Date().toISOString().slice(0,10);put('fsMedals',m);
- var have=0;for(var k in m)have++;
- toast('🏅 Medal: '+x.n,x.h+' · '+have+' of '+MEDALS.length+' medals. Medals unlock bonuses in the other games.');
- return true}
+var LIVE=/(^|\.)fightscramble\.com$/.test(location.hostname),AB='https://abacus.jasoncameron.dev/',LKEY='fightscramble-arcade/likes-',cnum={},pend={},busy={},noSave=false;
+function lname(id){var g=game(id);return g?g.name:'this game'}
+function likeState(id){var v=get('fsLiked',{})[id],g=game(id);return!v?0:v===(g?g.u:'')?1:-1}
+function newId(){var a=new Uint8Array(12),o='';crypto.getRandomValues(a);for(var i=0;i<12;i++)o+='ABCDEFGHJKMNPQRSTVWXYZ0123456789'.charAt(a[i]&31);return o}
+function myId(){var v='';try{v=localStorage.getItem('fsId')||'';if(!/^[A-Z0-9]{12}$/.test(v)){localStorage.setItem('fsId',newId());v=localStorage.getItem('fsId')||''}}catch(e){v=''}return v}
+function setKey(k,id,v){var o=get(k,{});if(v==null)delete o[id];else o[id]=v;put(k,o)}
+function failed(id){var t=get('fsLikeTry',{})[id],g=game(id);return!!(t&&t.f&&g&&t.u===g.u)}
+function word(id){return failed(id)?'Try again':noSave?'Can\'t save likes':['Like the update','Like','Liked'][likeState(id)+1]}
+function setCount(id,v){cnum[id]=v;var bs=document.querySelectorAll('[data-like="'+id+'"] b');for(var i=0;i<bs.length;i++)bs[i].textContent=v||''}
+function fetchCount(id){if(cnum[id]!=null||pend[id]||!window.fetch)return;pend[id]=1;
+ fetch(AB+'get/'+LKEY+id).then(function(r){return r.json()}).then(function(j){pend[id]=0;if(cnum[id]==null)setCount(id,j&&j.value||0)}).catch(function(){pend[id]=0})}
+function paint(b){var id=b.getAttribute('data-like'),on=likeState(id)===1,t=b.querySelector('span');
+ b.classList.toggle('on',on);b.title=on?'You liked '+lname(id)+'. You can like it again after its next update.':'Like '+lname(id);
+ if(t)t.textContent=word(id);var n=b.querySelector('b');if(n&&cnum[id]!=null)n.textContent=cnum[id]||'';fetchCount(id)}
+function paintAll(){var bs=document.querySelectorAll('[data-like]');for(var i=0;i<bs.length;i++)paint(bs[i])}
+function hit(key){var c=window.AbortController?new AbortController():null,t=setTimeout(function(){if(c)c.abort()},8000);
+ return fetch(AB+'hit/fightscramble-arcade/'+key,{keepalive:true,signal:c?c.signal:undefined}).then(function(r){return r.json()}).then(function(j){clearTimeout(t);if(!j||!(j.value>0))throw 0;return j.value},function(e){clearTimeout(t);throw e})}
+function repaint(id,pop){var bs=document.querySelectorAll('[data-like="'+id+'"]');for(var i=0;i<bs.length;i++){paint(bs[i]);if(pop)bs[i].classList.add('pop')}}
+function send(id){var g=game(id),t=get('fsLikeTry',{})[id],me=myId();if(!g||!t||!me||busy[id])return;busy[id]=1;t.f=0;
+ var step=t.t?Promise.resolve(true):(t.n++,setKey('fsLikeTry',id,t),hit('like-'+me+'-'+id+'-'+g.u).then(function(v){return v<=t.n}));
+ step.then(function(first){if(!first)return null;t.t=1;setKey('fsLikeTry',id,t);return hit('likes-'+id)})
+ .then(function(total){busy[id]=0;setKey('fsLikeTry',id,null);if(total)setCount(id,total);else{cnum[id]=null;fetchCount(id)}repaint(id);
+  try{if(total&&!localStorage.getItem('fsLiker')){localStorage.setItem('fsLiker','1');hit('likers').catch(function(){})}}catch(e){}})
+ .catch(function(){busy[id]=0;t.f=1;setKey('fsLikeTry',id,t);setKey('fsLiked',id,null);cnum[id]=null;repaint(id)})}
+function like(id){var g=game(id);if(!g||busy[id]||likeState(id)===1)return false;
+ if(!myId()){noSave=true;paintAll();return false}
+ setKey('fsLiked',id,g.u);if(cnum[id]!=null)setCount(id,cnum[id]+1);
+ if(LIVE&&window.fetch){var t=get('fsLikeTry',{})[id];if(!t||t.u!==g.u)t={u:g.u,n:0,t:0};t.f=0;setKey('fsLikeTry',id,t);send(id)}
+ repaint(id,true);return true}
+function resume(){if(!LIVE||!window.fetch)return;var o=get('fsLikeTry',{});for(var id in o){var g=game(id),t=o[id];if(!g||t.u!==g.u||(t.t&&!t.f))setKey('fsLikeTry',id,null);else if(!t.f)send(id)}}
+var THUMB='<i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="10" width="4.5" height="11" rx="1"/><path d="M9 11 12.4 3.6C12.8 2.6 15.4 2.9 15.4 5.2 15.4 6.5 15 7.8 14.6 9H19.6C21.2 9 22.2 10.4 21.8 11.9L19.9 19C19.6 20.2 18.6 21 17.4 21H11.5C10.1 21 9 19.9 9 18.5Z"/></svg></i>';
+function likeBtn(id){id=id||HERE;fetchCount(id);var on=likeState(id)===1;
+ return '<button type="button" class="fsa-like'+(on?' on':'')+'" data-like="'+esc(id)+'" aria-pressed="'+on+'">'+THUMB+'<span>'+word(id)+'</span><b>'+(cnum[id]||'')+'</b></button>'}
+function onLike(e){var b=e.target&&e.target.closest&&e.target.closest('[data-like]');if(!b)return;e.preventDefault();e.stopPropagation();if(e.type==='click')like(b.getAttribute('data-like'))}
+window.addEventListener('click',onLike,true);window.addEventListener('mousedown',onLike,true);window.addEventListener('pointerdown',function(e){if(e.target&&e.target.closest&&e.target.closest('[data-like]'))e.stopPropagation()},true);
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){paintAll();resume()});else{paintAll();resume()}
 
 function picks(){var p=get('fsPlayed',{});return GAMES.filter(function(g){return g.id!==HERE}).map(function(g){return{g:g,t:p[g.id]||0,r:Math.random()}})
  .sort(function(a,b){return a.t-b.t||a.r-b.r}).slice(0,3)}
-function strip(){var m=medals(),have=0;for(var k in m)have++;
- var mine=MEDALS.filter(function(x){return x.g===HERE}),gotHere=mine.filter(function(x){return m[x.id]}).length;
- var next=mine.filter(function(x){return!m[x.id]})[0];
- var rw=REWARDS.filter(function(r){return r.g===HERE})[0];
- var line='Medals: <em>'+have+' / '+MEDALS.length+'</em>'+(mine.length?' · this game '+gotHere+' / '+mine.length:'')+(next?' · next: '+esc(next.h):'');
- if(rw)line+='<br>Bonus here from medals in other games: '+esc(rw.t)+(bonus()>=rw.need?' <em>(active)</em>':' (needs '+rw.need+')');
- else line+='<br>Medals from this game unlock bonuses in Prop Pilot, Hellhall and High Command.';
- return '<div class="fsa-strip" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()"><div class="fsa-h">Keep playing at Fight Scramble<a href="'+href('home')+'">All games &amp; medals →</a></div><div class="fsa-g">'
+function strip(){var me=game(HERE);
+ return '<div class="fsa-strip" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">'+(me?'<div class="fsa-lk"><span>Enjoying '+esc(me.name)+'?</span>'+likeBtn(HERE)+'</div>':'')+'<div class="fsa-h">Keep playing at Fight Scramble<a href="'+href('home')+'">All games →</a></div><div class="fsa-g">'
  +picks().map(function(x){var g=x.g;return '<a class="fsa-c" style="--fc:'+g.c+'" href="'+href(g.id)+'"><div class="fsa-k">'+esc(g.genre)+'</div><div class="fsa-n">'+esc(g.name)+(x.t?'':'<i class="fsa-new">NEW</i>')+'</div><div class="fsa-d">'+esc(g.d)+'</div></a>'}).join('')
- +'</div><div class="fsa-m">'+line+'</div></div>'}
+ +'</div></div>'}
 
 var cd=null;
 function cancelCountdown(){if(!cd)return;clearInterval(cd.iv);if(cd.el.parentNode)cd.el.parentNode.removeChild(cd.el);cd=null}
@@ -150,125 +124,122 @@ function countdown(host,label,secs,go,onStop,after){cancelCountdown();if(!host)r
 window.addEventListener('keydown',function(e){if(cd&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();cd.stop()}},true);
 
 if(HERE!=='home'){var p=get('fsPlayed',{});p[HERE]=Date.now();put('fsPlayed',p);try{localStorage.setItem('fsLast',HERE)}catch(e){}}
-window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award,strip:strip,bonus:bonus,medals:medals,href:href,game:game,played:function(){return get('fsPlayed',{})},toast:toast,countdown:countdown,cancelCountdown:cancelCountdown};
+window.FSArcade={here:HERE,GAMES:GAMES,strip:strip,likeBtn:likeBtn,href:href,game:game,played:function(){return get('fsPlayed',{})},countdown:countdown,cancelCountdown:cancelCountdown};
 })();
 </script><!--/fsa-->
 </head>
 <body>
 <main>
-  <header>
-    <video class="reel" src="media/highlights.mp4" poster="media/highlights.jpg" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
-    <h1>Fight <span>Scramble</span></h1>
-    <p class="tag">Free games you play right in your browser.</p>
-  </header>
-
-  <div class="cont" id="cont" hidden></div>
-  <div class="grid">
-    <div class="card" style="--c:#d8452a;--c1:#3a2a22;--c2:#7d8a90">
-      <div class="art shot"><img src="media/shot-hellhall.jpg" alt="Hellhall gameplay" width="720" height="405" loading="lazy" decoding="async"></div>
-      <div class="body">
-        <span class="genre">Zombie shooter</span>
-        <h2>Hellhall</h2>
-        <p>Survive ten waves of zombies in an abandoned small town sealed behind a quarantine fence. Fight from Main Street to the strip mall, the houses and the town square with a rifle or shotgun.</p>
-        <div class="btns">
-          <a class="play" href="/hellhall">PLAY</a>
-          <a class="dl" href="/hellhall" download="hellhall.html" title="Save Hellhall as an HTML file (needs internet for its 3D graphics)">⬇ DOWNLOAD</a>
-        </div>
-      </div>
-    </div>
-
-    <div class="card" style="--c:#7fd6b0;--c1:#0e1a24;--c2:#2c4a3e">
-      <div class="art shot"><img src="media/shot-lookalikes.jpg" alt="Watchers gameplay" width="720" height="405" loading="lazy" decoding="async"></div>
-      <div class="body">
-        <span class="genre">Night shift horror</span>
-        <h2>Watchers</h2>
-        <p>Work midnight to 6 AM at a lonely roadside gas station. Check every customer's ID: some of them only look human. Refuse the fakes, keep the shelves stocked and make it to the morning bus.</p>
-        <div class="btns">
-          <a class="play" href="/lookalikes">PLAY</a>
-          <a class="dl" href="/lookalikes" download="watchers.html" title="Save Watchers as an HTML file (needs internet for its 3D graphics)">⬇ DOWNLOAD</a>
-        </div>
-      </div>
-    </div>
-
-    <div class="card" style="--c:var(--accent);--c1:#3a6ea5;--c2:#9cc6e8">
-      <div class="art shot"><img src="media/shot-prop-pilot.jpg" alt="Prop Pilot gameplay" width="720" height="405" loading="lazy" decoding="async"></div>
-      <div class="body">
-        <span class="genre">Flight combat</span>
-        <h2>Prop Pilot</h2>
-        <p>Defend your runway against waves of helicopters, fighters and armor. Earn points to unlock the F-16 and F-22 in the hangar.</p>
-        <div class="btns">
-          <a class="play" href="/prop-pilot">PLAY</a>
-          <a class="dl" href="/prop-pilot" download="prop-pilot.html" title="Save Prop Pilot as an HTML file you can open without the website">⬇ DOWNLOAD</a>
-        </div>
-      </div>
-    </div>
-
-    <div class="card" style="--c:var(--accent2);--c1:#3c4a2e;--c2:#8a9a5b">
-      <div class="art shot"><img src="media/shot-high-command.jpg" alt="High Command gameplay" width="720" height="405" loading="lazy" decoding="async"></div>
-      <div class="body">
-        <span class="genre">Real-time strategy</span>
-        <h2>High Command</h2>
-        <p>Lead a nation to war. Build armies, fleets and air forces, capture cities, and outfight rival nations.</p>
-        <div class="btns">
-          <a class="play" href="/high-command">PLAY</a>
-          <a class="dl" href="/high-command" download="high-command.html" title="Save High Command as an HTML file you can open without the website">⬇ DOWNLOAD</a>
-        </div>
-      </div>
-    </div>
-
-    <div class="card" style="--c:#ffcc33;--c1:#1f5a2a;--c2:#3f9a48">
-      <div class="art shot"><img src="media/shot-fourth-and-goal.jpg" alt="Fourth &amp; Goal gameplay" width="720" height="405" loading="lazy" decoding="async"></div>
-      <div class="body">
-        <span class="genre">Football</span>
-        <h2>Fourth &amp; Goal</h2>
-        <p>Quarterback a team through a 32-team league, 17-game season and playoffs. Call real plays, pick your receivers, and take control of a defender to make the stop.</p>
-        <div class="btns">
-          <a class="play" href="/fourth-and-goal">PLAY</a>
-          <a class="dl" href="/fourth-and-goal" download="fourth-and-goal.html" title="Save Fourth &amp; Goal as an HTML file (needs internet for its 3D graphics)">⬇ DOWNLOAD</a>
-        </div>
-      </div>
-    </div>
-
-    <div class="card" style="--c:#7ec8f0;--c1:#2a4a6a;--c2:#dceefa">
-      <div class="art shot"><img src="media/shot-sled-rush.jpg" alt="Sled Rush gameplay" width="720" height="405" loading="lazy" decoding="async"></div>
-      <div class="body">
-        <span class="genre">Sledding</span>
-        <h2>Sled Rush</h2>
-        <p>Race down a snowy mountain in first person. Dodge pines and rocks, launch off ramps and boost boxes, and ride tunnels through the rock face into ever harder valleys. Earn points to unlock 10 sleds.</p>
-        <div class="btns">
-          <a class="play" href="/sled-rush">PLAY</a>
-          <a class="dl" href="/sled-rush" download="sled-rush.html" title="Save Sled Rush as an HTML file (needs internet for its 3D graphics)">⬇ DOWNLOAD</a>
-        </div>
-      </div>
-    </div>
-
-  </div>
-
-  <section id="medals"><h2>Medals</h2><p class="msub" id="msub"></p><div class="mgrid" id="mgrid"></div></section>
-
-  <footer>Download saves the game as a single HTML file – double-click it to play, even offline (the 3D graphics in Fourth &amp; Goal, Hellhall, Watchers and Sled Rush still need internet).<br>fightscramble.com</footer>
+<section id="stage" aria-label="Games">
+  <img class="bg" id="b-hellhall" data-id="hellhall" alt="">
+  <img class="bg" id="b-lookalikes" data-id="lookalikes" alt="">
+  <img class="bg" id="b-prop-pilot" data-id="prop-pilot" alt="">
+  <img class="bg" id="b-high-command" data-id="high-command" alt="">
+  <img class="bg" id="b-fourth-and-goal" data-id="fourth-and-goal" alt="">
+  <img class="bg" id="b-sled-rush" data-id="sled-rush" alt="">
+  <header><h1>Fight Scramble</h1></header>
+  <div class="info" id="info" aria-live="polite"><noscript><p><a href="/hellhall">Hellhall</a>: Survive ten waves of zombies in a small town sealed behind a quarantine fence.</p><p><a href="/lookalikes">Watchers</a>: Work midnight to 6 AM at a lonely gas station. Some customers only look human.</p><p><a href="/prop-pilot">Prop Pilot</a>: Defend your runway from helicopters, fighters and armor. Unlock the F-16 and F-22.</p><p><a href="/high-command">High Command</a>: Lead a nation to war. Build armies, fleets and air forces, and capture cities.</p><p><a href="/fourth-and-goal">Fourth & Goal</a>: Quarterback a team through a 32-team league, a 17-game season and the playoffs.</p><p><a href="/sled-rush">Sled Rush</a>: Race down a snowy mountain, launch off ramps and ride tunnels into harder valleys.</p></noscript></div>
+  <nav id="nav" aria-label="Choose a game">
+    <button type="button" data-id="hellhall" style="--c:#d8452a"><img src="media/thumb-hellhall.jpg" alt="" width="520" height="293">Hellhall</button>
+    <button type="button" data-id="lookalikes" style="--c:#7fd6b0"><img src="media/thumb-lookalikes.jpg" alt="" width="520" height="293">Watchers</button>
+    <button type="button" data-id="prop-pilot" style="--c:#e8a33d"><img src="media/thumb-prop-pilot.jpg" alt="" width="520" height="293">Prop Pilot</button>
+    <button type="button" data-id="high-command" style="--c:#5fa8e8"><img src="media/thumb-high-command.jpg" alt="" width="520" height="293">High Command</button>
+    <button type="button" data-id="fourth-and-goal" style="--c:#ffcc33"><img src="media/thumb-fourth-and-goal.jpg" alt="" width="520" height="293">Fourth & Goal</button>
+    <button type="button" data-id="sled-rush" style="--c:#7ec8f0"><img src="media/thumb-sled-rush.jpg" alt="" width="520" height="293">Sled Rush</button>
+  </nav>
+</section>
+<div id="more">
+  <footer>fightscramble.com<br>When you like a game, a random ID is saved in this browser so each like counts once. It has no personal information.</footer>
+</div>
 </main>
 <script>
-// "Continue" button, NEW badges on games not played yet, and the medal cabinet. Data comes from the keep-playing kit in <head>.
-(function(){var A=window.FSArcade;if(!A)return;
+// Picks which game fills the screen: hover, click/tap, or the left/right arrow keys. Opens on the last game played.
+(function(){var A=window.FSArcade;
+var G=[{"id": "hellhall", "name": "Hellhall", "genre": "Zombie shooter", "d": "Survive ten waves of zombies in a small town sealed behind a quarantine fence."},
+ {"id": "lookalikes", "name": "Watchers", "genre": "Night shift horror", "d": "Work midnight to 6 AM at a lonely gas station. Some customers only look human."},
+ {"id": "prop-pilot", "name": "Prop Pilot", "genre": "Flight combat", "d": "Defend your runway from helicopters, fighters and armor. Unlock the F-16 and F-22."},
+ {"id": "high-command", "name": "High Command", "genre": "Real-time strategy", "d": "Lead a nation to war. Build armies, fleets and air forces, and capture cities."},
+ {"id": "fourth-and-goal", "name": "Fourth & Goal", "genre": "Football", "d": "Quarterback a team through a 32-team league, a 17-game season and the playoffs."},
+ {"id": "sled-rush", "name": "Sled Rush", "genre": "Sledding", "d": "Race down a snowy mountain, launch off ramps and ride tunnels into harder valleys."}];
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-var last=null;try{last=localStorage.getItem('fsLast')}catch(e){}
-var g=last&&A.game(last),cont=document.getElementById('cont');
-if(g){cont.innerHTML='<a href="'+A.href(g.id)+'" style="--c:'+g.c+'">&#9654; Continue playing <b>'+esc(g.name)+'</b></a>';cont.hidden=false}
+var nav=document.getElementById('nav'),btn=[].slice.call(nav.children),info=document.getElementById('info'),at=-1,last=null;
+try{last=localStorage.getItem('fsLast')}catch(e){}
+function load(id){var b=document.getElementById('b-'+id);if(b.getAttribute('src'))return;b.sizes='max(100vw,178vh)';b.srcset='media/home-'+id+'-small.jpg 1280w, media/home-'+id+'.jpg 2560w';b.src='media/home-'+id+'.jpg'}
+function show(k){if(k===at)return;at=k;var g=G[k],u=esc(A.href(g.id));load(g.id);
+ document.querySelectorAll('.bg').forEach(function(b){b.classList.toggle('on',b.dataset.id===g.id)});
+ btn.forEach(function(b,j){b.classList.toggle('on',j===k);b.setAttribute('aria-pressed',j===k)});
+ info.innerHTML='<h2>'+g.name+'</h2><p>'+esc(g.genre)+'. '+esc(g.d)+'</p><div class="btns"><a class="play" href="'+u+'">'+(g.id===last?'Continue playing':'Play')+'</a>'+A.likeBtn(g.id)+'</div>'}
+btn.forEach(function(b,k){b.addEventListener('mouseenter',function(){show(k)});b.addEventListener('focus',function(){show(k)});b.addEventListener('click',function(){show(k)})});
+addEventListener('keydown',function(e){var s=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!s||e.metaKey||e.ctrlKey||e.altKey)return;e.preventDefault();var k=(at+s+G.length)%G.length;show(k);btn[k].scrollIntoView({block:'nearest',inline:'nearest'});if(nav.contains(document.activeElement))btn[k].focus()});
+var first=G.findIndex(function(g){return g.id===last});show(first<0?G.findIndex(function(g){return g.id==="sled-rush"}):first);
+// fetch the other big pictures once the page is up, unless the visitor is saving data
+addEventListener('load',function(){if(navigator.connection&&navigator.connection.saveData)return;setTimeout(function(){G.forEach(function(g){load(g.id)})},800)});
 var played=A.played(),any=false;for(var k in played)any=true;
-document.querySelectorAll('.card').forEach(function(c){var a=c.querySelector('a.play');if(!a)return;var id=a.getAttribute('href').replace(/^\//,'');a.href=A.href(id);var d=c.querySelector('a.dl');if(d)d.href=A.href(id);
- if(any&&!played[id]){var n=document.createElement('span');n.className='newb';n.textContent='NEW TO YOU';c.appendChild(n)}});
-var m=A.medals(),have=0;A.MEDALS.forEach(function(x){if(m[x.id])have++});
-document.getElementById('msub').innerHTML='You have <b>'+have+' of '+A.MEDALS.length+'</b> medals. Medals from one game unlock bonuses in the others.';
-document.getElementById('mgrid').innerHTML=A.GAMES.filter(function(gm){return A.MEDALS.some(function(x){return x.g===gm.id})}).map(function(gm){var ms=A.MEDALS.filter(function(x){return x.g===gm.id}),rw=A.REWARDS.filter(function(r){return r.g===gm.id})[0];
- var out='<div class="mg" style="--c:'+gm.c+'"><h3>'+esc(gm.name)+'</h3>'+ms.map(function(x){var got=m[x.id];return '<div class="md'+(got?' got':'')+'"><i>&#127941;</i><div><strong>'+esc(x.n)+'</strong><small>'+esc(x.h)+(got?' · earned '+esc(got):'')+'</small></div></div>'}).join('');
- if(rw){var b=A.bonus(gm.id),on=b>=rw.need;out+='<div class="rw'+(on?' on':'')+'">'+(on?'&#10003; Bonus unlocked: ':'&#128274; Bonus at '+rw.need+' medal'+(rw.need>1?'s':'')+' from other games ('+b+' so far): ')+esc(rw.t)+'</div>'}
- return out+'</div>'}).join('');
+if(any)btn.forEach(function(b){if(!played[b.dataset.id]){var n=document.createElement('span');n.className='newb';n.textContent='New to you';b.appendChild(n)}});
+
 })();
 </script>
 <script>
-// Highlights reel: stays on its still frame for people who turn off motion in their system settings.
-(function(){var v=document.querySelector('.reel');if(v&&matchMedia('(prefers-reduced-motion: reduce)').matches){v.removeAttribute('autoplay');v.pause()}})();
+// Moving effects, drawn on a canvas over the picture: snow, embers, smoke and confetti, plus special scenes for Watchers and Prop Pilot.
+{const c=document.createElement('canvas'),x=c.getContext('2d');c.id='fx';document.getElementById('stage').append(c);
+
+// Watchers: the store lights flicker out, and glowing eyes show in the dark. Positions are pixels in the 2560x1440 picture.
+function watchers(t,on){const q=(on/1000)%8,d=q<3?0:q<3.3?.55:q<3.7?.05:q<4?.6:q<4.3?.1:q<6.6?.86:q<6.9?.3:0;dark+=(d-dark)*.35;
+ x.fillStyle=`rgba(2,4,8,${dark})`;x.fillRect(0,0,W,H);
+ const eye=(px,py,gap,r,col,a,seed)=>{if(a<=.01)return;const bl=((t/1000+seed)%2.7)<.13?.08:1;for(const k of[-1,1]){const[u,v,s]=at(px+k*gap/2,py);const g=x.createRadialGradient(u,v,0,u,v,r*4.5*s);g.addColorStop(0,col);g.addColorStop(1,col+'00');x.globalAlpha=a*.55*bl;x.fillStyle=g;x.fillRect(u-r*5*s,v-r*5*s,r*10*s,r*10*s);x.globalAlpha=a;x.fillStyle='#fff3d0';x.beginPath();x.ellipse(u,v,r*s,r*.8*s*bl,0,0,6.3);x.fill()}x.globalAlpha=1};
+ const lit=Math.max(0,(dark-.6)/.26);eye(1360,627,51,10,'#ff2a1a',lit,0);
+ const peek=k=>Math.max(0,Math.sin(t/1000*.8+k))**3;
+ eye(150,390,46,10,'#ffd84a',Math.max(lit,peek(0)),.9);eye(262,470,30,7,'#ffd84a',lit,1.7);eye(560,478,36,8,'#ffd84a',Math.max(lit,peek(2.6)),2.2)}
+let dark=0;
+// Prop Pilot: the airfield under attack. Positions are pixels in the 2560x1440 picture; the horizon is near y=640.
+const R=(a,b)=>a+Math.random()*(b-a),soft={},sprite=col=>{if(soft[col])return soft[col];const n=document.createElement('canvas');n.width=n.height=96;const y=n.getContext('2d'),g=y.createRadialGradient(48,48,0,48,48,48);g.addColorStop(0,col);g.addColorStop(.42,col+'d8');g.addColorStop(.72,col+'55');g.addColorStop(1,col+'00');y.fillStyle=g;y.fillRect(0,0,96,96);return soft[col]=n},dot=(px,py,r,col,a)=>{if(a<=0||r<=0)return;const[u,v,k]=at(px,py),q=r*k*1.4;x.globalAlpha=Math.min(1,a);x.drawImage(sprite(col),u-q,v-q,q*2,q*2)};
+const smokers=[[870,835,1],[2330,900,.95],[560,700,.42],[1990,690,.45],[1240,672,.3],[2480,730,.55]];
+let smoke=[],bangs=[],shots=[],nextBang=0,nextFlak=0,nextAA=0,puffT=0,duel=null;
+const boom=(px,py,k,air)=>{if(bangs.length<26)bangs.push({x:px,y:py,k,air,t:0,b:Array.from({length:air?6:9},()=>[R(-1,1),R(-1,air?1:.1),R(.5,1)])})};
+const puff=(px,py,r,vy,life,col)=>{if(smoke.length<420)smoke.push({x:px,y:py,r,vx:R(14,34),vy,t:0,life,col})};
+function plane(px,py,k,dir,tilt,body,stripe){const[u,v,s]=at(px,py);x.save();x.globalAlpha=1;x.translate(u,v);x.scale(dir*k*s,k*s);x.rotate(tilt);x.fillStyle=body;
+ x.beginPath();x.moveTo(92,0);x.quadraticCurveTo(80,-17,40,-18);x.quadraticCurveTo(22,-36,2,-19);x.lineTo(-72,-8);x.lineTo(-92,-36);x.lineTo(-106,-36);x.lineTo(-100,2);x.quadraticCurveTo(-20,22,60,15);x.quadraticCurveTo(88,12,92,0);x.fill();
+ x.fillStyle='#a9d3e2';x.beginPath();x.moveTo(36,-18);x.quadraticCurveTo(22,-32,6,-19);x.fill();x.fillStyle='#0003';x.beginPath();x.ellipse(8,5,44,7,.08,0,6.3);x.fill();x.fillStyle=stripe;x.fillRect(-62,-9,9,15);x.fillRect(-46,-11,9,19);
+ x.fillStyle='#1a1a1a66';x.beginPath();x.ellipse(95,0,4,34,0,0,6.3);x.fill();x.restore()}
+function tracer(q){const[u,v,k]=at(q.x,q.y),l=.045;x.globalAlpha=1;x.strokeStyle=q.c;x.lineWidth=q.w*k;x.lineCap='round';x.beginPath();x.moveTo(u,v);x.lineTo(u-q.vx*l*k,v-q.vy*l*k);x.stroke()}
+function pilot(t,on,dt){
+ // smoky orange battle sky
+ {const[a,b,k]=at(0,0),g=x.createLinearGradient(0,b,0,b+1440*k);g.addColorStop(0,'#2a1a1ab8');g.addColorStop(.3,'#6b2f1499');g.addColorStop(.46,'#c4581a55');g.addColorStop(1,'#1d120c77');x.globalAlpha=1;x.fillStyle=g;x.fillRect(0,0,W,H)}
+ // smoke rising from bombed buildings
+ if((puffT-=dt)<0){puffT=.075;for(const[a,b,k]of smokers)if(Math.random()<.75)puff(a+R(-26,26)*k,b-34*k,R(22,40)*k,-R(75,120)*k,R(3.2,5),Math.random()<.5?'#1c1817':'#332c29')}
+ // bombs on the ground, flak in the sky, anti-aircraft tracers from the ground
+ if((nextBang-=dt)<0){nextBang=R(.5,1.3);const y=R(675,1010);boom(R(80,2480),y,.18+(y-640)/330,0)}
+ if((nextFlak-=dt)<0){nextFlak=R(.12,.5);boom(R(60,2500),R(70,470),R(.25,.6),1)}
+ if((nextAA-=dt)<0){nextAA=R(.7,1.5);const a=R(200,2400),b=R(660,760),vx=R(-420,420);for(let n=0;n<8;n++)shots.push({x:a-vx*n*.075,y:b+760*n*.075,vx,vy:-760,w:4,c:'#ffcf5a',b,life:1.5+n*.075})}
+ // dogfight: a yellow plane chases an enemy, hits it, and the enemy goes down burning
+ if(!duel){const d=Math.random()<.5?1:-1;duel={d,x:d>0?-500:3060,y:R(130,300),t:0,hit:R(3.4,4.6),gun:0,k:R(.85,1.15),fx:0,fy:0,v:0}}
+ {const q=duel;q.t+=dt;q.x+=q.d*430*dt;const wob=Math.sin(q.t*2.1)*38,ey=q.y+wob;
+  if(q.t<q.hit){q.ex=q.x+q.d*430;q.ey=ey;if(q.t>1.2&&(q.gun-=dt)<0){q.gun=.085;shots.push({x:q.x+q.d*95,y:q.y+Math.sin(q.t*2.1-.5)*38,vx:q.d*1700,vy:R(-60,60),w:5,c:'#ffe98a',life:.24})}}
+  else{if(!q.v){q.v=50;boom(q.ex,q.ey,.75,2)}q.v+=330*dt;q.ex+=q.d*400*dt;q.ey+=q.v*dt;if(q.ey<800&&(q.fx-=dt)<0){q.fx=.03;puff(q.ex-q.d*50,q.ey,R(12,22),-R(5,20),1.9,'#1a1615');puff(q.ex-q.d*30,q.ey,R(8,14),0,.4,'#ff8a2a')}if(q.ey>=800&&!q.fy){q.fy=1;boom(q.ex,800,.9,0)}}}
+ for(const q of smoke){q.t+=dt;q.x+=q.vx*dt*(1+q.t*.5);q.y+=q.vy*dt;const f=q.t/q.life;dot(q.x,q.y,q.r*(1+f*2.3),q.col,.5*(1-f))}smoke=smoke.filter(q=>q.t<q.life);
+ for(const q of shots){q.life-=dt;q.x+=q.vx*dt;q.y+=q.vy*dt;if(!q.b||q.y<q.b)tracer(q)}shots=shots.filter(q=>q.life>0);
+ {const q=duel;if(q.ey<800)plane(q.ex,q.ey,q.k*.9,q.d,q.t<q.hit?Math.cos(q.t*2.1)*.1:Math.min(.95,q.v/520),'#59616b','#b3261e');plane(q.x,q.y+Math.sin(q.t*2.1-.5)*38,q.k,q.d,Math.cos(q.t*2.1-.5)*.1,'#eab02c','#fff');if(q.x<-1100||q.x>3700)duel=null}
+ for(const q of bangs){q.t+=dt;const f=q.t/(q.air===1?1.5:1.1),k=q.k*100;if(q.air===1){for(const[a,b,r]of q.b)dot(q.x+a*k*.6,q.y+b*k*.45,k*r*(.45+Math.min(.35,f)),'#211d1c',.8*(1-f));if(f<.09)dot(q.x,q.y,k*.55,'#ffb347',.95)}
+  else{const g=Math.min(1,f*3.2);for(const[a,b,r]of q.b){dot(q.x+a*k*g*1.1,q.y+b*k*g*1.5-f*k*.7,k*r*(.4+f*.7),'#2a211c',.75*(1-f));dot(q.x+a*k*g*.75,q.y+b*k*g*.95,k*r*.62*(1-f*1.7),f<.18?'#ffe07a':'#ff7a1f',1-f*1.6)}if(f<.1)dot(q.x,q.y-k*.2,k*1.05,'#fff0b8',.9)}}bangs=bangs.filter(q=>q.t<(q.air===1?1.5:1.1));x.globalAlpha=1}
+const F={lookalikes:watchers,'prop-pilot':pilot};let box,since=0;
+// picture pixels -> screen, following the slow zoom and the crop
+function at(px,py){return[box.x+px*box.s,box.y+py*box.s,box.s]}
+function measure(){const r=document.querySelector('.bg.on').getBoundingClientRect(),o=c.getBoundingClientRect(),s=Math.max(r.width/2560,r.height/1440);box={s,x:r.left-o.left+(r.width-2560*s)/2,y:r.top-o.top+(r.height-1440*s)/2}}
+const K={'sled-rush':{n:170,vx:-50,vy:120,r:3.4,c:['#fff']},hellhall:{n:90,vx:25,vy:-95,r:3,c:['#ff7a2a','#ffb03a','#ff4a1a']},'high-command':{n:34,vx:30,vy:-34,r:34,c:['#dddddd'],a:.13},'fourth-and-goal':{n:130,vx:15,vy:150,r:5,sq:1,c:['#ffcc33','#fff','#3f7de0','#e0453a']}};
+let ps=[],now='',W=0,H=0,last=performance.now();
+function fill(){const k=K[now];ps=Array.from({length:k.n},()=>({x:Math.random()*W,y:Math.random()*H,z:.35+Math.random()*.65,p:Math.random()*6.3,c:k.c[Math.random()*k.c.length|0]}))}
+function size(){const d=Math.min(2,devicePixelRatio||1);W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let seen=true;new IntersectionObserver(e=>{seen=e[e.length-1].isIntersecting}).observe(c);
+function tick(t){if(!seen){last=t;requestAnimationFrame(tick);return}const dt=Math.min(.05,(t-last)/1000);last=t;if(c.clientWidth!==W||c.clientHeight!==H){size();now=''}
+ const id=document.querySelector('.bg.on').id.slice(2);if(id!==now){now=id;since=t;dark=0;ps=[];if(K[id])fill()}const k=K[now];x.globalAlpha=1;x.clearRect(0,0,W,H);if(F[now]){measure();F[now](t,t-since,dt)}
+ for(const p of ps){p.x+=(k.vx+(k.len?0:Math.sin(t/900+p.p)*28))*p.z*dt;p.y+=k.vy*p.z*dt;const m=60;p.x=((p.x+m)%(W+2*m)+W+2*m)%(W+2*m)-m;p.y=((p.y+m)%(H+2*m)+H+2*m)%(H+2*m)-m;
+  x.globalAlpha=(k.a||.85)*p.z;x.fillStyle=x.strokeStyle=p.c;
+  if(k.len){x.lineWidth=k.r;x.beginPath();x.moveTo(p.x,p.y);x.lineTo(p.x-k.vx*k.len*p.z,p.y-k.vy*k.len*p.z);x.stroke()}
+  else if(k.sq){x.save();x.translate(p.x,p.y);x.rotate(t/400+p.p);x.fillRect(-k.r,-k.r*.5*Math.cos(t/250+p.p),2*k.r,k.r*Math.cos(t/250+p.p));x.restore()}
+  else{x.beginPath();x.arc(p.x,p.y,k.r*p.z,0,6.3);x.fill()}}
+ if(!still)requestAnimationFrame(tick)}
+if(still)c.remove();else requestAnimationFrame(tick);}
 </script>
 <script>
 // Visitor counter (no login needed): adds 1 to free public counters at abacus.jasoncameron.dev.

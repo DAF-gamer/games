@@ -130,9 +130,9 @@ tr.me td{color:var(--acc)}
 .blink{animation:blink 1s steps(1) infinite}
 #err{position:fixed;left:10px;top:10px;z-index:99;background:#400;color:#fff;padding:8px;font:12px monospace;max-width:60%;white-space:pre-wrap}
 /* site-wide game strip and countdown, pixel style here too */
-.fsa-strip,.fsa-cd,#fsa-toast{font-family:VT,monospace!important;font-size:18px!important;background:#000!important;border:3px solid #fcfcfc!important;box-shadow:6px 6px 0 #000!important}
-.fsa-strip *,.fsa-cd *,#fsa-toast *{font-family:VT,monospace!important}
-.fsa-strip .fsa-h,.fsa-strip .fsa-n,.fsa-strip .fsa-k,.fsa-cd button,#fsa-toast div{font-family:PX,monospace!important;font-size:9px!important;line-height:1.5!important}
+.fsa-strip,.fsa-cd{font-family:VT,monospace!important;font-size:18px!important;background:#000!important;border:3px solid #fcfcfc!important;box-shadow:6px 6px 0 #000!important}
+.fsa-strip *,.fsa-cd *{font-family:VT,monospace!important}
+.fsa-strip .fsa-h,.fsa-strip .fsa-n,.fsa-strip .fsa-k,.fsa-cd button{font-family:PX,monospace!important;font-size:9px!important;line-height:1.5!important}
 .fsa-strip a.fsa-c{background:#000!important;border:3px solid var(--fc)!important;transition:none!important}
 .fsa-strip .fsa-d,.fsa-strip .fsa-m{font-size:17px!important}
 .fsa-cd em{font-family:PX!important;font-size:16px!important}
@@ -171,39 +171,18 @@ body.touch #help,body.touch #tgbox,body.touch #log{display:none!important}
 (function(){
 var HERE=(document.currentScript&&document.currentScript.getAttribute('data-game'))||'home';
 var GAMES=[
- {id:'hellhall',name:'Hellhall',genre:'Zombie shooter',c:'#d8452a',d:'Survive ten waves of zombies in a sealed-off town.'},
- {id:'lookalikes',name:'Watchers',genre:'Night shift horror',c:'#7fd6b0',d:'Work the midnight shift and refuse the customers who only look human.'},
- {id:'prop-pilot',name:'Prop Pilot',genre:'Flight combat',c:'#e8a33d',d:'Defend your runway and unlock the F-16 and F-22.'},
- {id:'high-command',name:'High Command',genre:'Real-time strategy',c:'#5fa8e8',d:'Lead a nation to war and conquer the map.'},
- {id:'fourth-and-goal',name:'Fourth & Goal',genre:'Football',c:'#ffcc33',d:'Quarterback a team through a season and the playoffs.'},
- {id:'sled-rush',name:'Sled Rush',genre:'Sledding',c:'#7ec8f0',d:'Race down a snowy mountain, through tunnels into ever harder valleys.'}];
-var MEDALS=[
- {id:'hh-wave5',g:'hellhall',n:'Still Standing',h:'Reach wave 5'},
- {id:'hh-clear',g:'hellhall',n:'Quarantine Lifted',h:'Clear all ten waves'},
- {id:'hh-shotgun',g:'hellhall',n:'Boomstick',h:'Clear all ten waves with the shotgun'},
- {id:'wl-home',g:'lookalikes',n:'Morning Bus',h:'Survive the night and ride the bus home'},
- {id:'wl-catch5',g:'lookalikes',n:'Sharp Eyes',h:'Catch 5 lookalikes at the register in one night'},
- {id:'wl-a',g:'lookalikes',n:'Employee of the Month',h:'Make it home with a store rating of A or better'},
- {id:'pp-wave1',g:'prop-pilot',n:'First Sortie',h:'Clear a wave'},
- {id:'pp-wave5',g:'prop-pilot',n:'Ace',h:'Clear 5 waves in one flight'},
- {id:'pp-jet',g:'prop-pilot',n:'Jet Age',h:'Buy a jet in the hangar'},
- {id:'hc-win',g:'high-command',n:'Conqueror',h:'Win a war'},
- {id:'hc-hard',g:'high-command',n:'Iron Will',h:'Win a war on Hard'},
- {id:'fg-win',g:'fourth-and-goal',n:'In the Win Column',h:'Win a game you play'},
- {id:'fg-playoff',g:'fourth-and-goal',n:'Playoff Football',h:'Win a playoff game you play'},
- {id:'fg-champ',g:'fourth-and-goal',n:'Grand Bowl Champions',h:'Win the Grand Bowl'}];
-var REWARDS=[
- {g:'prop-pilot',need:1,t:'+500 hangar points for every medal you earn in another game'},
- {g:'hellhall',need:3,t:'Start every run with an extra magazine'},
- {g:'high-command',need:3,t:'Start every war with +250 funds'}];
+ {id:'hellhall',name:'Hellhall',u:'2026-12-30',genre:'Zombie shooter',c:'#d8452a',d:'Survive ten waves of zombies in a sealed-off town.'},
+ {id:'lookalikes',name:'Watchers',u:'2026-12-30',genre:'Night shift horror',c:'#7fd6b0',d:'Work the midnight shift and refuse the customers who only look human.'},
+ {id:'prop-pilot',name:'Prop Pilot',u:'2026-12-30',genre:'Flight combat',c:'#e8a33d',d:'Defend your runway and unlock the F-16 and F-22.'},
+ {id:'high-command',name:'High Command',u:'2026-12-30',genre:'Real-time strategy',c:'#5fa8e8',d:'Lead a nation to war and conquer the map.'},
+ {id:'fourth-and-goal',name:'Fourth & Goal',u:'2026-12-30',genre:'Football',c:'#ffcc33',d:'Quarterback a team through a season and the playoffs.'},
+ {id:'sled-rush',name:'Sled Rush',u:'2026-12-30',genre:'Sledding',c:'#7ec8f0',d:'Race down a snowy mountain, through tunnels into ever harder valleys.'}];
 function get(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v&&typeof v==='object'?v:d}catch(e){return d}}
 function put(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 var FILE=location.protocol==='file:';
 function href(id){return id==='home'?(FILE?'index.html':'/'):(FILE?id+'.html':'/'+id)}
 function game(id){for(var i=0;i<GAMES.length;i++)if(GAMES[i].id===id)return GAMES[i];return null}
-function medals(){return get('fsMedals',{})}
-function bonus(g){g=g||HERE;var m=medals(),n=0;MEDALS.forEach(function(x){if(m[x.id]&&x.g!==g)n++});return n}
 
 var css='.fsa-strip{box-sizing:border-box;width:100%;max-width:600px;margin:16px auto 0;padding:14px 16px 12px;border-radius:14px;background:#11151c;border:1px solid #2a313c;color:#e8ebf0;text-align:left;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;cursor:default}'
 +'.fsa-strip .fsa-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 10px;font-weight:800;letter-spacing:.08em;font-size:12px;color:#9aa4b2;text-transform:uppercase}'
@@ -213,40 +192,60 @@ var css='.fsa-strip{box-sizing:border-box;width:100%;max-width:600px;margin:16px
 +'.fsa-strip a.fsa-c:hover,.fsa-strip a.fsa-c:focus-visible{transform:translateY(-2px);border-color:var(--fc);outline:none}'
 +'.fsa-strip .fsa-n{font-weight:800;font-size:15px;color:#fff}.fsa-strip .fsa-k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--fc);font-weight:700}'
 +'.fsa-strip .fsa-d{font-size:12.5px;color:#9aa4b2;margin-top:3px}.fsa-strip .fsa-new{font-size:10px;font-weight:800;color:#111;background:var(--fc);border-radius:4px;padding:0 4px;margin-left:6px;vertical-align:2px}'
-+'.fsa-strip .fsa-m{margin-top:10px;font-size:12.5px;color:#9aa4b2}.fsa-strip .fsa-m em{font-style:normal;color:#ffd54a;font-weight:700}'
-+'#fsa-toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-140%);z-index:2147483000;background:#11151c;color:#e8ebf0;border:1px solid #ffd54a;border-radius:12px;padding:10px 16px;box-shadow:0 8px 30px rgba(0,0,0,.5);font:14px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;transition:transform .35s;pointer-events:none;max-width:92vw;text-align:center}'
++'.fsa-like{display:inline-flex;align-items:center;gap:6px;font:800 14px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:#e8ebf0;background:#171b22;border:2px solid #3a4250;border-radius:999px;padding:8px 14px;cursor:pointer;transition:transform .12s,border-color .12s,background .12s}'
++'.fsa-like:hover,.fsa-like:focus-visible{border-color:#ffd54a;outline:none;transform:translateY(-1px)}.fsa-like i{display:inline-block;width:20px;height:20px;flex:none;transition:transform .2s}.fsa-like svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}.fsa-like.on i{color:#ffd54a}.fsa-like.on svg{fill:currentColor}'
++'.fsa-like b{font:inherit!important;color:#ffd54a!important;margin:0 0 0 2px!important;padding:0 0 0 9px!important;border-left:1px solid #fff5!important;letter-spacing:0!important;text-shadow:none!important}.fsa-like b:empty{display:none!important}.fsa-like.on{background:#3a3214;border-color:#ffd54a;cursor:default}.fsa-like.on i{transform:rotate(-12deg) scale(1.15)}'
++'.fsa-like.pop i{animation:fsapop .5s}@keyframes fsapop{40%{transform:rotate(-20deg) scale(1.7)}}'
++'.fsa-strip .fsa-lk{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:0 0 12px;border-bottom:1px solid #2a313c;font-weight:700}'
 +'.fsa-cd{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;margin:14px auto 0;padding:10px 14px;border-radius:12px;background:#11151c;border:1px solid #2a313c;color:#e8ebf0;font:700 16px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;max-width:600px}'
 +'.fsa-cd em{font-style:normal;color:#ffd54a;font-size:24px;display:inline-block;min-width:1.1em;text-align:center}'
-+'.fsa-cd button{font:800 14px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;letter-spacing:.06em;color:#fff;background:#c0392b;border:0;border-radius:999px;padding:10px 18px;cursor:pointer}.fsa-cd button:hover,.fsa-cd button:focus-visible{background:#e04a3a;outline:none}.fsa-cd small{color:#9aa4b2;font-weight:400;font-size:12px}'
-+'#fsa-toast.on{transform:translate(-50%,0)}#fsa-toast div{font-weight:800;color:#ffd54a;font-size:15px}';
++'.fsa-cd button{font:800 14px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;letter-spacing:.06em;color:#fff;background:#c0392b;border:0;border-radius:999px;padding:10px 18px;cursor:pointer}.fsa-cd button:hover,.fsa-cd button:focus-visible{background:#e04a3a;outline:none}.fsa-cd small{color:#9aa4b2;font-weight:400;font-size:12px}';
 function addCss(){if(document.getElementById('fsa-css'))return;var s=document.createElement('style');s.id='fsa-css';s.textContent=css;(document.head||document.documentElement).appendChild(s)}
 addCss();
 
-var tq=[],tOn=false;
-function toast(title,sub){tq.push([title,sub]);if(!tOn)nextToast()}
-function nextToast(){var x=tq.shift();if(!x){tOn=false;return}tOn=true;
- var t=document.getElementById('fsa-toast');if(!t){if(!document.body){tq.unshift(x);tOn=false;return}t=document.createElement('div');t.id='fsa-toast';document.body.appendChild(t)}
- t.innerHTML='<div>'+esc(x[0])+'</div>'+esc(x[1]);void t.offsetWidth;t.className='on';
- setTimeout(function(){t.className='';setTimeout(nextToast,400)},3600)}
-
-function award(id){var m=medals();if(m[id])return false;var x=null;MEDALS.forEach(function(q){if(q.id===id)x=q});if(!x)return false;
- m[id]=new Date().toISOString().slice(0,10);put('fsMedals',m);
- var have=0;for(var k in m)have++;
- toast('🏅 Medal: '+x.n,x.h+' · '+have+' of '+MEDALS.length+' medals. Medals unlock bonuses in the other games.');
- return true}
+var LIVE=/(^|\.)fightscramble\.com$/.test(location.hostname),AB='https://abacus.jasoncameron.dev/',LKEY='fightscramble-arcade/likes-',cnum={},pend={},busy={},noSave=false;
+function lname(id){var g=game(id);return g?g.name:'this game'}
+function likeState(id){var v=get('fsLiked',{})[id],g=game(id);return!v?0:v===(g?g.u:'')?1:-1}
+function newId(){var a=new Uint8Array(12),o='';crypto.getRandomValues(a);for(var i=0;i<12;i++)o+='ABCDEFGHJKMNPQRSTVWXYZ0123456789'.charAt(a[i]&31);return o}
+function myId(){var v='';try{v=localStorage.getItem('fsId')||'';if(!/^[A-Z0-9]{12}$/.test(v)){localStorage.setItem('fsId',newId());v=localStorage.getItem('fsId')||''}}catch(e){v=''}return v}
+function setKey(k,id,v){var o=get(k,{});if(v==null)delete o[id];else o[id]=v;put(k,o)}
+function failed(id){var t=get('fsLikeTry',{})[id],g=game(id);return!!(t&&t.f&&g&&t.u===g.u)}
+function word(id){return failed(id)?'Try again':noSave?'Can\'t save likes':['Like the update','Like','Liked'][likeState(id)+1]}
+function setCount(id,v){cnum[id]=v;var bs=document.querySelectorAll('[data-like="'+id+'"] b');for(var i=0;i<bs.length;i++)bs[i].textContent=v||''}
+function fetchCount(id){if(cnum[id]!=null||pend[id]||!window.fetch)return;pend[id]=1;
+ fetch(AB+'get/'+LKEY+id).then(function(r){return r.json()}).then(function(j){pend[id]=0;if(cnum[id]==null)setCount(id,j&&j.value||0)}).catch(function(){pend[id]=0})}
+function paint(b){var id=b.getAttribute('data-like'),on=likeState(id)===1,t=b.querySelector('span');
+ b.classList.toggle('on',on);b.title=on?'You liked '+lname(id)+'. You can like it again after its next update.':'Like '+lname(id);
+ if(t)t.textContent=word(id);var n=b.querySelector('b');if(n&&cnum[id]!=null)n.textContent=cnum[id]||'';fetchCount(id)}
+function paintAll(){var bs=document.querySelectorAll('[data-like]');for(var i=0;i<bs.length;i++)paint(bs[i])}
+function hit(key){var c=window.AbortController?new AbortController():null,t=setTimeout(function(){if(c)c.abort()},8000);
+ return fetch(AB+'hit/fightscramble-arcade/'+key,{keepalive:true,signal:c?c.signal:undefined}).then(function(r){return r.json()}).then(function(j){clearTimeout(t);if(!j||!(j.value>0))throw 0;return j.value},function(e){clearTimeout(t);throw e})}
+function repaint(id,pop){var bs=document.querySelectorAll('[data-like="'+id+'"]');for(var i=0;i<bs.length;i++){paint(bs[i]);if(pop)bs[i].classList.add('pop')}}
+function send(id){var g=game(id),t=get('fsLikeTry',{})[id],me=myId();if(!g||!t||!me||busy[id])return;busy[id]=1;t.f=0;
+ var step=t.t?Promise.resolve(true):(t.n++,setKey('fsLikeTry',id,t),hit('like-'+me+'-'+id+'-'+g.u).then(function(v){return v<=t.n}));
+ step.then(function(first){if(!first)return null;t.t=1;setKey('fsLikeTry',id,t);return hit('likes-'+id)})
+ .then(function(total){busy[id]=0;setKey('fsLikeTry',id,null);if(total)setCount(id,total);else{cnum[id]=null;fetchCount(id)}repaint(id);
+  try{if(total&&!localStorage.getItem('fsLiker')){localStorage.setItem('fsLiker','1');hit('likers').catch(function(){})}}catch(e){}})
+ .catch(function(){busy[id]=0;t.f=1;setKey('fsLikeTry',id,t);setKey('fsLiked',id,null);cnum[id]=null;repaint(id)})}
+function like(id){var g=game(id);if(!g||busy[id]||likeState(id)===1)return false;
+ if(!myId()){noSave=true;paintAll();return false}
+ setKey('fsLiked',id,g.u);if(cnum[id]!=null)setCount(id,cnum[id]+1);
+ if(LIVE&&window.fetch){var t=get('fsLikeTry',{})[id];if(!t||t.u!==g.u)t={u:g.u,n:0,t:0};t.f=0;setKey('fsLikeTry',id,t);send(id)}
+ repaint(id,true);return true}
+function resume(){if(!LIVE||!window.fetch)return;var o=get('fsLikeTry',{});for(var id in o){var g=game(id),t=o[id];if(!g||t.u!==g.u||(t.t&&!t.f))setKey('fsLikeTry',id,null);else if(!t.f)send(id)}}
+var THUMB='<i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="10" width="4.5" height="11" rx="1"/><path d="M9 11 12.4 3.6C12.8 2.6 15.4 2.9 15.4 5.2 15.4 6.5 15 7.8 14.6 9H19.6C21.2 9 22.2 10.4 21.8 11.9L19.9 19C19.6 20.2 18.6 21 17.4 21H11.5C10.1 21 9 19.9 9 18.5Z"/></svg></i>';
+function likeBtn(id){id=id||HERE;fetchCount(id);var on=likeState(id)===1;
+ return '<button type="button" class="fsa-like'+(on?' on':'')+'" data-like="'+esc(id)+'" aria-pressed="'+on+'">'+THUMB+'<span>'+word(id)+'</span><b>'+(cnum[id]||'')+'</b></button>'}
+function onLike(e){var b=e.target&&e.target.closest&&e.target.closest('[data-like]');if(!b)return;e.preventDefault();e.stopPropagation();if(e.type==='click')like(b.getAttribute('data-like'))}
+window.addEventListener('click',onLike,true);window.addEventListener('mousedown',onLike,true);window.addEventListener('pointerdown',function(e){if(e.target&&e.target.closest&&e.target.closest('[data-like]'))e.stopPropagation()},true);
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){paintAll();resume()});else{paintAll();resume()}
 
 function picks(){var p=get('fsPlayed',{});return GAMES.filter(function(g){return g.id!==HERE}).map(function(g){return{g:g,t:p[g.id]||0,r:Math.random()}})
  .sort(function(a,b){return a.t-b.t||a.r-b.r}).slice(0,3)}
-function strip(){var m=medals(),have=0;for(var k in m)have++;
- var mine=MEDALS.filter(function(x){return x.g===HERE}),gotHere=mine.filter(function(x){return m[x.id]}).length;
- var next=mine.filter(function(x){return!m[x.id]})[0];
- var rw=REWARDS.filter(function(r){return r.g===HERE})[0];
- var line='Medals: <em>'+have+' / '+MEDALS.length+'</em>'+(mine.length?' · this game '+gotHere+' / '+mine.length:'')+(next?' · next: '+esc(next.h):'');
- if(rw)line+='<br>Bonus here from medals in other games: '+esc(rw.t)+(bonus()>=rw.need?' <em>(active)</em>':' (needs '+rw.need+')');
- else line+='<br>Medals from this game unlock bonuses in Prop Pilot, Hellhall and High Command.';
- return '<div class="fsa-strip" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()"><div class="fsa-h">Keep playing at Fight Scramble<a href="'+href('home')+'">All games &amp; medals →</a></div><div class="fsa-g">'
+function strip(){var me=game(HERE);
+ return '<div class="fsa-strip" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">'+(me?'<div class="fsa-lk"><span>Enjoying '+esc(me.name)+'?</span>'+likeBtn(HERE)+'</div>':'')+'<div class="fsa-h">Keep playing at Fight Scramble<a href="'+href('home')+'">All games →</a></div><div class="fsa-g">'
  +picks().map(function(x){var g=x.g;return '<a class="fsa-c" style="--fc:'+g.c+'" href="'+href(g.id)+'"><div class="fsa-k">'+esc(g.genre)+'</div><div class="fsa-n">'+esc(g.name)+(x.t?'':'<i class="fsa-new">NEW</i>')+'</div><div class="fsa-d">'+esc(g.d)+'</div></a>'}).join('')
- +'</div><div class="fsa-m">'+line+'</div></div>'}
+ +'</div></div>'}
 
 var cd=null;
 function cancelCountdown(){if(!cd)return;clearInterval(cd.iv);if(cd.el.parentNode)cd.el.parentNode.removeChild(cd.el);cd=null}
@@ -259,7 +258,7 @@ function countdown(host,label,secs,go,onStop,after){cancelCountdown();if(!host)r
 window.addEventListener('keydown',function(e){if(cd&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();cd.stop()}},true);
 
 if(HERE!=='home'){var p=get('fsPlayed',{});p[HERE]=Date.now();put('fsPlayed',p);try{localStorage.setItem('fsLast',HERE)}catch(e){}}
-window.FSArcade={here:HERE,GAMES:GAMES,MEDALS:MEDALS,REWARDS:REWARDS,award:award,strip:strip,bonus:bonus,medals:medals,href:href,game:game,played:function(){return get('fsPlayed',{})},toast:toast,countdown:countdown,cancelCountdown:cancelCountdown};
+window.FSArcade={here:HERE,GAMES:GAMES,strip:strip,likeBtn:likeBtn,href:href,game:game,played:function(){return get('fsPlayed',{})},countdown:countdown,cancelCountdown:cancelCountdown};
 })();
 </script><!--/fsa-->
 </head>
@@ -375,7 +374,7 @@ function recordWeek(userRes){
     po.done.push(res);
     for(const g of res){const loser=g.hs>g.as?g.away:g.home;for(const c of [0,1])po.alive[c]=po.alive[c].filter(s=>po.seeds[c][s]!==loser);}
     po.round++;
-    if(po.round>3){const f=res[0];league.champion=f.hs>f.as?f.home:f.away;if(window.FSArcade&&userRes&&!AUTO&&league.champion===league.user)FSArcade.award("fg-champ");league.phase='done';po.cur=[];}
+    if(po.round>3){const f=res[0];league.champion=f.hs>f.as?f.home:f.away;league.phase='done';po.cur=[];}
     else po.cur=roundMatchups();
   }
   saveLeague();
@@ -1825,7 +1824,6 @@ function showGameOver(){
     $('#ttl').onclick=()=>{G=null;P=null;K=null;timers.length=0;hideOv();$('#log').innerHTML='';showTitle();};
     return;
   }
-  if(window.FSArcade&&won){FSArcade.award("fg-win");if(G.playoff)FSArcade.award("fg-playoff");}
   const pts=won?upgradeReward():0;
   openOv('over',`<div class="panel sm"><h2 class="${won?'blink':''}">${tie?'Tie game':won?'Victory!':'Defeat'}</h2>${bigScore()}${G.q>4?'<p class="mut">(overtime)</p>':''}<p class="mut">${tOf(G.user).abbr}: ${statLine(G.st[G.user])}</p>${pts?`<p style="color:var(--acc)">+${pts} upgrade point${pts>1?'s':''}! Spend them in the season hub.</p>`:''}<div class="row" style="justify-content:center"><button class="pri" id="nextg">Next game &gt;</button><button id="cont">Season hub</button></div>${window.FSArcade?FSArcade.strip():""}</div>`);
   $('#cont').onclick=()=>{finishMatch();};
