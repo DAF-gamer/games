@@ -7,15 +7,15 @@
 // Pages also record which games were played ('fsPlayed') and the last one ('fsLast') for the home page.
 (function(){
 var HERE=(document.currentScript&&document.currentScript.getAttribute('data-game'))||'home';
-// Is this a phone or tablet? Checked here in the browser on every visit; nothing is saved or sent. Games marked pc:1 need a keyboard and
-// mouse, so phones and tablets are not shown them (home page and "keep playing" boxes). ?touch in the address pretends to be a phone.
+// Is this a phone or tablet? Checked here in the browser on every visit; nothing is saved or sent. Games marked pc:1 are for
+// computers only, so phones and tablets are not shown them (home page and "keep playing" boxes). ?touch in the address pretends to be a phone.
 var PHONE=/[?&]touch/.test(location.search)||matchMedia('(pointer:coarse)').matches;
 function shown(id){var g=game(id);return!(PHONE&&g&&g.pc)}
 // u = date of the game's last update. CHANGE IT WHEN A GAME GETS AN UPDATE: everyone can then like that game once more.
 var GAMES=[
  {id:'hellhall',name:'Hellhall',u:'2026-12-30',genre:'Zombie shooter',c:'#d8452a',d:'Survive ten waves of zombies in a sealed-off town.'},
  {id:'lookalikes',pc:1,name:'Watchers',u:'2026-12-30',genre:'Night shift horror',c:'#7fd6b0',d:'Work the midnight shift and refuse the customers who only look human.'},
- {id:'prop-pilot',name:'Prop Pilot',u:'2026-12-30',genre:'Flight combat',c:'#e8a33d',d:'Defend your runway and unlock the F-16 and F-22.'},
+ {id:'prop-pilot',pc:1,name:'Prop Pilot',u:'2026-12-30',genre:'Flight combat',c:'#e8a33d',d:'Defend your runway and unlock the F-16 and F-22.'},
  {id:'high-command',name:'High Command',u:'2026-12-30',genre:'Real-time strategy',c:'#5fa8e8',d:'Lead a nation to war and conquer the map.'},
  {id:'fourth-and-goal',name:'Fourth & Goal',u:'2026-12-30',genre:'Football',c:'#ffcc33',d:'Quarterback a team through a season and the playoffs.'},
  {id:'sled-rush',name:'Sled Rush',u:'2026-12-30',genre:'Sledding',c:'#7ec8f0',d:'Race down a snowy mountain, through tunnels into ever harder valleys.'}];

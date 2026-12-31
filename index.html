@@ -41,7 +41,7 @@ function shown(id){var g=game(id);return!(PHONE&&g&&g.pc)}
 var GAMES=[
  {id:'hellhall',name:'Hellhall',u:'2026-12-30',genre:'Zombie shooter',c:'#d8452a',d:'Survive ten waves of zombies in a sealed-off town.'},
  {id:'lookalikes',pc:1,name:'Watchers',u:'2026-12-30',genre:'Night shift horror',c:'#7fd6b0',d:'Work the midnight shift and refuse the customers who only look human.'},
- {id:'prop-pilot',name:'Prop Pilot',u:'2026-12-30',genre:'Flight combat',c:'#e8a33d',d:'Defend your runway and unlock the F-16 and F-22.'},
+ {id:'prop-pilot',pc:1,name:'Prop Pilot',u:'2026-12-30',genre:'Flight combat',c:'#e8a33d',d:'Defend your runway and unlock the F-16 and F-22.'},
  {id:'high-command',name:'High Command',u:'2026-12-30',genre:'Real-time strategy',c:'#5fa8e8',d:'Lead a nation to war and conquer the map.'},
  {id:'fourth-and-goal',name:'Fourth & Goal',u:'2026-12-30',genre:'Football',c:'#ffcc33',d:'Quarterback a team through a season and the playoffs.'},
  {id:'sled-rush',name:'Sled Rush',u:'2026-12-30',genre:'Sledding',c:'#7ec8f0',d:'Race down a snowy mountain, through tunnels into ever harder valleys.'}];
@@ -186,7 +186,7 @@ var G=[{"id": "hellhall", "name": "Hellhall", "genre": "Zombie shooter", "d": "S
  {"id": "fourth-and-goal", "name": "Fourth & Goal", "genre": "Football", "d": "Quarterback a team through a 32-team league, a 17-game season and the playoffs."},
  {"id": "sled-rush", "name": "Sled Rush", "genre": "Sledding", "d": "Race down a snowy mountain, launch off ramps and ride tunnels into harder valleys."}];
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-// phones and tablets are not shown games that need a keyboard and mouse
+// phones and tablets are not shown the computer-only games (pc:1 in src/keep-playing.js)
 G=G.filter(function(g){if(A.shown(g.id))return true;document.querySelectorAll('#stage [data-id="'+g.id+'"]').forEach(function(e){e.remove()});return false});
 var nav=document.getElementById('nav');nav.style.gridTemplateColumns='repeat('+G.length+',minmax(150px,1fr))';
 var btn=[].slice.call(nav.children),info=document.getElementById('info'),at=-1,last=null;
