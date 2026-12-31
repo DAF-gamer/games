@@ -201,15 +201,30 @@ function computeHeights(){
       if(e.ph){const end=c.d>0?e.b:e.a;NODES[end].h=Math.max(NODES[end].h,c.d>0?e.ph[e.ph.length-1]:e.ph[0]);}}}
 }
 // the road surface under a spot, for something at height y (it can step up a little, never jump up onto a bridge from below)
-function surfAt(x,z,y){let best=0;for(const g of gget(HGRID,x,z,16)){const c=closestOnSeg(x,z,g.ax,g.az,g.bx,g.bz);if(hyp(x-c[0],z-c[1])>g.hw)continue;const h=lerp(g.ha,g.hb,c[2]);if(h<=y+1.3&&h>best)best=h;}return best;}
+// each raised road over a spot, once, at its true height there (the nearest piece of it; a road's rounded end only counts where no road it joins covers the spot)
+const DKS=[];function decksAt(x,z){DKS.length=0;
+  for(const g of gget(HGRID,x,z,16)){const c=closestOnSeg(x,z,g.ax,g.az,g.bx,g.bz),d=hyp(x-c[0],z-c[1]);if(d>g.hw)continue;const n=g.e.p.length,t=((x-g.ax)*(g.bx-g.ax)+(z-g.az)*(g.bz-g.az)),cap=(g.k===0&&t<0)?g.e.a:(g.k===n-2&&t>(g.bx-g.ax)**2+(g.bz-g.az)**2)?g.e.b:-1;
+    const q=DKS.find(o=>o.g.e===g.e);if(!q)DKS.push({g,d,cap,h:lerp(g.ha,g.hb,c[2])});else if(d<q.d){q.g=g;q.d=d;q.cap=cap;q.h=lerp(g.ha,g.hb,c[2]);}}
+  for(let i=DKS.length-1;i>=0;i--){const v=DKS[i].cap;if(v>=0&&DKS.some(o=>o.cap<0&&(o.g.e.a===v||o.g.e.b===v)))DKS.splice(i,1);}
+  return DKS;}
+function surfAt(x,z,y){let best=0;for(const o of decksAt(x,z))if(o.h<=y+1.3&&o.h>best)best=o.h;return best;}
 // up on a deck: is there still deck under this spot? (the railings stop you going over the side)
 function deckOK(x,z,y){if(y<1.3)return true;for(const g of gget(HGRID,x,z,16)){const c=closestOnSeg(x,z,g.ax,g.az,g.bx,g.bz);if(hyp(x-c[0],z-c[1])>g.hw)continue;const h=lerp(g.ha,g.hb,c[2]);if(h<y+1.4&&h>y-4)return true;}return false;} // downhill is fine
 function nearDeckSeg(x,z,y){let best=null,bd=1e9;for(const g of gget(HGRID,x,z,16)){const c=closestOnSeg(x,z,g.ax,g.az,g.bx,g.bz);if(Math.abs(lerp(g.ha,g.hb,c[2])-y)>1.6)continue;const d=hyp(x-c[0],z-c[1]);if(d<bd){bd=d;best=g;}}return best;}
 // down below: the low end of a ramp is a solid wall (higher up you can drive underneath)
-function wallAt(x,z,y){let w=null;const L=gget(HGRID,x,z,16);
-  for(const g of L){const c=closestOnSeg(x,z,g.ax,g.az,g.bx,g.bz);if(hyp(x-c[0],z-c[1])>g.hw)continue;const h=lerp(g.ha,g.hb,c[2]);if(Math.abs(h-y)<1.3)return null;if(h>y+1.3&&h<y+CLEAR)w=g;}
-  if(w&&y<1.3&&x>=0&&z>=0&&x<MW&&z<MH&&GRM[fl(z/MR)*MWp+fl(x/MR)])return null; // you're on a street: where two roads split, the other one's side doesn't block you
+const HEAD=2.6,STG=new Map();let WALLH=0; // HEAD: how much room a car needs to drive underneath
+// is this spot on the asphalt of a street at ground level?
+function onStreet(x,z){if(!STG.size)for(const e of EDGES)for(let k=0;k<e.p.length-1;k++){if(e.ph&&Math.max(e.ph[k],e.ph[k+1])>1.2)continue;const a=e.p[k],b=e.p[k+1],r=e.w/2,sg={ax:a.x,az:a.z,bx:b.x,bz:b.z,r};
+    for(let i=fl((Math.min(a.x,b.x)-r)/16);i<=fl((Math.max(a.x,b.x)+r)/16);i++)for(let j=fl((Math.min(a.z,b.z)-r)/16);j<=fl((Math.max(a.z,b.z)+r)/16);j++){const q=ckey(i,j);let L=STG.get(q);if(!L)STG.set(q,L=[]);L.push(sg);}}
+  return gget(STG,x,z,16).some(g=>{const c=closestOnSeg(x,z,g.ax,g.az,g.bx,g.bz);return hyp(x-c[0],z-c[1])<g.r;});}
+function wallAt(x,z,y,strict){let w=null;WALLH=1e9;
+  for(const {g,h} of decksAt(x,z)){if(Math.abs(h-y)<1.3)return null;if(h>y+1.3&&h<y+CLEAR&&h<WALLH){w=g;WALLH=h;}}
+  if(!w)return null;
+  if(strict)return WALLH-y<HEAD||!onStreet(x,z)?w:null; // the player: solid unless a street really runs underneath with room to spare
+  if(y<1.3&&x>=0&&z>=0&&x<MW&&z<MH&&GRM[fl(z/MR)*MWp+fl(x/MR)])return null; // traffic and cops on a street: where two roads split, the other one's side doesn't block them (they'd jam)
   return w;}
+// the player moving from one spot to another: does a ramp stop them? (if they're already under one, they can always back out towards the high side)
+function rampStop(x0,z0,x,z,y){const w=wallAt(x,z,y,true);if(!w)return null;const h=WALLH;return wallAt(x0,z0,y,true)&&h>=WALLH-1e-6&&(x!==x0||z!==z0)?null:w;}
 function slideOn(o,g){const dx=g.bx-g.ax,dz=g.bz-g.az,l=hyp(dx,dz)||1,ux=dx/l,uz=dz/l,v=o.vx*ux+o.vz*uz,pn=hyp(o.vx-ux*v,o.vz-uz*v);o.vx=ux*v*0.92;o.vz=uz*v*0.92;return pn;}
 let curDt=1/60;
 // fall if there's nothing under you; returns how hard you landed
@@ -490,7 +505,8 @@ function carCollideWorld(c){
   if(!c.T.boat&&!c.sink&&c.lx!=null){
     const f=fwd(c),s_=(c.vF||0)>=0?1:-1,fx=c.x+f.x*s_*c.T.l*0.45,fz=c.z+f.z*s_*c.T.l*0.45,y=c.y||0;let bad=null;
     if(y>=1.3){if(!deckOK(c.x,c.z,y)||!deckOK(fx,fz,y))bad=nearDeckSeg(c.lx,c.lz,y)||true;} // the railing
-    else bad=wallAt(c.x,c.z,y)||wallAt(fx,fz,y); // the side of a ramp
+    else if(c===player.car){const gx=fx-c.x,gz=fz-c.z;bad=rampStop(c.lx,c.lz,c.x,c.z,y)||rampStop(c.lx+gx,c.lz+gz,fx,fz,y);} // the side or underside of a ramp
+    else bad=wallAt(c.x,c.z,y)||wallAt(fx,fz,y);
     if(bad){c.x=c.lx;c.z=c.lz;let pn;if(bad===true){pn=carSpeed(c);c.vx*=-0.3;c.vz*=-0.3;}else pn=slideOn(c,bad);worst=Math.max(worst,pn);}
     const land=vstep(c);if(land>9){carHurt(c,(land-9)*4,null,land);if(c.driver==='civ')DBG.falls=(DBG.falls||0)+1;}
   }
@@ -689,7 +705,7 @@ function updateCarAI(c,dt){
 // ======================================================================
 function personCollide(p,r){
   rectPush(p,r,(ux,uz,pen)=>{p.x+=ux*pen;p.z+=uz*pen;return 0;},false,p.y);
-  if(p.lx!=null){const y=p.y||0;if(y>=1.3?!deckOK(p.x,p.z,y):wallAt(p.x,p.z,y)){p.x=p.lx;p.z=p.lz;}} // railings, and the sides of ramps
+  if(p.lx!=null){const y=p.y||0;if(y>=1.3?!deckOK(p.x,p.z,y):p===player?rampStop(p.lx,p.lz,p.x,p.z,y):wallAt(p.x,p.z,y)){p.x=p.lx;p.z=p.lz;}} // railings, and the sides of ramps
   if(p!==player&&inWater(p.x,p.z,p.y)&&p.lx!=null){p.x=p.lx;p.z=p.lz;} // only you go swimming
   p.lx=p.x;p.lz=p.z;
   if(vstep(p)>13&&!p.down){p.down=1.2;p.vx=p.vz=0;}
@@ -989,8 +1005,8 @@ function makeG3(){
     else if(e.c<=5)dash(0,YEL,6);
     // concrete sides and railings of a raised road; none where another road joins
     if(e.ph)for(const sd of [-1,1]){
-      const wal=(o,rail)=>runs(s=>{const q=at(s,o);return q[1]<(rail?0.9:0.12)||onOther(e,q[0],q[2],q[1],0.4,false,true);},rail?1.5:0,(a,b)=>bits(a,b,(s,t)=>{const A=at(s,o),B=at(t,o),lo=v=>rail?v+YA:v<CLEAR?0:v-1.1,hi=v=>rail?v+1:v+YK;walls.push([A[0],A[2],lo(A[1]),hi(A[1]),B[0],B[2],lo(B[1]),hi(B[1]),rail?'#d5d8dc':'#a3a7ad']);}));
-      wal(sd*hw,false);wal(sd*(hw-0.25),true);}
+      const wal=(o,rail,open)=>runs(s=>{const q=at(s,o);if(!rail&&(q[1]>=HEAD&&q[1]<CLEAR&&onStreet(q[0],q[2]))!==!!open)return true;return q[1]<(rail?0.9:0.12)||onOther(e,q[0],q[2],q[1],0.4,false,true);},rail?1.5:0,(a,b)=>bits(a,b,(s,t)=>{const A=at(s,o),B=at(t,o),lo=v=>rail?v+YA:v<CLEAR&&!open?0:v-Math.min(1.1,v*0.3),hi=v=>rail?v+1:v+YK;walls.push([A[0],A[2],lo(A[1]),hi(A[1]),B[0],B[2],lo(B[1]),hi(B[1]),rail?'#d5d8dc':'#a3a7ad']);}));
+      wal(sd*hw,false);wal(sd*hw,false,true);wal(sd*(hw-0.25),true);}
     return{out,walls};}
   const pathOf=(g,f,close)=>{g.beginPath();g.moveTo(f[0],f[1]);for(let i=2;i<f.length;i+=2)g.lineTo(f[i],f[i+1]);if(close)g.closePath();};
   const offLine=(e,o)=>{const p=e.p,r=[];for(let i=0;i<p.length;i++){const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],l=hyp(b.x-a.x,b.z-a.z)||1;r.push(p[i].x-(b.z-a.z)/l*o,p[i].z+(b.x-a.x)/l*o);}return r;};
@@ -1279,9 +1295,10 @@ function render(dt){
   if(meshQ.length){const ch=meshQ.shift();if(chunks.get(ckey(ch.ci,ch.cj))===ch&&!ch.mesh)G3.chunkMesh(ch);} // one new chunk a frame
   const T3=G3;lightT+=dt;const on=Math.floor(lightT*6)&1;T3.red.color.set(on?'#ff2020':'#400');T3.blue.color.set(on?'#102040':'#3070ff');
   for(const c of cars){const m=c.mesh;if(!m)continue;const cy=c.y>0.01?c.y+0.06:0;m.position.set(c.x,c.T.boat?Math.sin(lightT*2.2+c.id*9)*0.08:c.sink>0?-c.sink*0.9:cy,c.z);m.rotation.y=c.a;
+    if(!c.T.boat){let pt=0;if(cy>0.01&&!(Math.abs(c.vy||0)>0.5)){const f=fwd(c),r=c.T.l*0.4;pt=-Math.atan2(clamp(surfAt(c.x+f.x*r,c.z+f.z*r,c.y)-surfAt(c.x-f.x*r,c.z-f.z*r,c.y),-0.3*r,0.3*r),2*r);}c.pt=(c.pt||0)+(pt-(c.pt||0))*Math.min(1,dt*12);m.rotation.order='YXZ';m.rotation.x=c.pt;} // sit flat on a ramp
     if(c.T.boat)m.rotation.x=-clamp((c.vF||0)/70,0,0.12);
     const sp=carSpeed(c);m.rotation.z=clamp((c.vS||0)*0.012,-0.08,0.08);
-    if(c.blob){c.blob.position.set(c.x,cy+0.075,c.z);c.blob.rotation.y=c.a;}
+    if(c.blob){c.blob.position.set(c.x,cy+0.075,c.z);c.blob.rotation.order='YXZ';c.blob.rotation.y=c.a;c.blob.rotation.x=c.pt||0;}
     if((c.T.boat||c.sand)&&sp>(c.T.boat?5:7)&&isNear(c,90)){c.wt-=dt;if(c.wt<=0){const f=fwd(c),bx=c.x-f.x*c.T.l*0.5,bz=c.z-f.z*c.T.l*0.5;
       if(c.T.boat){c.wt=0.04;T3.burst(bx,0.3,bz,2,['#ffffff','#d8f0ff'],2);}else{c.wt=0.06;T3.smoke(bx,0.4,bz,pick(['#d9b26a','#c9a25a','#e6c88a']));}}}
     if(!c.T.boat&&!c.sand&&Math.abs(c.vS||0)>4.5&&sp>6&&isNear(c,80)){c.skidT-=dt;if(c.skidT<=0){c.skidT=0.03;const f=fwd(c);for(const s of [-1,1])T3.skid(c.x-f.x*c.T.l*0.35+f.z*s*c.T.w*0.4,c.z-f.z*c.T.l*0.35-f.x*s*c.T.w*0.4,c.a,cy);}}
