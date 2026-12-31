@@ -7,10 +7,14 @@
 // Pages also record which games were played ('fsPlayed') and the last one ('fsLast') for the home page.
 (function(){
 var HERE=(document.currentScript&&document.currentScript.getAttribute('data-game'))||'home';
+// Is this a phone or tablet? Checked here in the browser on every visit; nothing is saved or sent. Games marked pc:1 need a keyboard and
+// mouse, so phones and tablets are not shown them (home page and "keep playing" boxes). ?touch in the address pretends to be a phone.
+var PHONE=/[?&]touch/.test(location.search)||matchMedia('(pointer:coarse)').matches;
+function shown(id){var g=game(id);return!(PHONE&&g&&g.pc)}
 // u = date of the game's last update. CHANGE IT WHEN A GAME GETS AN UPDATE: everyone can then like that game once more.
 var GAMES=[
  {id:'hellhall',name:'Hellhall',u:'2026-12-30',genre:'Zombie shooter',c:'#d8452a',d:'Survive ten waves of zombies in a sealed-off town.'},
- {id:'lookalikes',name:'Watchers',u:'2026-12-30',genre:'Night shift horror',c:'#7fd6b0',d:'Work the midnight shift and refuse the customers who only look human.'},
+ {id:'lookalikes',pc:1,name:'Watchers',u:'2026-12-30',genre:'Night shift horror',c:'#7fd6b0',d:'Work the midnight shift and refuse the customers who only look human.'},
  {id:'prop-pilot',name:'Prop Pilot',u:'2026-12-30',genre:'Flight combat',c:'#e8a33d',d:'Defend your runway and unlock the F-16 and F-22.'},
  {id:'high-command',name:'High Command',u:'2026-12-30',genre:'Real-time strategy',c:'#5fa8e8',d:'Lead a nation to war and conquer the map.'},
  {id:'fourth-and-goal',name:'Fourth & Goal',u:'2026-12-30',genre:'Football',c:'#ffcc33',d:'Quarterback a team through a season and the playoffs.'},
@@ -93,7 +97,7 @@ window.addEventListener('click',onLike,true);window.addEventListener('mousedown'
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){paintAll();resume()});else{paintAll();resume()}
 
 // up to 3 other games: ones never played first, then the ones played longest ago
-function picks(){var p=get('fsPlayed',{});return GAMES.filter(function(g){return g.id!==HERE}).map(function(g){return{g:g,t:p[g.id]||0,r:Math.random()}})
+function picks(){var p=get('fsPlayed',{});return GAMES.filter(function(g){return g.id!==HERE&&shown(g.id)}).map(function(g){return{g:g,t:p[g.id]||0,r:Math.random()}})
  .sort(function(a,b){return a.t-b.t||a.r-b.r}).slice(0,3)}
 function strip(){var me=game(HERE);
  return '<div class="fsa-strip" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">'+(me?'<div class="fsa-lk"><span>Enjoying '+esc(me.name)+'?</span>'+likeBtn(HERE)+'</div>':'')+'<div class="fsa-h">Keep playing at Fight Scramble<a href="'+href('home')+'">All games →</a></div><div class="fsa-g">'
@@ -118,7 +122,7 @@ window.addEventListener('keydown',function(e){if(cd&&e.key==='Escape'){e.prevent
 // game is frozen behind it: no animation frames, sounds suspended, and a blur event so held keys let go. Turning it carries on.
 // Tapping the screen goes full screen and turns the picture by itself where the browser allows it (Android; not iPhones).
 // Add ?touch to a game's address to try it on a computer with a tall, narrow window.
-if(HERE!=='home'&&(/[?&]touch/.test(location.search)||matchMedia('(pointer:coarse)').matches))(function(){
+if(HERE!=='home'&&PHONE)(function(){
  var up=matchMedia('(orientation:portrait)'),box=null,on=false,held=[],nid=-1,ctxs=[],slept=[],raf=window.requestAnimationFrame.bind(window),caf=window.cancelAnimationFrame.bind(window),el=document.documentElement;
  function hold(fn){held.push({id:--nid,fn:fn});return nid}
  window.requestAnimationFrame=function(fn){return on?hold(fn):raf(fn)};
@@ -139,5 +143,5 @@ if(HERE!=='home'&&(/[?&]touch/.test(location.search)||matchMedia('(pointer:coars
 })();
 
 if(HERE!=='home'){var p=get('fsPlayed',{});p[HERE]=Date.now();put('fsPlayed',p);try{localStorage.setItem('fsLast',HERE)}catch(e){}}
-window.FSArcade={here:HERE,GAMES:GAMES,strip:strip,likeBtn:likeBtn,href:href,game:game,played:function(){return get('fsPlayed',{})},countdown:countdown,cancelCountdown:cancelCountdown};
+window.FSArcade={here:HERE,phone:PHONE,shown:shown,GAMES:GAMES,strip:strip,likeBtn:likeBtn,href:href,game:game,played:function(){return get('fsPlayed',{})},countdown:countdown,cancelCountdown:cancelCountdown};
 })();
