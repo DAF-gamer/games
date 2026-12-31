@@ -1011,6 +1011,7 @@ function makeG3(){
   const pathOf=(g,f,close)=>{g.beginPath();g.moveTo(f[0],f[1]);for(let i=2;i<f.length;i+=2)g.lineTo(f[i],f[i+1]);if(close)g.closePath();};
   const offLine=(e,o)=>{const p=e.p,r=[];for(let i=0;i<p.length;i++){const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],l=hyp(b.x-a.x,b.z-a.z)||1;r.push(p[i].x-(b.z-a.z)/l*o,p[i].z+(b.x-a.x)/l*o);}return r;};
   const edgeLine=e=>{const r=[];for(const q of e.p)r.push(q.x,q.z);return r;};
+  const railLines=new Map();
   function chunkMesh(ch){
     const ox=ch.ci*CW,oz=ch.cj*CW,rr=lrng(ch.ci,ch.cj,99),grp=new T.Group(),M_=30;
     const hit=(x0,z0,x1,z1)=>x1>=ox-M_&&x0<=ox+CW+M_&&z1>=oz-M_&&z0<=oz+CW+M_;
@@ -1026,14 +1027,15 @@ function makeG3(){
       const KR=[0.4,0.24,0.06],tmp=new Float32Array(G2);for(const K of F)for(const A of K){for(const st of [1,GN]){tmp.set(A);for(let j=2;j<GN-2;j++)for(let i=2;i<GN-2;i++){const b=j*GN+i;A[b]=tmp[b]*KR[0]+(tmp[b-st]+tmp[b+st])*KR[1]+(tmp[b-2*st]+tmp[b+2*st])*KR[2];}}}
       const tc=document.createElement('canvas');tc.width=tc.height=FW;const tg=tc.getContext('2d'),im=tg.createImageData(FW,FW),out=new Uint32Array(im.data.buffer);
       for(let py=0;py<FW;py++){const fy=(py+0.5)/FP/MR-0.5+PAD,jj=Math.floor(fy),ty=fy-jj;for(let px=0;px<FW;px++){const fx=(px+0.5)/FP/MR-0.5+PAD,ii=Math.floor(fx),tx=fx-ii,b=jj*GN+ii,a0=(1-tx)*(1-ty),a1=tx*(1-ty),a2=(1-tx)*ty,a3=tx*ty,S_=A=>A[b]*a0+A[b+1]*a1+A[b+GN]*a2+A[b+GN+1]*a3;
-        let bk=0,bw=-1;for(let q=0;q<4;q++){const v=S_(F[q][0]);if(v>bw){bw=v;bk=q;}}if(!bk)continue;const K=F[bk];out[py*FW+px]=(255<<24|(S_(K[3])/bw&255)<<16|(S_(K[2])/bw&255)<<8|(S_(K[1])/bw&255))>>>0;}}
+        let bk=0,bw=-1,ck=0,cw=-1;for(let q=0;q<4;q++){const v=S_(F[q][0]);if(v>bw){ck=bk;cw=bw;bw=v;bk=q;}else if(v>cw){cw=v;ck=q;}}
+        const mx=cw>0.02?Math.min(1,0.5+(bw-cw)*4.5):1;if(!bk&&(mx===1||!ck))continue; // right on an edge the two colours mix, so it isn't jagged
+        const col=(q,c)=>S_(F[q][c])/(q===bk?bw:cw),ch_=c=>!bk?col(ck,c):!ck||mx===1?col(bk,c):col(bk,c)*mx+col(ck,c)*(1-mx),al=!bk?1-mx:!ck&&mx<1?mx:1;
+        out[py*FW+px]=((al*255&255)<<24|(ch_(3)&255)<<16|(ch_(2)&255)<<8|(ch_(1)&255))>>>0;}}
       tg.putImageData(im,0,0);g.save();g.setTransform(1,0,0,1,0,0);g.drawImage(tc,0,0);g.restore();} // parks, camps and alleys
     for(const [k,f] of MAPD.green)if(polyHit(f)){g.fillStyle=k==='pitch'?'#5fa64a':k==='stad'?'#8a8d91':'#6fae48';pathOf(g,f,true);g.fill();}
     // the river
     g.fillStyle='#1d4f8a';g.beginPath();for(const r of MAPD.water)if(polyHit(r)){g.moveTo(r[0],r[1]);for(let i=2;i<r.length;i+=2)g.lineTo(r[i],r[i+1]);g.closePath();}g.fill('evenodd');
     g.fillStyle='#3d78b8';for(let k=0;k<160;k++){const x=ox+rr()*CW,z=oz+rr()*CW;if(waterRaw(x,z))g.fillRect(x,z,3,0.5);}
-    // rail lines
-    for(const r of RAILS)if(polyHit(r)){g.strokeStyle='#6b5d50';g.lineWidth=3.2;pathOf(g,r);g.stroke();      g.strokeStyle='#3e3a36';g.setLineDash([0.4,0.9]);g.lineWidth=2.6;pathOf(g,r);g.stroke();g.setLineDash([]);g.strokeStyle='#b9bec4';g.lineWidth=1.6;pathOf(g,r);g.stroke();g.strokeStyle='#6b5d50';g.lineWidth=1.1;pathOf(g,r);g.stroke();}
     // roads: sidewalks under everything, then asphalt, then paint; bridges go on top
     const es=EDGES.filter(e=>hit(e.x0,e.z0,e.x1,e.z1)).sort((a,b)=>(a.br-b.br)||((b.c===0||b.c===7)-(a.c===0||a.c===7)));
     const ground=es.filter(e=>!e.raised),deck=es.filter(e=>e.raised);
@@ -1159,6 +1161,27 @@ function makeG3(){
       for(const q of pts){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],q)<=0)lo.pop();lo.push(q);}
       for(let t=pts.length-1;t>=0;t--){const q=pts[t];while(up.length>=2&&cr(up[up.length-2],up[up.length-1],q)<=0)up.pop();up.push(q);}
       lo.pop();up.pop();return lo.concat(up);};
+    // railway tracks: gravel bed, wooden ties, two raised steel rails; planks where a street crosses, a steel deck over the river
+    for(const r of RAILS){if(!polyHit(r))continue;let R_=railLines.get(r);
+      if(!R_){const n=r.length/2,arc=[0],N=[];for(let i=1;i<n;i++)arc.push(arc[i-1]+hyp(r[i*2]-r[i*2-2],r[i*2+1]-r[i*2-1]));
+        const dir=i=>{const l=arc[i+1]-arc[i]||1;return[(r[i*2+2]-r[i*2])/l,(r[i*2+3]-r[i*2+1])/l];};
+        for(let i=0;i<n;i++){const u=dir(Math.max(0,i-1)),v=dir(Math.min(n-2,i)),tx=u[0]+v[0],tz=u[1]+v[1],l=hyp(tx,tz)||1,k=1/Math.max(0.75,(tx*v[0]+tz*v[1])/l);N.push(-tz/l*k,tx/l*k);}
+        railLines.set(r,R_={arc,N,len:arc[n-1]});}
+      const {arc,N,len}=R_,n=arc.length;let k=0;const at=(s,o)=>{while(k>0&&arc[k]>s)k--;while(k<n-2&&arc[k+1]<s)k++;const f=(s-arc[k])/((arc[k+1]-arc[k])||1);return[lerp(r[k*2]+N[k*2]*o,r[k*2+2]+N[k*2+2]*o,f),lerp(r[k*2+1]+N[k*2+1]*o,r[k*2+3]+N[k*2+3]*o,f)];};
+      const strip=(s0,s1,o0,o1,y,c)=>{const A=at(s0,o0),B=at(s0,o1),C=at(s1,o1),D=at(s1,o0);flatPoly([...A,...B,...C,...D],y,c);};
+      const side=(s0,s1,o,y0,y1,c)=>{const A=at(s0,o),B=at(s1,o);wall(A[0],A[1],y0,y1,B[0],B[1],y0,y1,c);};
+      // cut at every bend, and at least every 3 m
+      const cuts=[0];for(let i=1;i<n;i++){const a=arc[i-1],b=arc[i],m=Math.max(1,Math.ceil((b-a)/3));for(let q=1;q<=m;q++)cuts.push(lerp(a,b,q/m));}
+      for(let i=0;i<cuts.length-1;i++){const s0=cuts[i],s1=cuts[i+1],M=at((s0+s1)/2,0);if(s1-s0<0.01||!inTile(M[0],M[1]))continue;
+        const cross=onOther(null,M[0],M[1],0,0,false,true),wet=!cross&&waterRaw(M[0],M[1]),lift=wet?0.25:0,top=cross?0.085:lift+0.17;
+        if(cross){strip(s0,s1,-1.7,1.7,0.068,'#6b5844');for(const o of [-0.8,0.8])strip(s0,s1,o-0.2,o+0.2,0.075,'#2e2a27');}
+        else if(wet){strip(s0,s1,-2,2,lift,'#4a4d52');for(const o of [-2,2]){strip(s0,s1,o-0.15,o+0.15,lift+0.35,'#8a5a44');side(s0,s1,o+(o<0?-0.15:0.15),0,lift+0.35,'#6e4636');side(s0,s1,o-(o<0?-0.15:0.15),lift,lift+0.35,'#6e4636');}}
+        else{strip(s0,s1,-2.3,2.3,0.016,'#8d867a');strip(s0,s1,-1.75,1.75,0.022,'#766d61');}
+        for(const o of [-0.8,0.8]){strip(s0,s1,o-0.09,o+0.09,top,'#c3c8ce');if(!cross)for(const q of [-0.09,0.09])side(s0,s1,o+q,lift+0.02,top,'#6d7076');}}
+      if(len<1)continue;
+      for(let s=0.4,q=0;s<len-0.2;s+=0.8,q++){const M=at(s,0);if(!inTile(M[0],M[1])||onOther(null,M[0],M[1],0,0,false,true))continue;const y=waterRaw(M[0],M[1])?0.33:0.075,h=(q*2654435761>>>0)/4294967296;
+        strip(Math.max(0,s-0.15),Math.min(len,s+0.15),-1.35,1.35,y,h<0.33?'#4b3a2c':h<0.66?'#54422f':'#433428');
+        if(y<0.1)for(let t=0;t<3;t++){const g_=((q*7+t*13)*2654435761>>>0)/4294967296,o=(g_-0.5)*4,w=0.09+h*0.07;strip(s+0.25+t*0.13,Math.min(len,s+0.25+t*0.13+w),o,o+w,0.028,g_*7%1<0.5?'#a39c90':'#5e574d');}}} // loose stones
     // forks up on a bridge: solid deck under the point where the roads part
     for(const n of NODES){if(!((n.h||0)>0.5)||n.adj.length<3||!inTile(n.x,n.z))continue;const H=[],v=NODES.indexOf(n);for(const a of n.adj){if(!a.e.raised)continue;const d=endDir(a.e,a.e.a===v),w=deckHW(a.e)-0.9;H.push([n.x-d.z*w,n.z+d.x*w],[n.x+d.z*w,n.z-d.x*w]);}
       if(H.length>=4){const hp=hull(H);if(hp.length>=3)flatPoly(hp.flat(),n.h-0.35,n.adj.every(a=>isFw(a.e))?KFW:KST);}}
