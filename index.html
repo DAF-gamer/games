@@ -18,6 +18,8 @@ a{text-decoration:none;color:inherit}button{font:inherit;color:inherit;cursor:po
 @keyframes drift{to{transform:scale(1.09)}}
 #b-getaway-city{object-position:75% 50%}#b-fourth-and-goal{object-position:66% 50%}
 #stage::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(0deg,#000 4%,#000a 38%,#0000 70%),linear-gradient(90deg,#000b,#0000 65%)}
+/* the gun and the sled sit low in these two pictures, so shade the text side instead of the whole bottom */
+#stage:has(#b-hellhall.on)::before,#stage:has(#b-sled-rush.on)::before{background:linear-gradient(0deg,#000 2%,#0009 22%,#0002 42%,#0000 60%),linear-gradient(90deg,#000c,#0000 60%)}
 #fx{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
 #stage>header,.info,nav{position:relative;z-index:2;padding-inline:5vw}
 #stage>header{padding-top:28px;display:flex;justify-content:space-between;align-items:baseline;gap:16px;text-shadow:0 1px 8px #000}
