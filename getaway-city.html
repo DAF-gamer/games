@@ -360,23 +360,29 @@ function addOb(x,z,r,top){const q={x,z,r,top};for(let i=fl((x-r-2)/16);i<=fl((x+
 // ---------- empty land becomes a park, a homeless camp, or an alley with dumpsters ----------
 const PROPS=[],PTILE=new Map(),FIRES=[],FILLS={park:0,camp:0,alley:0,camps:0,parks:0};let FILLC=null,FILLD=null;
 function addProp(k,x,z,a,c){const p={k,x,z,a:a||0,c};PROPS.push(p);gadd(PTILE,x,z,CW,p);
-  const ob={tree:[0.6,6],tent:[1.3,1.8],barrel:[0.45,1.1],cart:[0.5,1],bench:[0.5,0.9]}[k];if(ob){const q=addOb(x,z,ob[0],ob[1]);if(k==='tent')q.tent=p;}
+  const ob={tree:[0.6,6],tent:[1.3,1.8],barrel:[0.45,1.1],cart:[0.5,1],bench:[0.5,0.9]}[k];if(ob){const q=addOb(x,z,ob[0],ob[1]);if(k==='tent'||k==='barrel')q.tent=p;}
   if(k==='dump'){const ux=Math.sin(p.a),uz=Math.cos(p.a);for(const o of [-0.55,0.55])addOb(x+ux*o,z+uz*o,0.75,1.5);}
   if(k==='barrel')FIRES.push(p);return p;}
-// Tents can be run over: a car squashes them flat (they are empty) and they stay flat until the next game.
+// Tents and fire barrels can be run over: a car squashes a tent flat (they are empty) and knocks a barrel on its side. They stay that way until the next game.
 const FLAT=[];
 function tentTris(p){ // the 6 triangles of a tent, standing or squashed: corner positions, which way they face, and how dark each one is
   const {x,z,a}=p,ux=Math.sin(a),uz=Math.cos(a),vx=Math.cos(a),vz=-Math.sin(a),L2=1.3,W2=1.1,f=p.flat,s=f?0.75*(Math.sin(x*7+z*3)<0?-1:1):0,at=(l,w,y)=>[x+ux*l+vx*w,y,z+uz*l+vz*w];
   const A=at(-L2,-W2,f?0.06:0),B=at(L2,-W2,f?0.1:0),C=at(L2,W2,f?0.05:0),D=at(-L2,W2,f?0.11:0),R1=at(-L2*(f?0.7:1),s,f?0.22:1.6),R2=at(L2*(f?1.2:1),s*0.6,f?0.17:1.6),P=[],N=[];
   for(const [a,b,c] of [[A,B,R2],[A,R2,R1],[D,C,R2],[D,R2,R1],[A,D,R1],[B,C,R2]]){const e=b.map((v,i)=>v-a[i]),g=c.map((v,i)=>v-a[i]);let n=[e[1]*g[2]-e[2]*g[1],e[2]*g[0]-e[0]*g[2],e[0]*g[1]-e[1]*g[0]];const dn=n[1]<0,l=(Math.hypot(...n)||1)*(dn?-1:1);n=n.map(v=>v/l);P.push(...(dn?b:a),...(dn?a:b),...c);N.push(...n,...n,...n);}
   return{P,N,K:[1,1,0.85,0.85,0.6,0.7]};}
-function setTent(p,flat){p.flat=flat;const m=p.tv;if(!m)return; // change the copy that is already drawn, if there is one
+function setBarrel(p,flat){p.flat=flat;const m=p.tv;if(!m)return; // lay the barrel down, pointing the way the car was going (p.dir)
+  const g=m.geo,pa=g?g.attributes.position.array:m.pos,na=g?g.attributes.normal.array:m.nor,ux=Math.sin(p.dir||0),uz=Math.cos(p.dir||0);
+  for(let i=0;i<m.o.length;i+=3)for(const [out,src,X,Y,Z] of [[pa,m.o,p.x,0.38,p.z],[na,m.on,0,0,0]]){const dx=src[i]-X,y=src[i+1],dz=src[i+2]-Z,a=dx*ux+dz*uz,b=dx*uz-dz*ux;
+    out[m.at+i]=flat?X+ux*y+uz*b:src[i];out[m.at+i+1]=flat?Y-a:y;out[m.at+i+2]=flat?Z+uz*y-ux*b:src[i+2];}
+  if(g){g.attributes.position.needsUpdate=true;g.attributes.normal.needsUpdate=true;}}
+function setTent(p,flat){if(p.k==='barrel')return setBarrel(p,flat);p.flat=flat;const m=p.tv;if(!m)return; // change the copy that is already drawn, if there is one
   const {P,N}=tentTris(p),g=m.geo,pa=g?g.attributes.position.array:m.pos,na=g?g.attributes.normal.array:m.nor;for(let i=0;i<54;i++){pa[m.at+i]=P[i];na[m.at+i]=N[i];}
   if(g){g.attributes.position.needsUpdate=true;g.attributes.normal.needsUpdate=true;}}
 function squashTents(c){
   if(c.T.boat||c.sink||(c.y||0)>1||carSpeed(c)<1)return;
   for(const o of circles(c))for(const q of gget(OGRID,o.x,o.z,16)){const p=q.tent;if(!p||p.flat||hyp(o.x-q.x,o.z-q.z)>=c.r+q.r)continue;
-    setTent(p,true);FLAT.push(p);c.vx*=0.94;c.vz*=0.94;
+    const fire=p.k==='barrel';p.dir=Math.atan2(c.vx,c.vz);p.tipT=S.t;setTent(p,true);FLAT.push(p);c.vx*=0.94;c.vz*=0.94;
+    if(fire){if(G3&&isNear(c,60)){sfx('bump',1,p);sfx('clack',0.8,p);G3.burst(p.x,0.9,p.z,16,['#ff5a1d','#ffd21f','#ff8a1d'],8);if(c===pcar())shake(0.15);}continue;}
     if(G3&&isNear(c,60)){sfx('thud',0.7,p);sfx('stroke',1,p);G3.burst(p.x,0.8,p.z,10,[p.c,p.c,'#d8d2c4'],6);if(c===pcar())shake(0.12);}}}
 function distMap(src,edge0){ // distance (in 2 m cells) to the nearest marked cell
   const W=MWp,H=MHp,N=W*H,D=new Uint16Array(N);for(let i=0;i<N;i++)D[i]=src[i]?0:60000;
@@ -1513,12 +1519,12 @@ function makeG3(){
       if(p.k==='tree'){box(x-0.25,0,z-0.25,x+0.25,2,z+0.25,'#6b4a2b');rbox(x,z,a,3.2,3.2,2,4.2,c);rbox(x,z,a+0.4,2.1,2.1,4.2,5.6,shade(c,1.15));}
       else if(p.k==='bench'){rbox(x,z,a,0.6,1.8,0.45,0.58,c);const ox_=Math.cos(a)*0.3,oz_=-Math.sin(a)*0.3;rbox(x+ox_,z+oz_,a,0.12,1.8,0.58,1.0,c);}
       else if(p.k==='tent'){p.tv={pos,nor,at:pos.length,geo:null};tents.push(p);const q=tentTris(p);for(let t=0;t<6;t++)tri(q.P.slice(t*9,t*9+3),q.P.slice(t*9+3,t*9+6),q.P.slice(t*9+6,t*9+9),shade(c,q.K[t]));}
-      else if(p.k==='barrel'){rbox(x,z,0,0.75,0.75,0,1.0,c);rbox(x,z,0.7,0.55,0.55,1.0,1.25,'#ff8a1d');}
+      else if(p.k==='barrel'){const at=pos.length;rbox(x,z,0,0.75,0.75,0,1.0,c);rbox(x,z,0.7,0.55,0.55,1.0,1.25,'#ff8a1d');p.tv={pos,nor,at,geo:null,o:pos.slice(at),on:nor.slice(at)};tents.push(p);if(p.flat)setBarrel(p,true);}
       else if(p.k==='cart'){rbox(x,z,a,0.7,1.0,0.35,1.0,c);rbox(x,z,a,0.75,1.05,0.95,1.02,'#c9d0d8');}
       else if(p.k==='dump'){rbox(x,z,a,1.3,2.2,0,1.3,c);rbox(x,z,a,1.42,2.32,1.3,1.42,shade(c,0.7));}
       else if(p.k==='bag'){rbox(x,z,a,0.6,0.6,0,0.5,c);}
       else if(p.k==='sit'){rbox(x,z,a,0.55,0.7,0,0.45,'#3a3a44');rbox(x,z,a,0.6,0.4,0.45,1.15,c);rbox(x,z,a,0.38,0.38,1.15,1.55,'#c98e62');}}
-    yield;const bg=new T.BufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute(pos,3));bg.setAttribute('normal',new T.Float32BufferAttribute(nor,3));bg.setAttribute('uv',new T.Float32BufferAttribute(uv,2));bg.setAttribute('color',new T.Float32BufferAttribute(col,3));bg.setIndex(idx);for(const p of tents)p.tv={at:p.tv.at,geo:bg};
+    yield;const bg=new T.BufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute(pos,3));bg.setAttribute('normal',new T.Float32BufferAttribute(nor,3));bg.setAttribute('uv',new T.Float32BufferAttribute(uv,2));bg.setAttribute('color',new T.Float32BufferAttribute(col,3));bg.setIndex(idx);for(const p of tents)p.tv={at:p.tv.at,geo:bg,o:p.tv.o,on:p.tv.on};
     grp.add(new T.Mesh(bg,bmat));
     scene.add(grp);ch.mesh=grp;
   }
@@ -1651,7 +1657,9 @@ function render(dt){
   for(const b of cashBags){if(!b.mesh)continue;b.t+=dt;b.mesh.position.set(b.x,Math.sin(b.t*3)*0.25,b.z);b.mesh.children[0].rotation.y=b.t*2;b.mesh.children[1].rotation.y=b.t*2;}
   if(heli&&heli.mesh){const m=heli.mesh;m.position.set(heli.x,heli.y,heli.z);m.rotation.y=heli.a;m.userData.rot.rotation.y=heli.rot;m.userData.disc.position.set(heli.x,0.06,heli.z);m.userData.lr.material=on?T3.red:T3.blue;}
   // fire barrels at the camps
-  S_fireT=(S_fireT||0)-dt;if(S_fireT<=0){S_fireT=0.14;for(const b of FIRES)if(Math.abs(b.x-camP.x)<70&&Math.abs(b.z-camP.z)<70)T3.smoke(b.x+(rnd()-0.5)*0.3,1.3,b.z+(rnd()-0.5)*0.3,rnd()<0.7?pick(['#ff5a1d','#ffd21f','#ff8a1d']):'#777');}
+  S_fireT=(S_fireT||0)-dt;if(S_fireT<=0){S_fireT=0.14;for(const b of FIRES)if(Math.abs(b.x-camP.x)<70&&Math.abs(b.z-camP.z)<70){
+    if(b.flat){const q=(S?S.t:0)-b.tipT,r=1.1+rnd()*1.5,w=(rnd()-0.5)*1.2,ux=Math.sin(b.dir),uz=Math.cos(b.dir);if(q<9&&rnd()<1-q/10)T3.smoke(b.x+ux*r+uz*w,0.25,b.z+uz*r-ux*w,q<5&&rnd()<0.75?pick(['#ff5a1d','#ffd21f','#ff8a1d']):'#777');continue;} // knocked over: the spilled fire burns out in a few seconds
+    T3.smoke(b.x+(rnd()-0.5)*0.3,1.3,b.z+(rnd()-0.5)*0.3,rnd()<0.7?pick(['#ff5a1d','#ffd21f','#ff8a1d']):'#777');}}
   T3.stepParts(dt);
   // camera: angled view from the south, looking a little ahead of where you're going
   const pc=pcar(),sp=pc?carSpeed(pc):0,tx=px()+(pc?pc.vx*0.55:0),tz=pz()+(pc?pc.vz*0.55:0);
